@@ -1,0 +1,76 @@
+import NepaliDate from 'nepali-date-converter';
+
+/**
+ * Format a number as NPR currency
+ */
+export function formatNPR(amount: number): string {
+  return new Intl.NumberFormat('ne-NP', {
+    style: 'currency',
+    currency: 'NPR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+/**
+ * Format date to readable string
+ */
+export function formatDate(date: string | Date | null): string {
+  if (!date) return '-';
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(date));
+}
+
+/**
+ * Format date to short date string
+ */
+export function formatShortDate(date: string | Date | null): string {
+  if (!date) return '-';
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(date));
+}
+
+/**
+ * Get full patient name
+ */
+export function getPatientName(patient: { title?: string | null; firstName: string; lastName: string; middleName?: string | null }): string {
+  return [patient.title, patient.firstName, patient.middleName, patient.lastName]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Get initials from patient name
+ */
+export function getInitials(firstName: string, lastName: string): string {
+  return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+}
+
+/**
+ * Truncate UUID for display
+ */
+export function truncateId(id: string, chars = 8): string {
+  return id.slice(0, chars);
+}
+
+/**
+ * Convert a Nepali (BS) date string (YYYY-MM-DD) to an AD date string (YYYY-MM-DD)
+ * Returns undefined if the input is empty or invalid.
+ */
+export function bsToAdDate(bsDate: string): string | undefined {
+  if (!bsDate) return undefined;
+  const parsed = bsDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parsed) return undefined;
+  try {
+    return new NepaliDate(parseInt(parsed[1]), parseInt(parsed[2]) - 1, parseInt(parsed[3]))
+      .toJsDate().toISOString().split('T')[0];
+  } catch { return undefined; }
+}

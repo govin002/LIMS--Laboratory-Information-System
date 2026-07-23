@@ -1,0 +1,313 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000',
+  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true, // Send httpOnly cookies (access_token, refresh_token)
+});
+
+// ── CSRF Protection ─────────────────────────────────────────
+// Read the csrf_token cookie (non-httpOnly, set by server on login/refresh)
+// and attach it as X-CSRF-Token header on mutating requests.
+
+function getCsrfToken(): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)csrf_token=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+api.interceptors.request.use((config) => {
+  const mutatingMethods = ['post', 'put', 'patch', 'delete'];
+  if (mutatingMethods.includes(config.method ?? '')) {
+    const token = getCsrfToken();
+    if (token) {
+      config.headers['X-CSRF-Token'] = token;
+    }
+  }
+  return config;
+});
+
+// ── Refresh token flow ──────────────────────────────────────
+// Tracks whether a token refresh is in progress so concurrent 401s
+// are queued and retried after a single refresh call.
+
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
+}> = [];
+
+function processQueue(error: unknown) {
+  failedQueue.forEach(({ resolve, reject }) => {
+    if (error) {
+      reject(error);
+    } else {
+      resolve(null);
+    }
+  });
+  failedQueue = [];
+}
+
+api.interceptors.response.use(
+  (res) => res,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Don't intercept auth flow requests themselves
+    if (
+      !originalRequest ||
+      originalRequest.url?.includes('/auth/login') ||
+      originalRequest.url?.includes('/auth/refresh') ||
+      originalRequest.url?.includes('/auth/logout')
+    ) {
+      return Promise.reject(error);
+    }
+
+    // Attempt refresh on 401 responses OR 403 CSRF token errors
+    const isCsrfError = error.response?.status === 403 &&
+      error.response?.data?.message === 'Missing CSRF token';
+    if (error.response?.status !== 401 && !isCsrfError) {
+      return Promise.reject(error);
+    }
+
+    // Prevent infinite retry loops
+    if ((originalRequest as any)._retry) {
+      return Promise.reject(error);
+    }
+
+    // If a refresh is already in progress, queue this request
+    if (isRefreshing) {
+      return new Promise<unknown>((resolve, reject) => {
+        failedQueue.push({ resolve, reject });
+      }).then(() => {
+        return api(originalRequest);
+      });
+    }
+
+    (originalRequest as any)._retry = true;
+    isRefreshing = true;
+
+    try {
+      await api.post('/auth/refresh');
+      // Refresh succeeded — retry all queued requests
+      processQueue(null as unknown);
+      return api(originalRequest);
+    } catch (refreshError) {
+      // Refresh failed — reject all queued requests and redirect to login
+      processQueue(refreshError);
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
+      return Promise.reject(refreshError);
+    } finally {
+      isRefreshing = false;
+    }
+  },
+);
+
+export default api;
+
+// ─── Auth API ────────────────────────────────────────────────
+
+export async function loginApi(username: string, password: string) {
+  const { data } = await api.post('/auth/login', { username, password });
+  return data; // { user: { id, name, email, roles, permissions } }
+}
+
+export async function refreshApi() {
+  const { data } = await api.post('/auth/refresh');
+  return data; // { user: { id, name, email, roles, permissions } }
+}
+
+export async function logoutApi() {
+  const { data } = await api.post('/auth/logout');
+  return data;
+}
+
+export async function getMeApi() {
+  const { data } = await api.get('/auth/me');
+  return data; // { user: { id, name, email, roles, permissions } }
+}
+
+export async function changePasswordApi(currentPassword: string, newPassword: string) {
+  const { data } = await api.post('/auth/change-password', { currentPassword, newPassword });
+  return data; // { message: 'Password changed successfully' }
+}
+
+// ─── Patients API ────────────────────────────────────────────
+
+export async function getPatients(page = 1, limit = 100) {
+  const { data } = await api.get('/patients', { params: { page, limit } });
+  return data;
+}
+
+export async function searchPatients(query: string, startDate?: string, endDate?: string) {
+  const { data } = await api.get('/patients/search', { params: { q: query, startDate, endDate } });
+  return data;
+}
+
+export async function getPatient(id: string) {
+  const { data } = await api.get(`/patients/${id}`);
+  return data;
+}
+
+export async function createPatient(payload: any) {
+  const { data } = await api.post('/patients', payload);
+  return data;
+}
+
+export async function updatePatient(id: string, payload: any) {
+  const { data } = await api.patch(`/patients/${id}`, payload);
+  return data;
+}
+
+// ─── Doctors API ─────────────────────────────────────────────
+
+export async function getDoctors() {
+  const { data } = await api.get('/doctors');
+  return data;
+}
+
+// ─── Tests API ───────────────────────────────────────────────
+
+export async function getActiveTests() {
+  const { data } = await api.get('/tests/active');
+  return data;
+}
+
+export async function getAllTests() {
+  const { data } = await api.get('/tests');
+  return data;
+}
+
+export async function getTestParameters(testId: string) {
+  const { data } = await api.get(`/tests/${testId}/parameters`);
+  return data;
+}
+
+// ─── Departments API ─────────────────────────────────────────
+
+export async function getDepartments() {
+  const { data } = await api.get('/departments');
+  return data;
+}
+
+// ─── Test Packages API ───────────────────────────────────────
+
+export async function getTestPackages() {
+  const { data } = await api.get('/test-packages');
+  return data;
+}
+
+// ─── Bills API ───────────────────────────────────────────────
+
+export async function getBills(page = 1, limit = 50, light = true) {
+  const { data } = await api.get('/bills', { params: { page, limit, light } });
+  return data;
+}
+
+export async function getBill(id: string) {
+  const { data } = await api.get(`/bills/${id}`);
+  return data;
+}
+
+export async function createBill(payload: any) {
+  const { data } = await api.post('/bills', payload);
+  return data;
+}
+
+export async function updateBillStatus(id: string, status: string) {
+  const { data } = await api.patch(`/bills/${id}/status`, { status });
+  return data;
+}
+
+export async function collectSample(itemId: string, labNo?: string, collectedBy?: string) {
+  const { data } = await api.post(`/bills/collect/${itemId}`, { labNo, collectedBy });
+  return data;
+}
+
+export async function undoCollection(itemId: string) {
+  const { data } = await api.post(`/bills/undo-collect/${itemId}`);
+  return data;
+}
+
+export async function receiveSpecimen(itemId: string, receivedBy?: string) {
+  const { data } = await api.post(`/bills/receive/${itemId}`, { receivedBy });
+  return data;
+}
+
+export async function rejectSpecimen(itemId: string, reason: string, rejectedBy?: string) {
+  const { data } = await api.post(`/bills/reject/${itemId}`, { reason, rejectedBy });
+  return data;
+}
+
+export async function undoReceiveSpecimen(itemId: string) {
+  const { data } = await api.post(`/bills/undo-receive/${itemId}`);
+  return data;
+}
+
+export async function cancelBillItem(itemId: string, reason: string, cancelledBy: string, refundAmount?: number) {
+  const { data } = await api.post(`/bills/cancel-item/${itemId}`, { reason, cancelledBy, refundAmount });
+  return data;
+}
+
+export async function getCancelledItems(startDate?: string, endDate?: string) {
+  const params: any = {};
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const { data } = await api.get('/bills/cancelled', { params });
+  return data;
+}
+
+// ─── Results API ─────────────────────────────────────────────
+
+export async function upsertResult(itemId: string, payload: any) {
+  const { data } = await api.post(`/results/${itemId}`, payload);
+  return data;
+}
+
+export async function getResultsByBill(billId: string) {
+  const { data } = await api.get(`/results/bill/${billId}`);
+  return data;
+}
+
+export async function getResultsByPatient(patientId: string) {
+  const { data } = await api.get(`/results/patient/${patientId}`);
+  return data;
+}
+
+export async function reopenResult(itemId: string) {
+  const { data } = await api.post(`/results/${itemId}/reopen`);
+  return data;
+}
+
+export async function retestResult(itemId: string, payload: any) {
+  const { data } = await api.post(`/results/${itemId}/retest`, payload);
+  return data;
+}
+
+export async function getResultHistory(billItemId: string) {
+  const { data } = await api.get(`/results/history/${billItemId}`);
+  return data;
+}
+
+// ─── Dashboard API ───────────────────────────────────────────
+
+export async function getDashboardStats(startDate?: string, endDate?: string) {
+  const params: any = {};
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const { data } = await api.get('/dashboard/stats', { params });
+  return data;
+}
+
+// ─── Site Settings API ───────────────────────────────────────
+
+export async function getSiteSettings() {
+  const { data } = await api.get('/site-settings');
+  return data;
+}
+
+export async function getLoginImages() {
+  const { data } = await api.get('/site-settings/login-images');
+  return data;
+}

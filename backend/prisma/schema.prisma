@@ -1,0 +1,654 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────
+
+enum SpecimenStatus {
+  COLLECTED
+  RECEIVED
+  REJECTED
+}
+
+enum Susceptibility {
+  SENSITIVE
+  INTERMEDIATE
+  RESISTANT
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 1: AUTH & RBAC
+// ──────────────────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  username  String   @unique
+  email     String   @unique
+  password  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userRoles UserRole[]
+  auditLogs AuditLog[]
+
+  @@index([isActive])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  resource    String
+  action      String
+  description String?
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model UserRole {
+  id         String   @id @default(uuid())
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleId       String
+  permissionId String
+  grantedAt    DateTime @default(now())
+  grantedBy    String?
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String
+  action     String
+  resource   String
+  resourceId String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 2: SETTINGS & BRANDING
+// ──────────────────────────────────────────────────────────────────────
+
+model LoginImage {
+  id        String   @id @default(uuid())
+  filename  String
+  title     String?
+  subtitle  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("login_images")
+}
+
+model SiteSetting {
+  key   String @id
+  value String
+
+  @@map("site_settings")
+}
+
+model ReportTemplate {
+  id        String   @id @default(uuid())
+  type      String // "report", "bill", "sticker"
+  category  String // e.g. "default", "histopathology", "microbiology", "invoice", "advance"
+  name      String
+  content   Json // The pdfme template JSON
+  isDefault Boolean  @default(false)
+  pageSize  String   @default("A4") // "A4", "HALF_A4", "A5"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  doctors  Doctor[]
+
+  @@unique([type, category])
+  @@map("report_templates")
+}
+
+model Counter {
+  id    String @id // "lab_no", "bill_no"
+  value Int    @default(100000)
+
+  @@map("counters")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 2b: DEPARTMENT SIGNATURES (for report sign-off)
+// ──────────────────────────────────────────────────────────────────────
+
+model DepartmentSignature {
+  id             String   @id @default(uuid())
+  departmentId   String
+  dept           Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  label          String   // e.g. "Pathologist", "Lab Manager"
+  name           String   // e.g. "Dr. Ram Thapa"
+  designation    String?  // e.g. "MD Pathologist"
+  nmcNo          String?  // Nepal Medical Council registration number
+  qualification  String?  // e.g. "MBBS, MD Pathology"
+  signatureImage String?  // Path or base64 of digital signature image
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([departmentId, sortOrder])
+  @@map("department_signatures")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 3: DOCTORS & PATIENTS
+// ──────────────────────────────────────────────────────────────────────
+
+model Doctor {
+  id               String          @id @default(uuid())
+  name             String
+  specialization   String?
+  mobile           String?
+  email            String?
+  address          String?
+  isActive         Boolean         @default(true)
+  reportTemplateId String?
+  reportTemplate   ReportTemplate? @relation(fields: [reportTemplateId], references: [id])
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  patients Patient[]
+
+  @@index([reportTemplateId])
+  @@index([name])
+  @@map("doctors")
+}
+
+model Patient {
+  id          String   @id @default(uuid())
+  patientId   String   @unique
+  title       String?
+  firstName   String
+  middleName  String?
+  lastName    String
+  age         Int
+  ageUnit     String   @default("YRS")
+  sex         String
+  dob         DateTime?
+  bloodGroup  String?
+  mobile      String
+  email       String?
+  address     String?
+  agent       String   @default("SELF")
+  source      String   @default("In-house")
+  refDoctorId String?
+  refDoctorRef Doctor? @relation(fields: [refDoctorId], references: [id])
+  photo       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bills Bill[]
+
+  @@index([mobile])
+  @@index([firstName, lastName])
+  @@index([createdAt])
+  @@index([updatedAt])
+  @@map("patients")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 4: TEST CATALOG  (LaboratoryTest: department text field REMOVED)
+// ──────────────────────────────────────────────────────────────────────
+
+model Department {
+  id          String   @id @default(uuid())
+  code        String?  @unique
+  name        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tests LaboratoryTest[]
+  signatures DepartmentSignature[]
+
+  @@index([sortOrder])
+  @@map("departments")
+}
+
+model LaboratoryTest {
+  id           String          @id @default(uuid())
+  code         String          @unique
+  name         String
+  departmentId String?         // FK only — legacy text field REMOVED
+  dept         Department?     @relation(fields: [departmentId], references: [id])
+  methodId     String?
+  methodRef    TestMethod?     @relation(fields: [methodId], references: [id])
+  sourceId     String?
+  sourceRef    TestSource?     @relation(fields: [sourceId], references: [id])
+  prefix       String?
+  sufix        String?
+  category     String?
+  price        Float
+  sortOrder    Int             @default(0)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  billItems  BillItem[]
+  parameters TestParameter[]
+  packages   TestPackageItem[]
+
+  @@index([isActive, name])
+  @@index([departmentId])
+  @@map("laboratory_tests")
+}
+
+model TestParameter {
+  id             String    @id @default(uuid())
+  testId         String
+  name           String
+  unitId         String?
+  unitRef        TestUnit?            @relation(fields: [unitId], references: [id])
+  defaultValue   String?
+  inputType      String               // numeric, freetext, picklist, organism
+  options        String?              // comma-separated for picklist
+  gender         String               @default("Both") // Both, Male, Female
+  referenceRange String?
+  sortOrder      Int                  @default(0)
+  isHeading      Boolean              @default(false)
+  growthOptions  String?              // JSON array of growth options e.g. ["Scanty","Moderate","Heavy","No Growth"]
+  antibioticIds  String?              // comma-separated antibiotic IDs for AST
+  trackGrowth    Boolean              @default(true)   // show growth/colony fields in result entry
+  organismIds    String?              // comma-separated list of pre-configured organism IDs for this parameter
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  test          LaboratoryTest       @relation(fields: [testId], references: [id], onDelete: Cascade)
+  parameterResults TestParameterResult[]
+
+  @@index([testId, sortOrder])
+  @@map("test_parameters")
+}
+
+model TestUnit {
+  id        String   @id @default(uuid())
+  code      String?  @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  parameters TestParameter[]
+
+  @@map("test_units")
+}
+
+model TestMethod {
+  id        String   @id @default(uuid())
+  code      String?  @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  tests LaboratoryTest[]
+
+  @@map("test_methods")
+}
+
+model TestSource {
+  id        String   @id @default(uuid())
+  code      String?  @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  tests LaboratoryTest[]
+
+  @@map("test_sources")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 5: MICROBIOLOGY REFERENCE  (now linked via culture_findings / ast_results)
+// ──────────────────────────────────────────────────────────────────────
+
+model TestOrganism {
+  id        String   @id @default(uuid())
+  code      String?  @unique
+  name      String   @unique
+  prefix    String?
+  createdAt DateTime @default(now())
+
+  cultureFindings CultureFinding[]
+
+  @@map("test_organisms")
+}
+
+model TestAntibiotic {
+  id        String   @id @default(uuid())
+  code      String?  @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  astResults AstResult[]
+
+  @@map("test_antibiotics")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 6: TEST PACKAGES
+// ──────────────────────────────────────────────────────────────────────
+
+model TestPackage {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  price       Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tests TestPackageItem[]
+
+  @@index([name])
+  @@map("test_packages")
+}
+
+model TestPackageItem {
+  id        String @id @default(uuid())
+  packageId String
+  testId    String
+
+  package TestPackage    @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  test    LaboratoryTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, testId])
+  @@map("test_package_items")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 7: BILLING & PAYMENTS  (paidAmount / balanceAmount REMOVED)
+// ──────────────────────────────────────────────────────────────────────
+
+model Bill {
+  id          String    @id @default(uuid())
+  billNo      String    @unique
+  labNo       String?   @unique
+  patientId   String
+  subTotal    Float
+  discount    Float     @default(0)
+  totalAmount Float
+  // paidAmount and balanceAmount REMOVED — use payments ledger
+  status      String    @default("UNPAID")
+  billedAt    DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  patient  Patient    @relation(fields: [patientId], references: [id])
+  items           BillItem[]
+  payments        Payment[]
+  workflow BillWorkflow?
+
+  @@index([status, billedAt])
+  @@index([patientId, billedAt])
+  @@map("bills")
+}
+
+model BillItem {
+  id          String    @id @default(uuid())
+  billId      String
+  testId      String
+  price       Float
+  discount    Float     @default(0)
+  netAmount   Float
+  status      String    @default("pending")
+  collectedAt DateTime?
+  collectedBy String?
+
+  bill                Bill                  @relation(fields: [billId], references: [id], onDelete: Cascade)
+  test                LaboratoryTest        @relation(fields: [testId], references: [id])
+  specimen            Specimen?
+  ResultStatusHistory ResultStatusHistory[]
+
+  @@index([status])
+  @@index([testId])
+  @@index([collectedAt])
+  @@map("bill_items")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  billId        String
+  amount        Float
+  paymentMode   String   // Cash, Card, QR, Bank Transfer, Cheque, Online
+  transactionId String?  // card ref / transaction ID
+  collectedBy   String
+  createdAt     DateTime @default(now())
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+  @@map("payments")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 8: SPECIMEN TRACKING  (NEW — bridges bill_items → test_results)
+// ──────────────────────────────────────────────────────────────────────
+
+model Specimen {
+  id              String         @id @default(uuid())
+  billItemId      String         @unique
+  barcode         String         @unique
+  specimenType    String         // Blood, Urine, Sputum, Stool, CSF, Swab, Tissue, etc.
+  status          SpecimenStatus @default(COLLECTED)
+  collectedAt     DateTime       @default(now())
+  collectedBy     String
+  receivedAt      DateTime?
+  rejectionReason String?        // populated when status = REJECTED
+  createdAt       DateTime       @default(now())
+
+  billItem    BillItem     @relation(fields: [billItemId], references: [id], onDelete: Cascade)
+  testResults TestResult[]
+
+  @@map("specimens")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 9: RESULTS  (Normalized — values JSON removed)
+// ──────────────────────────────────────────────────────────────────────
+
+model TestResult {
+  id            String          @id @default(uuid())
+  specimenId    String
+  // billItemId, resultValue, unit, referenceRange, values — all REMOVED
+  status        String          @default("pending")
+  remarks       String?
+  performedBy   String?
+  verifiedBy    String?
+  verifiedAt    DateTime?
+  authorizedBy  String?
+  authorizedAt  DateTime?
+  dispatchedBy  String?
+  dispatchedAt  DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  /// Whether this result is a retest (re-run of the same test on the same specimen)
+  isRetest      Boolean         @default(false)
+  /// FK to the original TestResult that this retest replaces (null for original results)
+  parentResultId String?
+  /// Original result that was retested (parent of this retest chain)
+  parentResult  TestResult?     @relation("RetestChain", fields: [parentResultId], references: [id])
+  /// Child retest results that replaced this result
+  childResults  TestResult[]    @relation("RetestChain")
+
+  specimen          Specimen                @relation(fields: [specimenId], references: [id], onDelete: Cascade)
+  parameterResults  TestParameterResult[]
+  cultureFindings   CultureFinding[]
+  statusHistory     ResultStatusHistory[]
+
+  @@index([specimenId])
+  @@index([status])
+  @@index([parentResultId])
+  @@map("test_results")
+}
+
+model TestParameterResult {
+  id           String  @id @default(uuid())
+  testResultId String
+  parameterId  String
+  value        String?
+  isAbnormal   Boolean @default(false)
+  remarks      String?
+
+  testResult TestResult     @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+  parameter  TestParameter  @relation(fields: [parameterId], references: [id], onDelete: Restrict)
+
+  @@unique([testResultId, parameterId])
+  @@index([testResultId])
+  @@map("test_parameter_results")
+}
+
+model CultureFinding {
+  id           String  @id @default(uuid())
+  testResultId String
+  organismId   String
+  growth       String? // Heavy, Moderate, Scanty, No Growth
+  colonyCount  String? // e.g. >10^5 CFU/mL
+  remarks      String?
+
+  testResult TestResult    @relation(fields: [testResultId], references: [id], onDelete: Cascade)
+  organism   TestOrganism  @relation(fields: [organismId], references: [id], onDelete: Restrict)
+  astResults AstResult[]
+
+  @@index([testResultId])
+  @@map("culture_findings")
+}
+
+model AstResult {
+  id               String         @id @default(uuid())
+  cultureFindingId String
+  antibioticId     String
+  susceptibility   Susceptibility
+  micValue         String?        // Minimum Inhibitory Concentration, e.g. "<=0.25 μg/mL"
+  remarks          String?
+
+  cultureFinding CultureFinding @relation(fields: [cultureFindingId], references: [id], onDelete: Cascade)
+  antibiotic     TestAntibiotic @relation(fields: [antibioticId], references: [id], onDelete: Restrict)
+
+  @@index([cultureFindingId])
+  @@map("ast_results")
+}
+
+model ResultStatusHistory {
+  id         String   @id @default(uuid())
+  billItemId String
+  resultId   String?  // FK to test_results (nullable to preserve history even if result is deleted)
+  fromStatus String?  // null for the initial creation
+  toStatus   String   // The new status after the transition
+  changedBy  String?  // User who performed the transition
+  reason     String?  // Optional reason/remark for the change
+  createdAt  DateTime @default(now())
+
+  billItem     BillItem    @relation(fields: [billItemId], references: [id], onDelete: Cascade)
+  testResult   TestResult? @relation(fields: [testResultId], references: [id])
+  testResultId String?
+
+  @@index([billItemId])
+  @@index([createdAt])
+  @@index([billItemId, createdAt])
+  @@map("result_status_history")
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// MODULE 10: BILL WORKFLOW  (overall patient visit lifecycle tracking)
+// ──────────────────────────────────────────────────────────────────────
+
+/// Tracks the overall lifecycle stage of a patient's bill/visit.
+/// Stages are auto-computed from the aggregate status of all bill items:
+///   BILLED → COLLECTING → COLLECTED → RESULT_ENTRY → VERIFICATION
+///   → AUTHORIZATION → DISPATCHED (terminal) | CANCELLED
+model BillWorkflow {
+  id             String   @id @default(uuid())
+  billId         String   @unique
+  bill           Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  /// Current aggregate stage
+  currentStage   String   @default("BILLED")
+  /// Total number of items on the bill
+  totalItems     Int      @default(0)
+  /// Number of items that have reached a terminal/completed state
+  completedItems Int      @default(0)
+
+  /// Timestamps for each stage (null until reached)
+  billedAt       DateTime?
+  collectedAt    DateTime?
+  resultEntryAt  DateTime?
+  verifiedAt     DateTime?
+  authorizedAt   DateTime?
+  dispatchedAt   DateTime?
+  cancelledAt    DateTime?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  history BillWorkflowHistory[]
+
+  @@map("bill_workflow")
+}
+
+/// Audit trail for bill workflow stage changes.
+model BillWorkflowHistory {
+  id        String   @id @default(uuid())
+  workflowId String
+  workflow  BillWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  fromStage String?
+  toStage   String
+  changedBy String?
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([workflowId, createdAt])
+  @@map("bill_workflow_history")
+}

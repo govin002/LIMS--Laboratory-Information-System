@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+/* Minimal global styles — MUI handles theming */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Scrollbar styling — uses CSS variables set by MUI theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent;
+}
+
+/* ── Invoice-specific utilities ────────────────────────────── */
+.print-adjusted {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* ── A4 page setup for invoice printing ─────────────────────── */
+@page { size: A4; margin: 10mm 12mm; }
+
+/* ── Print Styles for Invoice Preview ───────────────────────── */
+@media print {
+  body {
+    background: white !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Hide everything outside print areas (invoice OR report) */
+  body > :not(:has(#invoice-print-area)):not(:has(#report-print-area)) {
+    display: none !important;
+  }
+
+  /* Also hide specific MUI portal overlays */
+  .MuiBackdrop-root {
+    display: none !important;
+  }
+
+  /* ── Invoice print area ────────────────────────────────── */
+  /* Show the invoice dialog container */
+  #invoice-print-area {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    z-index: 9999 !important;
+  }
+
+  /* Dialog structural containers — keep flex layouts */
+  #invoice-print-area .MuiDialog-container {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding: 15mm 10mm !important;
+  }
+
+  #invoice-print-area .MuiPaper-root {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+
+  #invoice-print-area .MuiDialogContent-root {
+    padding: 0 !important;
+  }
+
+  /* Ensure MUI inline sx styles (flex, grid) persist on children
+     by NOT overriding display on every descendant. Only fix table
+     elements which need explicit table-* display values. */
+  #invoice-print-area table,
+  #invoice-print-area .MuiTable-root {
+    display: table !important;
+  }
+  #invoice-print-area thead,
+  #invoice-print-area .MuiTableHead-root {
+    display: table-header-group !important;
+  }
+  #invoice-print-area tbody,
+  #invoice-print-area .MuiTableBody-root {
+    display: table-row-group !important;
+  }
+  #invoice-print-area tr,
+  #invoice-print-area .MuiTableRow-root {
+    display: table-row !important;
+  }
+  #invoice-print-area td,
+  #invoice-print-area th,
+  #invoice-print-area .MuiTableCell-root {
+    display: table-cell !important;
+  }
+
+  /* ── Report print area ─────────────────────────────────── */
+  #report-print-area {
+    display: block !important;
+    position: relative !important;
+    overflow: visible !important;
+    background: white !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 auto !important;
+  }
+
+  /* Show the report dialog that contains the print area */
+  body > :has(#report-print-area) {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    overflow: auto !important;
+    background: white !important;
+    z-index: 9999 !important;
+  }
+
+  /* Make MUI dialog containers visible for the report */
+  body > :has(#report-print-area) .MuiDialog-container {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding: 10mm !important;
+  }
+
+  body > :has(#report-print-area) .MuiPaper-root {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  body > :has(#report-print-area) .MuiDialogContent-root {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body > :has(#report-print-area) .MuiDialogTitle-root,
+  body > :has(#report-print-area) .MuiDialogActions-root {
+    display: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 10mm 12mm;
+  }
+}
