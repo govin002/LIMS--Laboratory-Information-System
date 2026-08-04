@@ -1,0 +1,1 @@
+-- This migration was resolved and is already applied to the database

@@ -1,5 +1,5 @@
 /* ─── Shared Report Helper Utilities ──────────────────────────── *
- * Used by ReportPreview, LaboratoryResultEntry, and             *
+ * Used by LaboratoryResultEntry, ResultVerification, and       *
  * ResultVerificationPage for building and rendering reports.    *
  * ─────────────────────────────────────────────────────────────── */
 
@@ -9,6 +9,13 @@ import { useMemo } from 'react';
    Department Name Detection (same as labro reference)
    ═══════════════════════════════════════════════════════════════ */
 
+/**
+ * Maps a test name to its department section heading.
+ * NOTE: mirrored in the backend PDF generator (`departmentName()` in
+ * `backend/src/pdf-export/pdf-export.service.ts`) so the downloaded PDF
+ * groups tests under the same headings as the on-screen preview — keep
+ * both in sync.
+ */
 export function getDepartmentName(testName = ''): string {
   const name = String(testName).toUpperCase().trim();
 
@@ -74,6 +81,52 @@ export function getDepartmentName(testName = ''): string {
   ) return 'HISTOPATHOLOGY & CYTOLOGY REPORT';
 
   return 'PATHOLOGY REPORT';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Workflow transition guard (client-side mirror)
+   ═══════════════════════════════════════════════════════════════ */
+
+/**
+ * Client-side mirror of the backend WorkflowStateMachine: whether a bill item
+ * with `fromStatus` may be saved directly to `toStatus`. Used to skip items
+ * that cannot transition (e.g. an already-AUTHORIZED report cannot be
+ * re-verified) instead of failing the whole batch. The backend remains the
+ * source of truth and validates unconditionally.
+ *
+ * Self-transitions are intentionally excluded (they are no-op in-place saves).
+ */
+
+/* ═══════════════════════════════════════════════════════════════
+   Gender matching for parameters (same as labro reference)
+   ═══════════════════════════════════════════════════════════════ */
+
+/**
+ * Canonicalize a gender value to a single letter so parameter gender can be
+ * compared against patient sex regardless of the stored format. Old/imported
+ * data often uses 'M'/'F' while the catalog UI uses 'Male'/'Female'/'Both'.
+ * Anything unrecognized falls back to 'both' (visible) so no parameter is
+ * silently hidden due to a data quirk.
+ */
+export function normalizeGender(g?: string | null): 'm' | 'f' | 'o' | 'both' {
+  const s = (g || '').trim().toLowerCase();
+  if (!s || s === 'both' || s === 'b' || s === 'unisex' || s === 'all' || s === 'na' || s === 'n/a') return 'both';
+  if (s === 'm' || s.startsWith('male')) return 'm';
+  if (s === 'f' || s.startsWith('female')) return 'f';
+  if (s === 'o' || s.startsWith('other')) return 'o';
+  return 'both';
+}
+
+/** Whether a parameter marked `paramGender` should be shown for a patient of `patientSex`. */
+export function isParameterVisibleForSex(
+  paramGender: string | undefined | null,
+  patientSex: string | undefined | null,
+): boolean {
+  const pg = normalizeGender(paramGender);
+  if (pg === 'both') return true;
+  const ps = normalizeGender(patientSex);
+  if (pg === 'o') return ps === 'o';
+  return pg === ps;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -155,8 +208,8 @@ export function ResultsTable({
   }, [tsvData]);
 
   const visibleCols = showFlags ? 6 : 5;
-  const isGroupHeader = (row: string[]) =>
-    row.length >= 1 && /^[A-Z /&]+$/.test(row[0].trim()) && row.length < 2;
+  // Treat any single-column row as a group header (test name or section heading)
+  const isGroupHeader = (row: string[]) => row.length < 2 && row[0]?.trim()?.length > 0;
 
   const cellStyle: React.CSSProperties = {
     padding: compact ? '1.5px 4px' : '2.5px 6px',
@@ -205,17 +258,26 @@ export function ResultsTable({
               No results entered yet
             </td>
           </tr>
-        ) : rows.map((cols, idx) => {
+        ) : (() => {
+          let rowNum = 1;
+          return rows.map((cols, idx) => {
+          // Check if previous row was also a group header (to detect first test section)
+          const prevIsGroup = idx > 0 && rows[idx - 1].length < 2;
           if (isGroupHeader(cols)) {
+            rowNum = 1; // Reset counter for each test section
+            const isNotFirstSection = !prevIsGroup && idx > 0;
             return (
               <tr key={idx}>
                 <td colSpan={visibleCols + 1} style={{
-                  padding: '3px 6px', fontWeight: 700,
-                  fontSize: compact ? '6.5pt' : '7.5pt',
+                  padding: isNotFirstSection ? '8px 8px 4px 8px' : '4px 8px',
+                  fontWeight: 800,
+                  fontSize: compact ? '7pt' : '8pt',
                   color: '#1E3A5F', backgroundColor: '#F0FDFA',
                   borderBottom: '1px solid #CCFBF1',
+                  borderTop: isNotFirstSection ? '2.5px solid #94A3B8' : 'none',
                   borderRight: 'none',
-                  letterSpacing: '0.3px',
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
                   fontFamily: 'Arial, sans-serif',
                 }}>
                   {cols[0]}
@@ -233,13 +295,14 @@ export function ResultsTable({
           const flag = getFlagStatus({ normalRange: range }, value);
           const flagDisp = getFlagDisplay(flag);
           const isAbnormal = flag === 'HIGH' || flag === 'LOW';
-          const isEven = idx % 2 === 0;
+          const currentNum = rowNum++;
+          const isEven = currentNum % 2 === 0;
           const boldClass = boldFlags ? 'font-black' : 'font-bold';
 
           return (
             <tr key={idx} style={{ backgroundColor: isEven ? '#FFFFFF' : '#F8FAFC' }}>
               <td style={{ ...cellStyle, textAlign: 'center', color: '#94A3B8', fontWeight: 700 }}>
-                {idx + 1}
+                {currentNum}
               </td>
               <td style={{ ...cellStyle, fontWeight: 600, color: '#1E293B' }}>
                 {name}
@@ -272,7 +335,8 @@ export function ResultsTable({
               </td>
             </tr>
           );
-        })}
+          });
+        })()}
       </tbody>
     </table>
   );
@@ -385,14 +449,15 @@ export function buildResultsTableTSV(
     if (p.isHeading) {
       rows.push(p.name);
     } else {
-      const paramGender = (p.gender || '').toLowerCase();
-      if (paramGender && paramGender !== 'both' && paramGender !== patientSex) continue;
+      if (!isParameterVisibleForSex(p.gender, patientSex)) continue;
       const val = values[p.id] || '';
+      if (!val) continue; // un-entered parameters are ignored on the report
       const range = p.referenceRange || '-';
       const unitName = p.unit || '';
       const methodName = methodMap[defaultMethodId] || defaultMethodId;
       const remark = rems[p.id] || '';
-      rows.push(`${p.name}\t${val}\t${range}\t${unitName}\t${methodName}\t${remark}`);
+      const decimalPlaces = p.decimalPlaces ?? '';
+      rows.push(`${p.name}\t${val}\t${range}\t${unitName}\t${methodName}\t${remark}\t${decimalPlaces}`);
     }
   }
   return rows.join('\n');
@@ -425,33 +490,45 @@ export function buildCultureAstData(
    ═══════════════════════════════════════════════════════════════ */
 
 /* ═══════════════════════════════════════════════════════════════
-   Build Report Object for ReportPreview component
+   Build Report Object for report PDF export
    ═══════════════════════════════════════════════════════════════ */
 
-/** Convert bill/item/values into the structured report object for ReportPreview */
+/** Convert bill/item/values into the structured report object for PDF export.
+ * Accepts a per-item values/remarks map so ALL items in a bill are shown together.
+ */
 export function buildReportObject(
   bill: any,
-  item: any,
-  values: Record<string, string> = {},
-  rems: Record<string, string> = {},
+  itemOrItems: any | any[],
+  valuesOrMap: Record<string, string> | Record<string, Record<string, string>> = {},
+  remsOrMap: Record<string, string> | Record<string, Record<string, string>> = {},
   methods: Record<string, string> = {},
 ): any {
   const patient = bill?.patient || {};
-  const patientSex = (patient.sex || '').toLowerCase();
+
+  // Normalize: determine if we're dealing with a single item or multiple items
+  const items = Array.isArray(itemOrItems) ? itemOrItems : (itemOrItems ? [itemOrItems] : []);
+  const isMulti = Array.isArray(itemOrItems);
 
   const buildTestResults = (testItem: any) => {
     const params = testItem?.test?.parameters || [];
     const defaultMethodId = testItem?.test?.methodId || '';
 
+    // Get the right values/remarks for this item
+    const itemValues: Record<string, string> = isMulti
+      ? (valuesOrMap as Record<string, Record<string, string>>)[testItem.id] || {}
+      : (valuesOrMap as Record<string, string>);
+    const itemRems: Record<string, string> = isMulti
+      ? (remsOrMap as Record<string, Record<string, string>>)[testItem.id] || {}
+      : (remsOrMap as Record<string, string>);
+
     const results = params.map((p: any) => {
       if (p.isHeading) {
         return { isHeader: true, name: p.name };
       }
-      const paramGender = (p.gender || '').toLowerCase();
-      if (paramGender && paramGender !== 'both' && paramGender !== patientSex) {
+      if (!isParameterVisibleForSex(p.gender, patient.sex)) {
         return null;
       }
-      const val = values[p.id] || '';
+      const val = itemValues[p.id] || '';
       const methodName = methods[defaultMethodId] || defaultMethodId || '';
       return {
         isHeader: false,
@@ -460,7 +537,7 @@ export function buildReportObject(
         unit: p.unit || '',
         normalRange: p.referenceRange || '',
         method: methodName,
-        flag: null, // will be computed by ReportPreview
+        flag: null, // computed during PDF export
       };
     }).filter(Boolean);
 
@@ -472,8 +549,13 @@ export function buildReportObject(
     };
   };
 
-  // Build tests array — typically just the current item, but include all if available
-  const tests = item ? [buildTestResults(item)] : [];
+  // Build tests array from ALL items
+  const tests = items.map(item => buildTestResults(item));
+
+  // Get global remarks from first item (or from the old-style flat remarks)
+  const globalRemarks = isMulti
+    ? '' // multi-item mode: no global remarks
+    : (remsOrMap as Record<string, string>)['_global'] || '';
 
   return {
     patientName: `${patient.title || ''} ${patient.firstName || ''} ${patient.lastName || ''}`.trim() || patient.name || '',
@@ -482,10 +564,10 @@ export function buildReportObject(
     reportNo: bill?.billNo || '',
     entryDate: bill?.billedAt ? new Date(bill.billedAt).toLocaleDateString('en-GB') : '',
     refBy: patient.refDoctor || bill?.refDoctor || 'Dr. Self',
-    sampleType: item?.specimen?.type || 'Blood / Serum',
-    status: item?.status || 'Authorized',
+    sampleType: items[0]?.specimen?.type || 'Blood / Serum',
+    status: items[0]?.status || 'Authorized',
     patientId: patient.patientId || '',
-    remarks: rems['_global'] || '',
+    remarks: globalRemarks,
     tests,
   };
 }

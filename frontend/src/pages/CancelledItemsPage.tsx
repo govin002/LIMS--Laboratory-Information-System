@@ -37,9 +37,7 @@ export function CancelledItemsPage() {
         from ? bsToAdDate(from) : undefined,
         to ? bsToAdDate(to) : undefined
       );
-      if (import.meta.env.DEV) console.log('[CancelledItems] API response:', data);
       if (!Array.isArray(data)) {
-        console.error('[CancelledItems] Expected array, got:', typeof data, data);
         setItems([]);
         setError('Unexpected response format from server');
       } else {
@@ -48,7 +46,6 @@ export function CancelledItemsPage() {
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Failed to load cancelled items';
-      console.error('[CancelledItems] Load error:', err);
       setError(msg);
     }
     finally { setLoading(false); }

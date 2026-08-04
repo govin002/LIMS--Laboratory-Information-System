@@ -36,7 +36,6 @@ import {
   antibioticApi,
   userApi,
   rbacApi,
-  templateApi,
   auditApi,
   siteApi,
 } from './api-settings';
@@ -242,19 +241,6 @@ describe('rbacApi', () => {
   });
 });
 
-describe('templateApi', () => {
-  it('list calls GET /templates', async () => {
-    mockedApi.get.mockResolvedValue({ data: [] });
-    await templateApi.list();
-    expect(mockedApi.get).toHaveBeenCalledWith('/templates');
-  });
-
-  it('getByType calls GET /templates?type=report', async () => {
-    mockedApi.get.mockResolvedValue({ data: [] });
-    await templateApi.getByType('report');
-    expect(mockedApi.get).toHaveBeenCalledWith('/templates?type=report');
-  });
-});
 
 describe('auditApi', () => {
   it('list calls GET /audit-logs', async () => {

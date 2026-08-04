@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workflows — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header"><div class="logo">📋</div><h2>LIMS Docs</h2></div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html">📖 User Manual</a>
+      <a href="workflows.html" class="active">🔄 Workflows</a>
+      <a href="faq.html">❓ FAQ</a>
+      <a href="troubleshooting.html">🛠️ Troubleshooting</a>
+      <a href="api-docs.html">🔌 API Reference</a>
+      <a href="system-report.html">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>🔄 Workflows</h1>
+    <p class="subtitle">Complete end-to-end workflows for common laboratory tasks</p>
+
+    <h2>1. Patient Registration → Billing → Sample Collection</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Register Patient</h4>
+        <p>Go to <strong>Registration</strong> from the sidebar. Fill in all required fields: first name, last name, age, sex, and mobile number. The patient ID is auto-generated in the format <code>YY-XXXXXX</code> (year + 6-digit counter). Optional fields include email, address, blood group, and referring doctor.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Create Bill</h4>
+        <p>After saving, click <strong>"Proceed to Billing"</strong>. Select tests from the catalog by searching or browsing departments. Each test shows its price and department. Add multiple tests and apply per-item discounts if needed. The total is calculated automatically.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Enter Payment</h4>
+        <p>Enter the amount received and select the payment mode (Cash, Card, QR, Bank Transfer, or Credit). The system computes the change and sets the payment status (PAID if full amount, PARTIAL if underpaid, UNPAID if zero).</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Print Invoice</h4>
+        <p>Preview the invoice showing patient info, test details with prices, payment summary, and lab branding. Print a physical copy for the patient or save as PDF. The invoice number is auto-generated from the bill counter.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">5</div>
+      <div class="step-content">
+        <h4>Collect Samples</h4>
+        <p>Go to <strong>Sample Collection</strong>. The page shows all unpaid or pending bills. Scan the barcode on the sample tube or enter the lab number. Click the collect button — a specimen record is created with barcode, timestamp, and collector name. The workflow status advances to "Sample Collected".</p>
+      </div>
+    </div>
+
+    <div class="alert alert-info">
+      <strong>💡 Tip:</strong> If you need to undo a collection, use the <strong>Undo Collect</strong> button. The sample record is deleted and the status reverts to "Pending".
+    </div>
+
+    <h2>2. Result Entry → Verification → Dispatch</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Enter Results</h4>
+        <p>Navigate to <strong>Results</strong>. The page shows all collected samples waiting for results. Click on any item to open the result entry form. For each test parameter, enter the numeric value or select from dropdown options. The system automatically flags values outside the configured reference range.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Add Comments & Culture Data</h4>
+        <p>For culture and sensitivity tests, add organism growth data and antibiotic susceptibility results (Sensitive, Intermediate, Resistant). You can also add free-text comments to any test result for additional clinical context.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Verify Results</h4>
+        <p>Once all parameters are entered, mark the result as <strong>Completed</strong>. A senior technician or pathologist then <strong>Verifies</strong> the results. Verified results can be <strong>Authorized</strong> by the lab in-charge or pathologist.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Dispatch Report</h4>
+        <p>The final step is <strong>Dispatch</strong>. Once dispatched, the report can be printed or emailed to the patient/doctor. The PDF includes the lab letterhead, digital signatures, and watermark if configured. Dispatched reports cannot be edited unless reopened.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">5</div>
+      <div class="step-content">
+        <h4>Reopen or Retest</h4>
+        <p>If a dispatched report needs correction, use <strong>Reopen</strong> to revert it to "Completed" status for editing. Use <strong>Retest</strong> to create a new result entry while preserving the original as a historical record.</p>
+      </div>
+    </div>
+
+    <h2>3. Outsource Workflow</h2>
+
+    <p>When a test needs to be sent to an external laboratory:</p>
+
+    <ul>
+      <li><strong>Create Outsource Sample</strong> — Go to <strong>Settings → Outsource</strong>, configure external labs, and create a sample record for the outsource lab</li>
+      <li><strong>Track Status</strong> — Outsource samples have a dedicated status: <strong>Sent → Received in Lab → Completed</strong></li>
+      <li><strong>Import Results</strong> — Once the external lab returns results, update the outsource sample status and enter the results into the system</li>
+      <li><strong>Billing Integration</strong> — Outsource tests are billed to the patient just like in-house tests. The system tracks which tests were outsourced for reporting purposes</li>
+    </ul>
+
+    <h2>4. Analyzer Integration Workflow</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Configure Analyzer</h4>
+        <p>Go to <strong>Settings → Analyzers</strong> and register your lab instrument. Enter the analyzer code, name, model, manufacturer, and interface type (LIS, HL7, ASTM, Serial, or File-based).</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Map Analyte Codes</h4>
+        <p>Go to <strong>Settings → Analyte Codes</strong> and create the internal codes your lab uses (e.g., HB, WBC, GLU). Then go to <strong>Settings → Analyte Mappings</strong> and map each analyzer's external code to your internal code. This translation layer enables automatic result import.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Configure API Integration</h4>
+        <p>Go to <strong>Settings → API Integration</strong>. Set up the Result API endpoint for receiving results from the analyzer, and the Work Order API for sending work lists to the analyzer. Configure authentication (API key or Basic Auth) and field mappings.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Monitor Performance</h4>
+        <p>Use the <strong>Monitoring</strong> page to track analyzer performance metrics: test counts per analyzer, turnaround times, error rates, and result volumes.</p>
+      </div>
+    </div>
+
+    <h2>5. Reporting & Data Export</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Daily Monitoring Dashboard</h4>
+        <p>Access the <strong>Monitoring Dashboard</strong> for daily aggregated views of test volumes, department-wise collection counts, and patient registration trends. Filter by date range and department.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Test Counts & TAT Reports</h4>
+        <p>Generate turnaround time (TAT) reports to track how quickly results are delivered. Analyze test counts by department, date, and test type. Export data as CSV for external analysis.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Results Export</h4>
+        <p>Use the <strong>Results Export</strong> feature to extract test results in structured formats (CSV, JSON) for integration with external systems like HMIS, EHR, or public health registries.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Email Reports</h4>
+        <p>Send finalized reports directly to patients or referring doctors via email. The email includes the report as a PDF attachment with full branding (letterhead, signatures, watermark). Configure SMTP settings in Settings → Email.</p>
+      </div>
+    </div>
+
+  </main>
+</body>
+</html>

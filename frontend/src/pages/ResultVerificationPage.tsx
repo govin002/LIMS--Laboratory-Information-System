@@ -35,6 +35,8 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { useTheme } from '@mui/material/styles';
 
@@ -45,7 +47,6 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import CancelIcon from '@mui/icons-material/Cancel';
-import AssignmentIcon from '@mui/icons-material/Assignment';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import EmailIcon from '@mui/icons-material/Email';
 import SmsIcon from '@mui/icons-material/Sms';
@@ -60,18 +61,23 @@ import FilterListOffIcon from '@mui/icons-material/FilterListOff';
 import AddIcon from '@mui/icons-material/Add';
 import ScienceIcon from '@mui/icons-material/Science';
 import SaveIcon from '@mui/icons-material/Save';
+import ReplayIcon from '@mui/icons-material/Replay';
 
 // API & Utils
 import {
-  getBills, getDepartments, getBill, upsertResult, getResultHistory, cancelBillItem,
+  getBills, getDepartments, getBill, upsertResult, getResultHistory, cancelBillItem, downloadPdfReport, reopenResult, registerReportPrint,
 } from '../lib/api';
-import { templateApi, signatureApi, methodApi, unitApi, organismApi, antibioticApi, siteApi, doctorApi } from '../lib/api-settings';
+import { methodApi, unitApi, organismApi, antibioticApi, siteApi, emailApi } from '../lib/api-settings';
 import { useAuthStore } from '../stores/auth-store';
 import { formatShortDate, bsToAdDate, getPatientName } from '../lib/utils';
-import ReportPreview, { DEFAULT_REPORT_TEMPLATE } from '../components/ReportPreview';
+import { loadPrintSettings, buildReportData as buildPdfReportData } from '../lib/reportDataMapper';
+import StatusHistoryTimeline from '../components/StatusHistoryTimeline';
+import LetterheadReportPreview from '../components/LetterheadReportPreview';
+import { A4_WIDTH, A4_HEIGHT, HALF_HEIGHT } from '../components/InvoiceSummary';
+import { buildLetterheadPreviewData, fitsOnHalfPage, type LetterheadReportData } from '../lib/letterheadPreview';
 import type { Bill, BillItem, Department, TestParameter } from '../types';
-import type { TemplateContent } from '../lib/templateTypes';
-import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject } from '../lib/reportHelpers';
+import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject, isParameterVisibleForSex } from '../lib/reportHelpers';
+import { canTransitionTo } from '../../../shared/workflow';
 
 // ─── NepaliDatePicker ────────────────────────────────────────────
 import NepaliDatePicker from '../components/NepaliDatePicker';
@@ -81,7 +87,7 @@ import NepaliDate from 'nepali-date-converter';
 
 const STATUS_FILTERS = [
   { value: 'all', label: 'All' },
-  { value: 'pending', label: 'Sample Collected' },
+  { value: 'collected', label: 'Collected' },
   { value: 'findings_entered', label: 'Findings Entered' },
   { value: 'verified', label: 'Verified' },
   { value: 'authorized', label: 'Authorized' },
@@ -89,8 +95,8 @@ const STATUS_FILTERS = [
 ];
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; dot: string }> = {
-  pending: { label: 'Sample Collected', color: '#92400E', bg: '#FFFBEB', dot: '#F59E0B' },
-  collected: { label: 'Dept. Received', color: '#1E40AF', bg: '#EFF6FF', dot: '#3B82F6' },
+  pending: { label: 'Pending', color: '#92400E', bg: '#FFFBEB', dot: '#F59E0B' },
+  collected: { label: 'Sample Collected', color: '#1E40AF', bg: '#EFF6FF', dot: '#3B82F6' },
   result_entered: { label: 'Findings Entered', color: '#166534', bg: '#F0FDF4', dot: '#22C55E' },
   completed: { label: 'Findings Entered', color: '#166534', bg: '#F0FDF4', dot: '#22C55E' },
   verified: { label: 'Verified', color: '#0F766E', bg: '#F0FDFA', dot: '#14B8A6' },
@@ -104,19 +110,20 @@ const PRIMARY_ACTIONS = [
   { key: 'edit', label: 'Edit', icon: <EditNoteIcon sx={{ fontSize: 18 }} />, color: '#2563EB', permission: 'results:entry' },
   { key: 'verify', label: 'Verify', icon: <VerifiedIcon sx={{ fontSize: 18 }} />, color: '#16A34A', permission: 'results:verify' },
   { key: 'authorize', label: 'Authorize', icon: <VerifiedIcon sx={{ fontSize: 18 }} />, color: '#7C3AED', permission: 'results:authorize' },
-  { key: 'dispatch', label: 'Dispatch', icon: <AssignmentIcon sx={{ fontSize: 18 }} />, color: '#059669', permission: 'results:dispatch' },
 ];
 
 const SECONDARY_ACTIONS = [
   { key: 'cancel', label: 'Test Cancel', icon: <CancelIcon sx={{ fontSize: 18 }} />, color: '#DC2626', permission: 'results:cancel' },
   { key: 'special_cancel', label: 'Special Cancel', icon: <BlockIcon sx={{ fontSize: 18 }} />, color: '#991B1B', permission: undefined },
+  { key: 'print', label: 'Print', icon: <PrintIcon sx={{ fontSize: 18 }} />, color: '#0D9488', permission: 'reports:read' },
   { key: 'pdf', label: 'Save As PDF', icon: <PictureAsPdfIcon sx={{ fontSize: 18 }} />, color: '#DC2626', permission: 'reports:read' },
   { key: 'email', label: 'Email', icon: <EmailIcon sx={{ fontSize: 18 }} />, color: '#2563EB', permission: 'reports:read' },
   { key: 'sms', label: 'SMS', icon: <SmsIcon sx={{ fontSize: 18 }} />, color: '#7C3AED', permission: 'reports:read' },
   { key: 'detail', label: 'Service Detail', icon: <InfoIcon sx={{ fontSize: 18 }} />, color: '#6B7280', permission: undefined },
+  { key: 'reopen', label: 'Reopen', icon: <ReplayIcon sx={{ fontSize: 18 }} />, color: '#D97706', permission: 'results:reopen' },
 ];
 
-type DialogType = 'preview' | 'edit' | 'cancel' | 'special_cancel' | 'service_detail' | 'confirm_verify' | null;
+type DialogType = 'preview' | 'save_pdf' | 'print' | 'edit' | 'cancel' | 'special_cancel' | 'service_detail' | 'confirm_verify' | 'email_report' | null;
 
 // ─── Helper Functions ───────────────────────────────────────────
 
@@ -227,6 +234,8 @@ export default function ResultVerificationPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
+  const [emailTo, setEmailTo] = useState('');
+  const [emailWithHeader, setEmailWithHeader] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -274,36 +283,34 @@ export default function ResultVerificationPage() {
   const [editRemarks, setEditRemarks] = useState<Record<string, Record<string, string>>>({});
   const [editCultureFindings, setEditCultureFindings] = useState<Record<string, any[]>>({});
 
-  // ── Edit Dialog Column Config (from report template) ─────────
-  const [editColumnConfig, setEditColumnConfig] = useState<Record<string, boolean>>({
+  // ── Edit Dialog Column Config ─────────────────────────────────
+  const [editColumnConfig] = useState<Record<string, boolean>>({
     test: true, result: true, unit: true, refRange: true, method: true, flag: true, remarks: true,
   });
 
-  // ── Column Resize State ─────────────────────────────────────
-  const { startResize, getColWidths } = useResizableColumns({
-    test: 200, refRange: 110, result: 160, unit: 65, method: 75, flag: 70, remarks: 100,
-  }, 'result-verification');
-  const colKeys = ['test', 'refRange', 'result', 'unit', 'method', 'flag', 'remarks'] as const;
-
-  // ── Report Preview State ───────────────────────────────────────
-  const [reportTemplate, setReportTemplate] = useState<TemplateContent>(DEFAULT_REPORT_TEMPLATE);
-  const [reportData, setReportData] = useState<Record<string, string>>({});
-  const [previewReport, setPreviewReport] = useState<any>(null);
-  const [loadingTemplate, setLoadingTemplate] = useState(false);
-
-  // ── Load Data ──────────────────────────────────────────────────
-  useEffect(() => {
-    Promise.all([loadBills(), loadDepartments()]);
-  }, []);
-
-  const loadBills = async () => {
+  /** Load a small feed of recent bills for the initial patient list */
+  const loadRecentBills = async () => {
     try {
       setLoading(true);
-      const data = await getBills(1, 300, true);
+      const data = await getBills(1, 20, true);
       setBills(data);
     } catch { /* silent */ }
     finally { setLoading(false); }
   };
+
+  /** Load a specific patient's bills when clicking a patient row */
+  const loadPatientBills = useCallback(async (patientId: string) => {
+    try {
+      setLoading(true);
+      const data = await getBills(1, 50, true, patientId);
+      // Merge into bills: replace any existing bills for this patient with fresh data
+      setBills(prev => {
+        const otherBills = prev.filter(b => b.patient.id !== patientId);
+        return [...data, ...otherBills];
+      });
+    } catch { /* silent */ }
+    finally { setLoading(false); }
+  }, []);
 
   const loadDepartments = async () => {
     try {
@@ -311,6 +318,45 @@ export default function ResultVerificationPage() {
       setDepartments(data);
     } catch { /* silent */ }
   };
+
+  // Refresh bills after mutations — loads patient-specific data when a patient is selected
+  const refreshAfterSave = useCallback(async () => {
+    if (selectedPatientId) {
+      await loadPatientBills(selectedPatientId);
+    } else {
+      await loadRecentBills();
+    }
+  }, [selectedPatientId, loadPatientBills]);
+
+  // ── Load Data ──────────────────────────────────────────────────
+  useEffect(() => {
+    Promise.all([loadRecentBills(), loadDepartments()]);
+  }, []);
+
+  // ── Column Resize State ─────────────────────────────────────
+  const { startResize, getColWidths } = useResizableColumns({
+    test: 200, refRange: 110, result: 160, unit: 65, method: 75, flag: 70, remarks: 100,
+  }, 'result-verification');
+  const colKeys = ['test', 'refRange', 'result', 'unit', 'method', 'flag', 'remarks'] as const;
+
+  // ── Report Preview State ────────────────────────────────────────
+  const [reportData, setReportData] = useState<Record<string, string>>({});
+  const [previewReport, setPreviewReport] = useState<any>(null);
+  const [previewLetterhead, setPreviewLetterhead] = useState<LetterheadReportData | null>(null);
+  /** Paper size for the report print dialog: 'auto' picks Half Page when the
+      report fits on one half page (A5 landscape, estimated from the test and
+      parameter count), otherwise Full Page (A4). The user can still override. */
+  const [printPageSize, setPrintPageSize] = useState<'auto' | 'full' | 'half'>('auto');
+  /** Repeat the signature block at the bottom of every printed page (like the
+      letterhead) vs. only on the last page. Remembered per user. */
+  const [repeatSignatures, setRepeatSignatures] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('reportRepeatSignatures');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true; // storage unavailable (e.g. privacy mode) — use default
+    }
+  });
 
   // ── Derived Data ───────────────────────────────────────────────
 
@@ -356,7 +402,7 @@ export default function ResultVerificationPage() {
     if (statusFilter !== 'all') {
       result = result.filter(p =>
         p.items.some(item => {
-          if (statusFilter === 'pending') return item.status === 'pending';
+          if (statusFilter === 'collected') return item.status === 'collected';
           if (statusFilter === 'findings_entered') return ['result_entered', 'completed'].includes(item.status);
           if (statusFilter === 'verified') return item.status === 'verified';
           if (statusFilter === 'authorized') return item.status === 'authorized';
@@ -423,9 +469,14 @@ export default function ResultVerificationPage() {
   // ── Selection Handlers ─────────────────────────────────────────
 
   const handleSelectPatient = useCallback((patientId: string) => {
+    const isToggle = selectedPatientId === patientId;
     setSelectedPatientId(prev => prev === patientId ? null : patientId);
     setSelectedTests(new Set());
-  }, []);
+    // Fetch that patient's bills via dedicated API route
+    if (!isToggle) {
+      loadPatientBills(patientId);
+    }
+  }, [selectedPatientId, loadPatientBills]);
 
   const handleToggleTest = useCallback((billItemId: string) => {
     setSelectedTests(prev => {
@@ -459,9 +510,10 @@ export default function ResultVerificationPage() {
 
   const hasActiveFilters = patientSearch || billNoSearch || statusFilter !== 'all' || selectedDepts.length > 0 || textSearch || searchByLabNo || searchByDate || includeDays;
 
+
   // ── Dialog Helpers ─────────────────────────────────────────────
 
-  /** Build a data map for the ReportPreview from real patient/bill/result data */
+  /** Build a data map for the PDF report from real patient/bill/result data */
   const buildReportData = useCallback((
     bill: any,
     item: any,
@@ -483,19 +535,32 @@ export default function ResultVerificationPage() {
     const cultureFindings = item.specimen?.testResults?.[0]?.cultureFindings;
     const cultureAst = buildCultureAstString(cultureFindings || [], antibiotics, Object.values(organisms).map(name => ({ id: name, name, code: '' })));
 
-    // Build signature fields from department signatures
+    // Build signature fields from department signatories
+    // Mapped to positions: left→sig1, center-left→sig2, center→sig3, center-right→sig4, right→sig5
+    const POSITION_TO_SLOT: Record<string, number> = {
+      left: 1, 'center-left': 2, center: 3, 'center-right': 4, right: 5,
+    };
     const sigFields: Record<string, string> = {};
-    signatures.forEach((sig: any, idx: number) => {
-      const num = idx + 1;
-      const parts = [sig.name, sig.designation, sig.nmcNo].filter(Boolean);
-      sigFields[`signature${num}`] = parts.join('\n') || sig.label || '';
-      sigFields[`sigImg${num}`] = sig.signatureImage || '';
-      sigFields[`sigLabel${num}`] = sig.label || '';
-    });
-    for (let i = signatures.length + 1; i <= 5; i++) {
+    // Initialize all 5 slots as empty
+    for (let i = 1; i <= 5; i++) {
       sigFields[`signature${i}`] = '_________________';
       sigFields[`sigImg${i}`] = '';
+      sigFields[`sigLabel${i}`] = '';
     }
+    signatures.forEach((sig: any, idx: number) => {
+      // Use position if available, otherwise fall back to array index order
+      const slot = POSITION_TO_SLOT[sig.position || ''] || (idx + 1);
+      if (slot < 1 || slot > 5) return;
+      const sigName = sig.user?.name || sig.name || '';
+      const sigDesig = sig.user?.designation || sig.designation || '';
+      const sigNmc = sig.user?.nmcNo || sig.nmcNo || '';
+      const sigImg = sig.user?.signatureImage || sig.signatureImage || '';
+      const sigLabel = sig.roleLabel || sig.label || '';
+      const parts = [sigName, sigDesig, sigNmc].filter(Boolean);
+      sigFields[`signature${slot}`] = parts.join('\n') || sigLabel;
+      sigFields[`sigImg${slot}`] = sigImg;
+      sigFields[`sigLabel${slot}`] = sigLabel;
+    });
 
     const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
     const logoFilename = siteSettings['lab_logo'];
@@ -512,6 +577,9 @@ export default function ResultVerificationPage() {
       patientId: patient.patientId || '',
       ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
       patientAddress: patient.address || '',
+      patientPhoto: patient.photo
+        ? (patient.photo.startsWith('http') ? patient.photo : `${apiBase}/uploads/patients/${patient.photo}`)
+        : '',
       refDoctor: (patient as any).refDoctor || (bill as any).refDoctor || '',
       labNo: bill.labNo || '',
       reportNo: bill.billNo || '',
@@ -519,6 +587,40 @@ export default function ResultVerificationPage() {
       reportDate: formatShortDate(bill.billedAt),
       collectedDate: item.collectedAt ? formatShortDate(item.collectedAt) : formatShortDate(bill.billedAt),
       resultsTable,
+      // Pre-structured chart data: numeric results with reference ranges
+      resultsChart: JSON.stringify(
+        params
+          .filter((p: any) => !p.isHeading)
+          .map((p: any) => {
+            const val = values[p.id] || '';
+            const numVal = parseFloat(val);
+            if (isNaN(numVal)) return null;
+            const range = (p.referenceRange || '').trim();
+            let min = 0, max = 100;
+            const rangeMatch = range.match(/^([\d.]+)\s*-\s*([\d.]+)$/);
+            if (rangeMatch) {
+              min = parseFloat(rangeMatch[1]);
+              max = parseFloat(rangeMatch[2]);
+            } else {
+              const ltMatch = range.match(/^<\s*([\d.]+)$/);
+              const gtMatch = range.match(/^>\s*([\d.]+)$/);
+              if (ltMatch) { max = parseFloat(ltMatch[1]); min = 0; }
+              else if (gtMatch) { min = parseFloat(gtMatch[1]); max = min * 2; }
+              else return null;
+            }
+            if (isNaN(min) || isNaN(max) || max <= min) return null;
+            if (!isParameterVisibleForSex(p.gender, patientSex)) return null;
+            return {
+              name: p.name,
+              value: numVal,
+              unit: p.unit || '',
+              min,
+              max,
+              isAbnormal: numVal < min || numVal > max,
+            };
+          })
+          .filter(Boolean),
+      ),
       cultureAst,
       cultureAstTable: JSON.stringify(buildCultureAstData(cultureFindings || [], antibiotics, Object.values(organisms).map(name => ({ id: '', name, code: '' })))),
       footer: 'This is a computer-generated report and does not require a physical signature. Results should be interpreted by a qualified medical professional.',
@@ -670,7 +772,7 @@ export default function ResultVerificationPage() {
       }
 
       let history: any[] = [];
-      if (type === 'preview' || type === 'edit' || type === 'cancel' || type === 'special_cancel') {
+      if (type === 'preview' || type === 'save_pdf' || type === 'print' || type === 'edit' || type === 'cancel' || type === 'special_cancel') {
         history = await getResultHistory(targetId).catch(() => []);
       }
 
@@ -716,10 +818,11 @@ export default function ResultVerificationPage() {
       // Column config will be extracted from the loaded template below (for preview)
       // For edit, the default state shows all columns
 
-      // For preview, fetch the department-specific template and build report data
-      if (type === 'preview') {
-        setLoadingTemplate(true);
+      // For preview, build the report data for PDF export
+      if (type === 'preview' || type === 'save_pdf' || type === 'print') {
         try {
+          if (type === 'print') setPrintPageSize('auto');
+          setPreviewLetterhead(null);
           // Fetch site settings for org info
           let siteSettings: Record<string, string> = {};
           try {
@@ -727,76 +830,181 @@ export default function ResultVerificationPage() {
             siteSettings = ss || {};
           } catch { /* no settings configured */ }
 
-          const deptName = fullItem.test?.department || '';
-          const category = deptName.toLowerCase().replace(/\s+/g, '_');
-          let tpl: TemplateContent | null = null;
+          // Department signatories removed — report PDFs render without signature blocks
+          const deptSignatures: any[] = [];
 
-          // ── Helper to parse template content (handles both string and object) ──
-          const parseContent = (raw: any): TemplateContent | null => {
-            if (!raw) return null;
-            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-            return parsed?.elements ? parsed : null;
-          };
+          // Build combined results if multiple tests are selected
+          if (selectedTests.size > 1) {
+            // Load all selected items
+            const allItemIds = Array.from(selectedTests);
+            const billGroups = new Map<string, string[]>();
+            for (const id of allItemIds) {
+              const b = bills.find(bx => bx.items.some(i => i.id === id));
+              if (b) {
+                if (!billGroups.has(b.id)) billGroups.set(b.id, []);
+                billGroups.get(b.id)!.push(id);
+              }
+            }
+            const allItems: any[] = [];
+            for (const [bId, ids] of billGroups) {
+              const bDetail = await getBill(bId);
+              for (const id of ids) {
+                const it = bDetail.items.find((i: any) => i.id === id);
+                if (it) allItems.push(it);
+              }
+            }
 
-          // 1. Try doctor-specific template (if patient has a referring doctor with a template)
-          const patient = (billDetail as any).patient;
-          const refDoctorId = patient?.refDoctorId;
-          if (refDoctorId) {
-            try {
-              const { data: doctorWithTpl } = await doctorApi.getById(refDoctorId);
-              if (doctorWithTpl?.reportTemplateId) {
-                const { data: docTpl } = await templateApi.getById(doctorWithTpl.reportTemplateId);
-                // Only use doctor's template if it is actually a report template
-                if (docTpl?.type === 'report' && docTpl?.content) {
-                  tpl = parseContent(docTpl.content);
+            // Build combined values and results table from all items
+            const combinedValues: Record<string, string> = {};
+            const combinedRemarks: Record<string, string> = {};
+            const combinedCFs: any[] = [];
+            const combinedTables: string[] = [];
+
+            for (const it of allItems) {
+              if (it.specimen?.testResults?.[0]?.parameterResults) {
+                for (const pr of it.specimen.testResults[0].parameterResults) {
+                  combinedValues[pr.parameterId] = pr.value || '';
+                  combinedRemarks[pr.parameterId] = pr.remarks || '';
                 }
               }
-            } catch { /* fall through */ }
-          }
-
-          // 2. Try department-specific template
-          if (!tpl && category && category !== 'unknown') {
-            try {
-              const { data: tplData } = await templateApi.getByTypeCategory('report', category);
-              if (tplData?.content) {
-                tpl = parseContent(tplData.content);
+              // Add test name as a header before its parameters
+              const testParamMethodId = it.test?.methodId || '';
+              const testParams = it.test?.parameters || [];
+              const testResultsTsv = buildResultsTableTSV(testParams, combinedValues, combinedRemarks, (billDetail.patient?.sex || '').toLowerCase(), methods, testParamMethodId);
+              if (testResultsTsv) {
+                combinedTables.push(`${it.test?.name || 'Test'}\n${testResultsTsv}`);
               }
-            } catch { /* fall through */ }
-          }
-
-          // 3. Try lab-wide default template
-          if (!tpl) {
-            try {
-              const { data: defaultTpl } = await templateApi.getDefault('report');
-              if (defaultTpl?.content) {
-                tpl = parseContent(defaultTpl.content);
+              // Collect culture findings
+              if (it.specimen?.testResults?.[0]?.cultureFindings) {
+                combinedCFs.push(...it.specimen.testResults[0].cultureFindings);
               }
-            } catch { /* fall through */ }
-          }
-
-          // 4. Last resort: use the hardcoded fallback
-          // Fetch department signatures for the preview
-          let deptSignatures: any[] = [];
-          try {
-            const deptId = fullItem.test?.departmentId || '';
-            if (deptId) {
-              const { data: sigs } = await signatureApi.listByDept(deptId);
-              deptSignatures = sigs;
             }
-          } catch { /* no signatures configured */ }
 
-          setReportTemplate(tpl || DEFAULT_REPORT_TEMPLATE);
-          // Extract column config from the loaded template
-          if (tpl) {
-            const tableEl = tpl.elements?.find((el: any) => el.dynamicField === 'resultsTable');
-            if (tableEl?.resultsColumns) {
-              setEditColumnConfig(tableEl.resultsColumns as Record<string, boolean>);
+            const combinedResultsTable = combinedTables.join('\n\n');
+            const combinedCultureAst = buildCultureAstString(combinedCFs, antibiotics, Object.values(organisms).map((n: string) => ({ id: n, name: n, code: '' })));
+
+            // Build report data with combined results
+            const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+            const logoFilename = siteSettings['lab_logo'];
+            const letterheadFilename = siteSettings['lab_letterhead'];
+            const patient = billDetail.patient || {};
+            const patientName = getPatientName(patient);
+
+            setReportData({
+              orgName: siteSettings['orgName'] || siteSettings['organizationName'] || '',
+              orgAddress: siteSettings['orgAddress'] || siteSettings['address'] || '',
+              orgPhone: siteSettings['orgPhone'] || siteSettings['phone'] || '',
+              orgEmail: siteSettings['orgEmail'] || siteSettings['email'] || '',
+              labLogo: logoFilename ? `${apiBase}/uploads/branding/${logoFilename}` : '',
+              labLetterhead: letterheadFilename ? `${apiBase}/uploads/branding/${letterheadFilename}` : '',
+              patientName,
+              patientId: patient.patientId || '',
+              ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
+              patientAddress: patient.address || '',
+              patientPhoto: patient.photo ? (patient.photo.startsWith('http') ? patient.photo : `${apiBase}/uploads/patients/${patient.photo}`) : '',
+              refDoctor: (patient as any).refDoctor || (billDetail as any).refDoctor || '',
+              labNo: billDetail.labNo || '',
+              reportNo: billDetail.billNo || '',
+              billNo: billDetail.billNo || '',
+              reportDate: formatShortDate(billDetail.billedAt),
+              collectedDate: fullItem.collectedAt ? formatShortDate(fullItem.collectedAt) : formatShortDate(billDetail.billedAt),
+              resultsTable: combinedResultsTable,
+              resultsChart: '[]',
+              cultureAst: combinedCultureAst,
+              cultureAstTable: JSON.stringify(buildCultureAstData(combinedCFs, antibiotics, Object.values(organisms).map((n: string) => ({ id: n, name: n, code: '' })))),
+              footer: 'This is a computer-generated report and does not require a physical signature. Results should be interpreted by a qualified medical professional.',
+            });
+
+            const multiTests = allItems.map((it: any) => ({
+              name: it.test?.name || 'Test',
+              department: it.test?.department || '',
+              results: (it.test?.parameters || []).map((p: any) => {
+                if (p.isHeading) return { isHeader: true, name: p.name };
+                const val = combinedValues[p.id] || '';
+                return { isHeader: false, name: p.name, result: val, unit: p.unit || '', normalRange: p.referenceRange || '', flag: null };
+              }),
+            }));
+            setPreviewReport({
+              patientName,
+              ageGender: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
+              labNo: billDetail.labNo || '',
+              reportNo: billDetail.billNo || '',
+              entryDate: billDetail.billedAt ? formatShortDate(billDetail.billedAt) : '',
+              refBy: patient.refDoctor || (billDetail as any).refDoctor || 'Dr. Self',
+              patientId: patient.patientId || '',
+              tests: multiTests,
+            });
+            setPreviewLetterhead(await buildLetterheadPreviewData(billDetail, allItems, multiTests, siteSettings, user));
+          } else {
+            // Single-item preview — build template data from ALL items in the bill
+            const allItems = billDetail.items.filter((i: any) => i.status !== 'pending' && i.status !== 'cancelled');
+            if (allItems.length > 1) {
+              // Build combined template data from all items
+              const patient = billDetail.patient || {};
+              const patientSex = (patient.sex || '').toLowerCase();
+              const combinedTables: string[] = [];
+              const combinedCFs: any[] = [];
+              for (const it of allItems) {
+                const itVals: Record<string, string> = {};
+                const itRems: Record<string, string> = {};
+                if (it.specimen?.testResults?.[0]?.parameterResults) {
+                  for (const pr of it.specimen.testResults[0].parameterResults) {
+                    itVals[pr.parameterId] = pr.value || '';
+                    itRems[pr.parameterId] = pr.remarks || '';
+                  }
+                }
+                const tsv = buildResultsTableTSV(it.test?.parameters || [], itVals, itRems, patientSex, methods, it.test?.methodId || '');
+                if (tsv) combinedTables.push(`${it.test?.name || 'Test'}\n${tsv}`);
+                if (it.specimen?.testResults?.[0]?.cultureFindings) {
+                  combinedCFs.push(...it.specimen.testResults[0].cultureFindings);
+                }
+              }
+              const combinedTsv = combinedTables.join('\n\n');
+              const combinedAst = buildCultureAstString(combinedCFs, antibiotics, Object.values(organisms).map((n: string) => ({ id: n, name: n, code: '' })));
+              const astTable = JSON.stringify(buildCultureAstData(combinedCFs, antibiotics, Object.values(organisms).map((n: string) => ({ id: n, name: n, code: '' }))));
+              setReportData({
+                ...buildReportData(billDetail, fullItem, values, remarks, deptSignatures, siteSettings),
+                resultsTable: combinedTsv,
+                cultureAst: combinedAst,
+                cultureAstTable: astTable,
+                resultsChart: '[]',
+              });
+            } else {
+              setReportData(buildReportData(billDetail, fullItem, values, remarks, deptSignatures, siteSettings));
             }
+            // Build per-item values/remarks map for ALL items in the bill
+            const allValues: Record<string, Record<string, string>> = {};
+            const allRemarks: Record<string, Record<string, string>> = {};
+            for (const it of allItems) {
+              const v: Record<string, string> = {};
+              const r: Record<string, string> = {};
+              if (it.specimen?.testResults?.[0]?.parameterResults) {
+                for (const pr of it.specimen.testResults[0].parameterResults) {
+                  v[pr.parameterId] = pr.value || '';
+                  r[pr.parameterId] = pr.remarks || '';
+                }
+              }
+              allValues[it.id] = v;
+              allRemarks[it.id] = r;
+            }
+            // If the selected item is not in allItems (shouldn't happen), add it
+            if (!allValues[fullItem.id]) {
+              allItems.push(fullItem);
+              allValues[fullItem.id] = values;
+              allRemarks[fullItem.id] = remarks;
+            }
+            const reportObj = buildReportObject(billDetail, allItems, allValues, allRemarks, methods);
+            setPreviewReport(reportObj);
+            setPreviewLetterhead(await buildLetterheadPreviewData(billDetail, allItems, reportObj.tests, siteSettings, user));
           }
-          setReportData(buildReportData(billDetail, fullItem, values, remarks, deptSignatures, siteSettings));
-          setPreviewReport(buildReportObject(billDetail, fullItem, values, remarks, methods));
-        } catch { /* fallback template already set */ }
-        setLoadingTemplate(false);
+        } catch { /* ignore */ }
+      }
+
+      // Pre-fill email field for email_report dialog
+      if (type === 'email_report') {
+        const patientEmail = (billDetail as any).patient?.email || '';
+        setEmailTo(patientEmail);
+        setEmailWithHeader(true);
       }
 
       setDialogType(type);
@@ -807,7 +1015,7 @@ export default function ResultVerificationPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [selectedTests, bills, buildReportData]);
+  }, [selectedTests, bills, buildReportData, methods, antibiotics, organisms, user]);
 
   const closeDialog = useCallback(() => {
     setDialogType(null);
@@ -825,7 +1033,78 @@ export default function ResultVerificationPage() {
     setEditValues({});
     setEditRemarks({});
     setEditCultureFindings({});
+    setEmailTo('');
+    setEmailWithHeader(true);
+    setPreviewLetterhead(null);
+    setReportData({});
+    setPreviewReport(null);
   }, []);
+
+  /** Whether the current report fits on a single half page (A5 landscape),
+      estimated from the tests/parameters actually shown on the sheet. Drives
+      the default 'auto' paper size. */
+  const reportFitsHalfPage = useMemo(
+    () => (previewLetterhead ? fitsOnHalfPage(previewLetterhead) : false),
+    [previewLetterhead],
+  );
+
+  /** Resolved paper size: 'auto' resolves to half when the report fits,
+      otherwise full A4. Used by the preview box, the print @page rule and
+      the compact half-page header CSS. */
+  const effectivePrintPageSize: 'full' | 'half' =
+    printPageSize === 'auto' ? (reportFitsHalfPage ? 'half' : 'full') : printPageSize;
+
+  /** Lab-wide print settings — drives which columns appear on the report sheet. */
+  const printSettings = loadPrintSettings();
+  const reportColumnProps = {
+    showFlags: printSettings.showFlags !== false,
+    showUnit: printSettings.showUnit !== false,
+    showRefRange: printSettings.showRefRange !== false,
+    showMethod: printSettings.showMethod !== false,
+    showSerialNum: printSettings.showSerialNum === true,
+  };
+
+  /** Print the report via the hidden #report-print-area at the selected paper size.
+      Runs a server-side print-rule check + dispatch-on-print first (same rules as
+      Save As PDF) so a below-minimum report can never reach the printer. */
+  const handlePrintReport = useCallback(async () => {
+    if (!dialogBill) return;
+    setActionLoading(true);
+    try {
+      const billItemIds = (dialogBill.items || [])
+        .filter((i: any) => i.status !== 'pending' && i.status !== 'cancelled')
+        .map((i: any) => i.id);
+      // Server-side enforcement (non-bypassable): throws if any item is below
+      // the configured minimum print status; dispatches when the rule is on.
+      await registerReportPrint(billItemIds);
+    } catch (err: any) {
+      setActionLoading(false);
+      setError(
+        err?.response?.data?.message ||
+          'Print blocked: report status does not meet the required minimum. Please verify/authorize the test first.',
+      );
+      return;
+    }
+    setActionLoading(false);
+
+    // Inject the matching @page rule so the report prints on the selected size
+    // (full A4 or half page ≈ A5 landscape). Cleaned up after the print dialog closes.
+    const existing = document.getElementById('report-print-page-size');
+    if (existing) existing.remove();
+    const style = document.createElement('style');
+    style.id = 'report-print-page-size';
+    style.textContent = effectivePrintPageSize === 'half'
+      ? '@page { size: A5 landscape; margin: 8mm 10mm; }'
+      : '@page { size: A4; margin: 10mm 12mm; }';
+    document.head.appendChild(style);
+    window.print();
+    window.addEventListener('afterprint', () => {
+      style.remove();
+      // Dispatch-on-print may have moved the report to DISPATCHED — refresh so
+      // the status badges reflect the server state.
+      refreshAfterSave();
+    }, { once: true });
+  }, [effectivePrintPageSize, dialogBill, refreshAfterSave]);
 
   const handleValueChange = useCallback((paramId: string, value: string) => {
     setResultValues(prev => ({ ...prev, [paramId]: value }));
@@ -971,6 +1250,9 @@ export default function ResultVerificationPage() {
         const billDetail = await getBill(bill.id);
         const fullItem = billDetail.items.find((i: any) => i.id === id);
         if (!fullItem) { failCount++; continue; }
+        // Defense in depth: skip items that can no longer be verified
+        // (e.g. already authorized) so one item can't fail the whole batch.
+        if (!canTransitionTo(fullItem.status, 'verified')) { failCount++; continue; }
 
         const params = fullItem.test?.parameters || [];
         const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
@@ -997,7 +1279,7 @@ export default function ResultVerificationPage() {
       }
     }
 
-    await loadBills();
+    await refreshAfterSave();
     setActionLoading(false);
     if (successCount > 0) setSuccessMsg(`${successCount} test(s) verified successfully${failCount > 0 ? ` (${failCount} failed)` : ''}`);
     if (failCount > 0 && successCount === 0) setError(`Failed to verify ${failCount} test(s)`);
@@ -1014,7 +1296,7 @@ export default function ResultVerificationPage() {
         user?.name || 'System',
         parseFloat(refundAmount) || 0,
       );
-      await loadBills();
+      await refreshAfterSave();
       closeDialog();
       setSuccessMsg(`Test cancelled${parseFloat(refundAmount) ? ' with refund' : ''}`);
     } catch (err: any) {
@@ -1022,14 +1304,39 @@ export default function ResultVerificationPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [dialogItem, cancelReason, refundAmount, user, loadBills, closeDialog]);
+  }, [dialogItem, cancelReason, refundAmount, user, refreshAfterSave, closeDialog]);
+
+  const handleReopenItem = useCallback(async () => {
+    if (!dialogItem) return;
+    setActionLoading(true);
+    try {
+      await reopenResult(dialogItem.id);
+      await refreshAfterSave();
+      closeDialog();
+      setSuccessMsg('Report reopened for editing. It must pass verification and authorization again.');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to reopen the report. Please try again.');
+    } finally {
+      setActionLoading(false);
+    }
+  }, [dialogItem, refreshAfterSave, closeDialog]);
 
   const handleSaveResult = useCallback(async (targetStatus: string) => {
     setActionLoading(true);
     try {
       // Multi-item edit: save ALL items at once
       if (editItems.length > 0) {
-        const savePromises = editItems.map(async (item) => {
+        // Skip items that cannot move to the target status (e.g. a DISPATCHED
+        // report cannot be re-authorized) — save the rest instead of failing
+        // the whole batch. The backend enforces this too.
+        const eligible = editItems.filter(item => canTransitionTo(item.status, targetStatus));
+        const skippedCount = editItems.length - eligible.length;
+        if (eligible.length === 0) {
+          setActionLoading(false);
+          setError(`None of the selected tests can move to "${STATUS_CONFIG[targetStatus]?.label || targetStatus}" status — they are not eligible for this status change.`);
+          return;
+        }
+        const savePromises = eligible.map(async (item) => {
           const params = item.test?.parameters || [];
           const itemCFs = editCultureFindings[item.id] || [];
           const payload: any = {
@@ -1063,8 +1370,8 @@ export default function ResultVerificationPage() {
         });
 
         await Promise.all(savePromises);
-        await loadBills();
-        setSuccessMsg(`${editItems.length} test${editItems.length > 1 ? 's' : ''} saved as "${STATUS_CONFIG[targetStatus]?.label || targetStatus}"`);
+        await refreshAfterSave();
+        setSuccessMsg(`${eligible.length} test${eligible.length > 1 ? 's' : ''} saved as "${STATUS_CONFIG[targetStatus]?.label || targetStatus}"${skippedCount > 0 ? ` (${skippedCount} skipped — cannot move to this status)` : ''}`);
         closeDialog();
         return;
       }
@@ -1098,7 +1405,7 @@ export default function ResultVerificationPage() {
         }));
       }
       await upsertResult(dialogItem.id, payload);
-      await loadBills();
+      await refreshAfterSave();
       closeDialog();
       setSuccessMsg(`Test saved as "${STATUS_CONFIG[targetStatus]?.label || targetStatus}"`);
     } catch (err: any) {
@@ -1106,19 +1413,19 @@ export default function ResultVerificationPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [editItems, editValues, editRemarks, editCultureFindings, dialogItem, resultValues, resultRemarks, cultureFindings, user, loadBills, closeDialog]);
+  }, [editItems, editValues, editRemarks, editCultureFindings, dialogItem, resultValues, resultRemarks, cultureFindings, user, refreshAfterSave, closeDialog]);
 
   // ── Action Button Dispatcher ──────────────────────────────────
 
   const handleActionButton = useCallback(async (key: string) => {
     // Require at least one selected test for most actions
-    if (['preview', 'edit', 'verify', 'authorize', 'dispatch', 'cancel', 'detail', 'pdf', 'special_cancel', 'email', 'sms'].includes(key) && selectedTests.size === 0) {
+    if (['preview', 'edit', 'verify', 'authorize', 'cancel', 'detail', 'pdf', 'special_cancel', 'email', 'sms', 'print', 'reopen'].includes(key) && selectedTests.size === 0) {
       setError('Please select at least one test from the table');
       return;
     }
 
     // For multi-select batch actions, all selected tests must have the same status
-    if (selectedTests.size > 1 && ['preview', 'edit', 'verify', 'authorize', 'dispatch'].includes(key)) {
+    if (selectedTests.size > 1 && ['preview', 'edit', 'verify', 'authorize', 'reopen'].includes(key)) {
       const selectedStatuses = new Set<string>();
       for (const bill of bills) {
         for (const item of bill.items) {
@@ -1141,37 +1448,185 @@ export default function ResultVerificationPage() {
       case 'edit':
         await openDialog('edit');
         break;
-      case 'verify':
+      case 'verify': {
+        // Only entered results can be verified — an already-AUTHORIZED (or
+        // later) report cannot be re-verified (backward transition).
+        let blockedStatuses: string[] = [];
+        for (const bill of bills) {
+          for (const item of bill.items) {
+            if (selectedTests.has(item.id) && !canTransitionTo(item.status, 'verified')) {
+              blockedStatuses.push(item.status);
+            }
+          }
+        }
+        if (blockedStatuses.length > 0) {
+          const labels = Array.from(new Set(blockedStatuses))
+            .map(s => STATUS_CONFIG[s]?.label || s)
+            .join(', ');
+          setError(`Cannot verify: one or more selected tests are not eligible ("${labels}"). Only entered results can be verified — authorized reports cannot be re-verified.`);
+          return;
+        }
         setDialogType('confirm_verify');
         break;
+      }
       case 'cancel':
         await openDialog('cancel');
         break;
       case 'detail':
         await openDialog('service_detail');
         break;
-      case 'authorize':
+      case 'authorize': {
+        // Only verified results can be authorized — a DISPATCHED (or already
+        // authorized) report cannot be re-authorized (backward transition).
+        let blockedStatuses: string[] = [];
+        for (const bill of bills) {
+          for (const item of bill.items) {
+            if (selectedTests.has(item.id) && !canTransitionTo(item.status, 'authorized')) {
+              blockedStatuses.push(item.status);
+            }
+          }
+        }
+        if (blockedStatuses.length > 0) {
+          const labels = Array.from(new Set(blockedStatuses))
+            .map(s => STATUS_CONFIG[s]?.label || s)
+            .join(', ');
+          setError(`Cannot authorize: one or more selected tests are not eligible ("${labels}"). Only verified results can be authorized — dispatched reports cannot be re-authorized.`);
+          return;
+        }
         await openDialog('edit');
         break;
-      case 'dispatch':
-        await openDialog('edit');
-        break;
+      }
       case 'pdf':
-        setSuccessMsg('📄 PDF generation will be available soon');
+        await openDialog('save_pdf');
         break;
       case 'special_cancel':
         await openDialog('special_cancel');
         break;
+      case 'print': {
+        const printSettings = loadPrintSettings();
+        const minStatus = printSettings.minPrintStatus || 'verified';
+
+        // Priority map to compare statuses
+        const priorityMap: Record<string, number> = {
+          'result_entered': 1, 'completed': 1,
+          'verified': 2, 'authorized': 3, 'dispatched': 4,
+          'pending': 0, 'collected': 0, 'cancelled': -1,
+        };
+        const minPriority = priorityMap[minStatus] || 2;
+
+        // Check if selected items meet the minimum status requirement
+        let canPrint = true;
+        let lowestStatus = '';
+        for (const bill of bills) {
+          for (const item of bill.items) {
+            if (selectedTests.has(item.id)) {
+              const itemPriority = priorityMap[item.status] ?? 0;
+              if (itemPriority < minPriority) {
+                canPrint = false;
+                if (!lowestStatus || itemPriority < (priorityMap[lowestStatus] ?? 0)) {
+                  lowestStatus = item.status;
+                }
+              }
+            }
+          }
+        }
+
+        if (!canPrint) {
+          const statusLabel = STATUS_CONFIG[lowestStatus]?.label || lowestStatus;
+          const minLabel = STATUS_CONFIG[minStatus]?.label || minStatus;
+          setError(`Cannot print: report status "${statusLabel}" is below the required minimum "${minLabel}". Please verify/authorize the test first.`);
+          return;
+        }
+
+        // Printing dispatches the report (print and dispatch are the same action)
+        setActionLoading(true);
+        try {
+          const selectedIds = Array.from(selectedTests);
+            for (const id of selectedIds) {
+              const bill = bills.find(b => b.items.some(i => i.id === id));
+              if (!bill) continue;
+              const billDetail = await getBill(bill.id);
+              const fullItem = billDetail.items.find((i: any) => i.id === id);
+              if (!fullItem) continue;
+
+              const params = fullItem.test?.parameters || [];
+              const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+              const results = params
+                .filter((p: any) => !p.isHeading)
+                .map((p: any) => ({
+                  parameterId: p.id,
+                  value: prs.find((pr: any) => pr.parameterId === p.id)?.value || '',
+                  isAbnormal: false,
+                  remarks: prs.find((pr: any) => pr.parameterId === p.id)?.remarks || null,
+                }));
+
+              await upsertResult(id, {
+                status: 'dispatched',
+                results,
+                performedBy: user?.name || 'System',
+              });
+            }
+            await refreshAfterSave();
+          } catch {
+            setError('Failed to dispatch the report. Please try again.');
+            return;
+        } finally {
+          setActionLoading(false);
+        }
+
+        await openDialog('print');
+        break;
+      }
       case 'email':
-        setSuccessMsg('📧 Email functionality coming soon');
+        // Open email dialog — pre-fill with patient's email from the selected item's bill
+        await openDialog('email_report');
         break;
       case 'sms':
         setSuccessMsg('📱 SMS functionality coming soon');
         break;
+      case 'reopen': {
+        // Supervisor override: only authorized or dispatched reports can be reopened.
+        let blockedStatuses: string[] = [];
+        let ids: string[] = [];
+        for (const bill of bills) {
+          for (const item of bill.items) {
+            if (selectedTests.has(item.id)) {
+              ids.push(item.id);
+              if (!['authorized', 'dispatched'].includes(item.status)) {
+                blockedStatuses.push(item.status);
+              }
+            }
+          }
+        }
+        if (blockedStatuses.length > 0) {
+          const labels = Array.from(new Set(blockedStatuses))
+            .map(s => STATUS_CONFIG[s]?.label || s)
+            .join(', ');
+          setError(`Cannot reopen: one or more selected tests are not eligible ("${labels}"). Only authorized or dispatched reports can be reopened for editing.`);
+          return;
+        }
+        if (ids.length === 0) return;
+        setActionLoading(true);
+        try {
+          let reopened = 0;
+          for (const id of ids) {
+            await reopenResult(id);
+            reopened++;
+          }
+          await refreshAfterSave();
+          setSelectedTests(new Set());
+          setSuccessMsg(`${reopened} report(s) reopened for editing. It must pass verification and authorization again.`);
+        } catch (err: any) {
+          setError(err.response?.data?.message || 'Failed to reopen the report. Please try again.');
+        } finally {
+          setActionLoading(false);
+        }
+        break;
+      }
       default:
         break;
     }
-  }, [selectedTests, openDialog]);
+  }, [selectedTests, openDialog, bills, refreshAfterSave]);
 
   // ── Status Color Helper ────────────────────────────────────────
 
@@ -1182,8 +1637,8 @@ export default function ResultVerificationPage() {
       case 'verified': return { text: '#16A34A', dot: '#16A34A', bg: '#F0FDF4', label: 'Verified' };
       case 'authorized': return { text: '#6D28D9', dot: '#8B5CF6', bg: '#F5F3FF', label: 'Authorized' };
       case 'cancelled': return { text: '#7C3AED', dot: '#7C3AED', bg: '#F5F3FF', label: 'Cancelled' };
-      case 'collected': return { text: '#2563EB', dot: '#2563EB', bg: '#EFF6FF', label: 'Collected' };
-      case 'pending': return { text: '#92400E', dot: '#F59E0B', bg: '#FFFBEB', label: 'Sample Collected' };
+      case 'collected': return { text: '#2563EB', dot: '#2563EB', bg: '#EFF6FF', label: 'Sample Collected' };
+      case 'pending': return { text: '#92400E', dot: '#F59E0B', bg: '#FFFBEB', label: 'Pending' };
       default: return { text: '#6B7280', dot: '#6B7280', bg: '#F3F4F6', label: status };
     }
   };
@@ -1353,10 +1808,10 @@ export default function ResultVerificationPage() {
                 sx={{ width: 50, '& .MuiOutlinedInput-root': { borderRadius: 1.5, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
               <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.625rem' }}>days</Typography>
             </Box>
-            <Button variant="outlined" size="small" onClick={loadBills} sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 1, py: 0.25 }}><RefreshIcon sx={{ fontSize: 14 }} /></Button>
+            <Button variant="outlined" size="small" onClick={refreshAfterSave} sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 1, py: 0.25 }}><RefreshIcon sx={{ fontSize: 14 }} /></Button>
             <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
             {/* Primary Actions Row: Preview, Edit, Verify, Authorize, Dispatch */}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
               {PRIMARY_ACTIONS
                 .filter(btn => !btn.permission || user?.permissions?.includes(btn.permission))
                 .map((btn) => (
@@ -1367,8 +1822,8 @@ export default function ResultVerificationPage() {
                 ))}
             </Box>
             <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
-            {/* Secondary Actions Row: Cancel, PDF, Email, SMS, Detail, Special Cancel */}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+            {/* Secondary Actions Row: Print, Cancel, PDF, Email, SMS, Detail, Special Cancel */}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
               {SECONDARY_ACTIONS
                 .filter(btn => !btn.permission || user?.permissions?.includes(btn.permission))
                 .map((btn) => (
@@ -1378,10 +1833,7 @@ export default function ResultVerificationPage() {
                   </Tooltip>
                 ))}
             </Box>
-            <FormControlLabel label={<Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 500 }}>Ext.Preview</Typography>}
-              control={<Checkbox size="small" sx={{ '&.Mui-checked': { color: theme.palette.primary.main }, p: 0.25 }} />} sx={{ mr: 0 }} />
-            <FormControlLabel label={<Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 500 }}>Emergency</Typography>}
-              control={<Checkbox size="small" sx={{ '&.Mui-checked': { color: '#DC2626' }, p: 0.25 }} />} sx={{ mr: 0 }} />
+
           </Box>
 
           {/* ── Split Tables ───────────────────────────────── */}
@@ -1546,46 +1998,166 @@ export default function ResultVerificationPage() {
 
       {/* ═══════════════════ DIALOGS ══════════════════════════ */}
 
-      {/* ── Preview — ReportPreview handles its own full-screen modal overlay ── */}
-      {dialogType === 'preview' && dialogItem && dialogBill && (
+      {/* ── Preview — report preview dialog (Save As PDF shows the download button) ── */}
+      {(dialogType === 'preview' || dialogType === 'save_pdf' || dialogType === 'print') && dialogItem && dialogBill && (
         <>
-          {loadingTemplate ? (
-            <Box sx={{ position: 'fixed', inset: 0, zIndex: 1300, display: 'flex', justifyContent: 'center', alignItems: 'center', bgcolor: 'rgba(15,23,42,0.75)', backdropFilter: 'blur(4px)' }}>
-              <CircularProgress size={32} />
-            </Box>
-          ) : (
-            <ReportPreview
-              isOpen={true}
-              onClose={closeDialog}
-              report={previewReport}
-              template={reportTemplate}
-              data={reportData}
-            />
-          )}
+          <Dialog open onClose={closeDialog} maxWidth="xl" fullWidth slotProps={{ paper: { sx: { borderRadius: 2.5, width: '95vw', maxWidth: 1200, height: '92vh', maxHeight: 1000 } } }}>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 700, color: theme.palette.text.primary, px: 3, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <PictureAsPdfIcon sx={{ color: '#DC2626' }} />
+              {dialogType === 'print' ? 'Print Report' : dialogType === 'save_pdf' ? 'Save Report as PDF' : 'Report Preview'}
+              {dialogBill && (
+                <Typography variant="caption" sx={{ color: 'text.disabled', ml: 0.5, fontSize: '0.6875rem' }}>
+                  {getPatientName(dialogBill.patient as any)} · {dialogBill.billNo}
+                </Typography>
+              )}
+              <Box sx={{ flex: 1 }} />
+              <IconButton size="small" onClick={closeDialog} sx={{ color: theme.palette.text.secondary }} title="Close">
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', bgcolor: isDark ? '#0F172A' : '#F1F5F9' }}>
+              <Box sx={{ '@media print': { display: 'none !important' } }}>
+                {dialogType === 'print' && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', mb: 1.5 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6875rem' }}>
+                      Paper size:
+                    </Typography>
+                    <ToggleButtonGroup
+                      size="small"
+                      exclusive
+                      value={printPageSize}
+                      aria-label="Report paper size"
+                      onChange={(_, v) => { if (v !== null) setPrintPageSize(v as 'auto' | 'full' | 'half'); }}
+                      sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
+                    >
+                      <ToggleButton value="auto">Auto</ToggleButton>
+                      <ToggleButton value="full">Full Page (A4)</ToggleButton>
+                      <ToggleButton value="half">Half Page</ToggleButton>
+                    </ToggleButtonGroup>
+                    <Box sx={{ width: 1, height: 20, bgcolor: 'divider', mx: 0.5, display: { xs: 'none', sm: 'block' } }} />
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6875rem' }}>
+                      Signatures:
+                    </Typography>
+                    <ToggleButtonGroup
+                      size="small"
+                      exclusive
+                      value={repeatSignatures ? 'every' : 'last'}
+                      aria-label="Signature placement on report pages"
+                      onChange={(_, v) => {
+                        if (v !== null) {
+                          setRepeatSignatures(v === 'every');
+                          localStorage.setItem('reportRepeatSignatures', v === 'every' ? '1' : '0');
+                        }
+                      }}
+                      sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
+                    >
+                      <ToggleButton value="every">Every page</ToggleButton>
+                      <ToggleButton value="last">Last page only</ToggleButton>
+                    </ToggleButtonGroup>
+                  </Box>
+                )}
+                {dialogType === 'print' && printPageSize === 'auto' && previewLetterhead && (
+                  <Typography variant="caption" sx={{ width: '100%', textAlign: 'center', color: 'text.secondary', fontSize: '0.6875rem', display: 'block', mb: 1 }}>
+                    {reportFitsHalfPage
+                      ? 'Auto: Half Page — content fits on one half page.'
+                      : 'Auto: Full Page — too much content for a half page.'}
+                  </Typography>
+                )}
+                {previewLetterhead ? (
+                  dialogType === 'print' ? (
+                    <Box sx={{ width: A4_WIDTH, height: effectivePrintPageSize === 'half' ? HALF_HEIGHT : A4_HEIGHT, flexShrink: 0, overflow: 'auto', bgcolor: '#FFFFFF', borderRadius: 1 }}>
+                      <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} {...reportColumnProps} />
+                    </Box>
+                  ) : (
+                    /* Non-print previews (plain Preview / Save As PDF) show the
+                       default layout: signatures once at the end, matching the
+                       server-side PDF. The repeat option is a print-only choice. */
+                    <LetterheadReportPreview data={previewLetterhead} {...reportColumnProps} />
+                  )
+                ) : (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 10 }}>
+                    <CircularProgress size={22} />
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Building report preview…
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+              {/* Hidden print area — only this sheet is printed (via @media print CSS) */}
+              {dialogType === 'print' && previewLetterhead && (
+                <Box id="report-print-area" sx={{ display: 'none' }}>
+                  <Box className={`report-print-sheet print-adjusted${effectivePrintPageSize === 'half' ? ' half-page' : ''}`} sx={{ width: '100%' }}>
+                    <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} {...reportColumnProps} />
+                  </Box>
+                </Box>
+              )}
+            </DialogContent>
+            {dialogType === 'save_pdf' && (
+              <DialogActions sx={{ px: 3, pb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                <Button
+                  variant="contained"
+                  startIcon={actionLoading ? <CircularProgress size={14} /> : <PictureAsPdfIcon />}
+                  disabled={actionLoading}
+                  onClick={async () => {
+                    setActionLoading(true);
+                    try {
+                      const data = await buildPdfReportData(previewReport, reportData, loadPrintSettings(), true, {
+                        contactNo: previewLetterhead?.contactNo,
+                        collectedDate: previewLetterhead?.collectedDate,
+                        verifiedDate: previewLetterhead?.verifiedDate,
+                        reportingDate: previewLetterhead?.reportingDate,
+                        printedBy: previewLetterhead?.printedBy,
+                        printedAt: previewLetterhead?.printedAt,
+                        signatures: (previewLetterhead?.signatures || []).map(s => ({
+                          name: s.name,
+                          designation: s.designation,
+                          roleLabel: s.roleLabel,
+                          regNo: s.regNo,
+                        })),
+                      });
+                      const billItemIds = (dialogBill?.items || [])
+                        .filter((i: any) => i.status !== 'pending' && i.status !== 'cancelled')
+                        .map((i: any) => i.id);
+                      const blob = await downloadPdfReport({ ...data, billItemIds });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `lab_report_${dialogBill?.labNo || 'export'}.pdf`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      setSuccessMsg('PDF report downloaded');
+                    } catch (err: any) {
+                      setError(err?.response?.data?.message || 'Failed to generate PDF');
+                    } finally {
+                      setActionLoading(false);
+                    }
+                  }}
+                  sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}
+                >
+                  Download PDF
+                </Button>
+              </DialogActions>
+            )}
+            {dialogType === 'print' && (
+              <DialogActions sx={{ px: 3, pb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                <Button
+                  variant="contained"
+                  startIcon={!previewLetterhead || actionLoading ? <CircularProgress size={14} /> : <PrintIcon />}
+                  disabled={!previewLetterhead || actionLoading}
+                  onClick={handlePrintReport}
+                  sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}
+                >
+                  Print
+                </Button>
+              </DialogActions>
+            )}
+          </Dialog>
 
-          {/* Status History — floating panel above the preview overlay */}
-          {!loadingTemplate && statusHistory.length > 0 && (
+          {/* Status History — floating panel */}
+          {statusHistory.length > 0 && (
             <Box sx={{ position: 'fixed', bottom: 20, right: 20, zIndex: 60, maxWidth: 320, maxHeight: 200, overflow: 'auto', bgcolor: '#FFFFFF', borderRadius: 1.5, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', border: '1px solid #E2E8F0', p: 1.5 }}>
               <Typography sx={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', mb: 0.75 }}>Status History</Typography>
-              <Box sx={{ position: 'relative', pl: 2 }}>
-                <Box sx={{ position: 'absolute', left: 4, top: 6, bottom: 6, width: 2, bgcolor: '#E2E8F0' }} />
-                {statusHistory.map((h: any, i: number) => {
-                  const toCfg = STATUS_CONFIG[h.toStatus] || { dot: '#64748B', label: h.toStatus };
-                  const fromCfg = STATUS_CONFIG[h.fromStatus] || { label: h.fromStatus };
-                  return (
-                    <Box key={i} sx={{ position: 'relative', pb: 1, '&:last-child': { pb: 0 } }}>
-                      <Box sx={{ position: 'absolute', left: -17, top: 3, width: 10, height: 10, borderRadius: '50%', bgcolor: toCfg.dot, border: '2px solid #FFFFFF', zIndex: 1 }} />
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Typography sx={{ fontSize: '0.625rem', fontWeight: 600, color: '#1E293B' }}>{h.changedBy || 'System'}</Typography>
-                        <Typography sx={{ fontSize: '0.625rem', color: '#94A3B8' }}>{h.createdAt ? formatShortDate(h.createdAt) : ''}</Typography>
-                      </Box>
-                      <Typography sx={{ fontSize: '0.625rem', color: '#64748B' }}>
-                        {h.fromStatus ? `${fromCfg.label} → ${toCfg.label}` : toCfg.label}{h.reason ? ` — ${h.reason}` : ''}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
+              <StatusHistoryTimeline history={statusHistory} variant="floating" />
             </Box>
           )}
         </>
@@ -1665,10 +2237,10 @@ export default function ResultVerificationPage() {
                     />
                     <Divider sx={{ mb: 0.5 }} />
                     {(() => {
-                      const patientSex = (dialogBill?.patient as any)?.sex?.toLowerCase() || '';
+                      const patientSex = (dialogBill?.patient as any)?.sex || '';
                       const allParams = item.test?.parameters || [];
                       const visibleParams = allParams.filter((p: any) =>
-                        p.isHeading || p.gender === 'Both' || !p.gender || p.gender.toLowerCase() === patientSex
+                        p.isHeading || isParameterVisibleForSex(p.gender, patientSex)
                       );
                       if (visibleParams.length === 0) {
                         return (
@@ -1692,6 +2264,7 @@ export default function ResultVerificationPage() {
                             const value = itemValues[param.id] || '';
                             const remark = itemRemarks[param.id] || '';
                             const flagLevel = value ? getFlagLevel(value, param.referenceRange) : 'unknown';
+                            const flagDisp = getFlagDisplay(flagLevel);
                             const isAbnormal = ['high', 'low', 'critical_high', 'critical_low'].includes(flagLevel);
                             const isCritical = flagLevel === 'critical_high' || flagLevel === 'critical_low';
                             const options = inputType === 'select' ? parseOptions(param.options) : [];
@@ -1708,12 +2281,17 @@ export default function ResultVerificationPage() {
                                   <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.8125rem' }}>{param.name}</Typography>
                                 )}
                                 {colCfg.refRange && (
-                                  <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>{param.referenceRange || '-'}</Typography>
+                                  <Box>
+                                    <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.5625rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
+                                      Ref
+                                    </Typography>
+                                    <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.6875rem', fontStyle: 'italic' }}>{param.referenceRange || '-'}</Typography>
+                                  </Box>
                                 )}
                                 {colCfg.result && (
                                   inputType === 'select' ? (
                                     <Autocomplete freeSolo size="small" options={options}
-                                      value={value || null}
+
                                       onInputChange={(_, newValue) => {
                                         const v = newValue ?? '';
                                         if (editItems.length > 0) {
@@ -1736,8 +2314,40 @@ export default function ResultVerificationPage() {
                                     <TextField size="small" type={inputType === 'number' ? 'number' : 'text'} value={value}
                                       onChange={(e) => (editItems.length > 0 ? handleEditValueChange(item.id, param.id, e.target.value) : handleValueChange(param.id, e.target.value))}
                                       fullWidth placeholder={inputType === 'number' ? '0.0' : 'Enter...'}
+                                      helperText={
+                                        param.referenceRange
+                                          ? (isAbnormal
+                                              ? (isCritical ? `Critical · Range: ${param.referenceRange}` : `Out of range · Ref: ${param.referenceRange}`)
+                                              : `Ref: ${param.referenceRange}`)
+                                          : undefined
+                                      }
+                                      FormHelperTextProps={{
+                                        sx: {
+                                          fontSize: '0.5625rem', m: 0, mt: 0.25, px: 0.5, lineHeight: 1.3,
+                                          color: isCritical ? '#DC2626' : isAbnormal ? '#D97706' : theme.palette.text.disabled,
+                                          fontWeight: isAbnormal ? 700 : 400,
+                                        },
+                                      }}
                                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: isDark ? theme.palette.background.default : 'white', fontSize: '0.8125rem', '& fieldset': { borderColor } } }}
-                                      slotProps={{ input: { sx: { fontWeight: isCritical ? 800 : isAbnormal ? 700 : 400, color: isCritical ? '#991B1B' : isAbnormal ? '#92400E' : 'inherit' } } }} />
+                                      slotProps={{
+                                        input: {
+                                          sx: { fontWeight: isCritical ? 800 : isAbnormal ? 700 : 400, color: isCritical ? '#991B1B' : isAbnormal ? '#92400E' : 'inherit', pr: 0.5 },
+                                          endAdornment: value && flagLevel !== 'unknown' && flagLevel !== 'normal' ? (
+                                            <InputAdornment position="end">
+                                              <Box sx={{
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                width: 20, height: 20, borderRadius: 0.75,
+                                                bgcolor: isCritical ? '#FEE2E2' : flagDisp.bg,
+                                                color: isCritical ? '#7F1D1D' : flagDisp.color,
+                                                fontSize: '0.8125rem', fontWeight: 900, flexShrink: 0,
+                                              }}>
+                                                {flagDisp.icon}
+                                              </Box>
+                                            </InputAdornment>
+                                          ) : null,
+                                        },
+                                        htmlInput: { step: 'any' },
+                                      }} />
                                   )
                                 )}
                                 {colCfg.unit && (
@@ -1906,25 +2516,7 @@ export default function ResultVerificationPage() {
                     {statusHistory.length > 0 && (
                       <Box sx={{ mt: 2.5, px: 0.5 }}>
                         <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, mb: 1, display: 'block' }}>Status History</Typography>
-                        <Box sx={{ position: 'relative', pl: 2.5 }}>
-                          <Box sx={{ position: 'absolute', left: 6, top: 8, bottom: 8, width: 2, bgcolor: theme.palette.divider }} />
-                          {statusHistory.map((h: any, i: number) => {
-                            const toCfg = STATUS_CONFIG[h.toStatus] || { dot: '#64748B', label: h.toStatus };
-                            const fromCfg = STATUS_CONFIG[h.fromStatus] || { label: h.fromStatus };
-                            return (
-                              <Box key={i} sx={{ position: 'relative', pb: 1.5, '&:last-child': { pb: 0 } }}>
-                                <Box sx={{ position: 'absolute', left: -22, top: 4, width: 12, height: 12, borderRadius: '50%', bgcolor: toCfg.dot, border: '2px solid', borderColor: theme.palette.background.paper, zIndex: 1 }} />
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                  <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, color: theme.palette.text.primary }}>{h.changedBy || 'System'}</Typography>
-                                  <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.disabled }}>{h.createdAt ? formatShortDate(h.createdAt) : ''}</Typography>
-                                </Box>
-                                <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.secondary }}>
-                                  {h.fromStatus ? `${fromCfg.label} → ${toCfg.label}` : toCfg.label}{h.reason ? ` — ${h.reason}` : ''}
-                                </Typography>
-                              </Box>
-                            );
-                          })}
-                        </Box>
+                        <StatusHistoryTimeline history={statusHistory} />
                       </Box>
                     )}
                   </Fragment>
@@ -1961,10 +2553,19 @@ export default function ResultVerificationPage() {
                     { label: 'Verify', status: 'verified', variant: 'outlined' as const, color: '#0F766E', show: ['result_entered', 'completed'].includes(cs) && user?.permissions?.includes('results:verify') },
                     // 'Authorize' only after verified
                     { label: 'Authorize', status: 'authorized', variant: 'outlined' as const, color: '#7C3AED', show: cs === 'verified' && user?.permissions?.includes('results:authorize') },
-                    // 'Dispatch' only after authorized
-                    { label: 'Dispatch', status: 'dispatched', variant: 'contained' as const, color: '#059669', show: cs === 'authorized' && user?.permissions?.includes('results:dispatch') },
+                    // 'Reopen' — supervisor override for authorized reports; entry or reopen role can reopen dispatched
+                    { label: 'Reopen', status: 'reopen', variant: 'outlined' as const, color: '#D97706', show: (cs === 'authorized' && user?.permissions?.includes('results:reopen')) || (cs === 'dispatched' && (user?.permissions?.includes('results:entry') || user?.permissions?.includes('results:reopen'))) },
                   ];
-                  return actions.filter(a => a.show).map(action => (
+                  return actions.filter(a => a.show).map(action => action.status === 'reopen' ? (
+                    <Button key="reopen" variant="outlined" size="small"
+                      onClick={handleReopenItem} disabled={actionLoading}
+                      sx={{
+                        textTransform: 'none', fontWeight: 600, borderRadius: 1.5, px: 2, fontSize: '0.75rem',
+                        borderColor: '#D97706' + '60', color: '#D97706', '&:hover': { borderColor: '#D97706', bgcolor: '#D97706' + '08' },
+                      }}>
+                      {actionLoading ? <CircularProgress size={12} sx={{ mr: 0.5 }} /> : null}Reopen
+                    </Button>
+                  ) : (
                     <Button key={action.status} variant={action.variant} size="small"
                       onClick={() => handleSaveResult(action.status)} disabled={actionLoading}
                       sx={{
@@ -2120,6 +2721,103 @@ export default function ResultVerificationPage() {
           <Button onClick={closeDialog} sx={{ color: theme.palette.text.secondary, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>Close</Button>
           <Button variant="contained" onClick={() => { closeDialog(); /* print placeholder */ }} startIcon={<PrintIcon />}
             sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>Print Bill</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Email Report Dialog ───────────────────────────────── */}
+      <Dialog open={dialogType === 'email_report'} onClose={() => { if (!actionLoading) closeDialog(); }} maxWidth="sm" fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 3 } } }}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 700, color: theme.palette.text.primary }}>
+          <EmailIcon sx={{ color: '#2563EB' }} />
+          Send Report via Email
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            {/* Patient & Test Info */}
+            {dialogBill && dialogItem && (
+              <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC', border: '1px solid', borderColor: theme.palette.divider }}>
+                <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', mb: 0.5 }}>Sending report for:</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{getPatientName(dialogBill.patient as any)}</Typography>
+                <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
+                  {dialogItem.test?.name} | {dialogBill.billNo} | Lab: {dialogBill.labNo || '-'}
+                </Typography>
+              </Box>
+            )}
+
+            {/* Email To */}
+            <TextField
+              size="small"
+              label="Recipient Email"
+              type="email"
+              fullWidth
+              value={emailTo}
+              onChange={(e) => setEmailTo(e.target.value)}
+              placeholder="patient@example.com"
+              slotProps={{
+                input: {
+                  startAdornment: <InputAdornment position="start"><EmailIcon sx={{ fontSize: 16, color: theme.palette.text.disabled }} /></InputAdornment>,
+                },
+              }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
+            />
+
+            {/* Include Header Toggle */}
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={emailWithHeader}
+                  onChange={(e) => setEmailWithHeader(e.target.checked)}
+                  size="small"
+                  sx={{ '&.Mui-checked': { color: '#2563EB' } }}
+                />
+              }
+              label={<Typography variant="body2" sx={{ fontWeight: 500, color: theme.palette.text.secondary }}>Include letterhead/header in the report</Typography>}
+            />
+
+            {/* Info */}
+            <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: isDark ? 'rgba(37,99,235,0.08)' : '#EFF6FF', border: '1px solid', borderColor: isDark ? 'rgba(37,99,235,0.2)' : '#BFDBFE' }}>
+              <Typography variant="caption" sx={{ color: '#1E40AF', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <InfoIcon sx={{ fontSize: 14 }} />
+                The report will be sent as an HTML email with test results, culture/AST data, and signatures. Make sure SMTP is configured in Settings &gt; Email.
+              </Typography>
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+          <Button onClick={closeDialog} sx={{ color: theme.palette.text.secondary, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            disabled={!emailTo || !emailTo.includes('@') || actionLoading}
+            startIcon={actionLoading ? <CircularProgress size={14} /> : <EmailIcon />}
+            onClick={async () => {
+              if (!dialogItem || !emailTo) return;
+              setActionLoading(true);
+              try {
+                // Send ALL selected tests at once in a single combined report
+                const sendIds = selectedTests.size > 0 ? Array.from(selectedTests) : [dialogItem.id];
+                const response = await emailApi.sendReport(sendIds, emailTo, emailWithHeader);
+                const data = response?.data || response;
+                if (data?.success) {
+                  setSuccessMsg(`Report sent successfully to ${emailTo}`);
+                  closeDialog();
+                } else {
+                  setError(data?.message || 'Failed to send report');
+                }
+              } catch (err: any) {
+                setError(err.response?.data?.message || err.message || 'Failed to send email');
+              } finally {
+                setActionLoading(false);
+              }
+            }}
+            sx={{
+              borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem',
+              bgcolor: '#2563EB', '&:hover': { bgcolor: '#1D4ED8' },
+            }}
+          >
+            {actionLoading ? 'Sending...' : 'Send Report'}
+          </Button>
         </DialogActions>
       </Dialog>
 

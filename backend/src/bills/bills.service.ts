@@ -2,6 +2,21 @@ import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
+
+/** Compute payment status from payments vs total amount.
+ *  Preserves 'CANCELLED' from the DB if explicitly set (e.g. all items cancelled). */
+function computePaymentStatus(
+  totalAmount: number,
+  payments: { amount: number }[],
+  dbStatus?: string,
+): string {
+  if (dbStatus === 'CANCELLED') return 'CANCELLED';
+  const totalPaid = payments.reduce((sum, p) => sum + Math.max(0, p.amount ?? 0), 0);
+  if (totalPaid >= totalAmount) return 'PAID';
+  if (totalPaid > 0) return 'PARTIAL';
+  return 'UNPAID';
+}
 
 @Injectable()
 export class BillsService {
@@ -9,18 +24,44 @@ export class BillsService {
   constructor(
     private prisma: PrismaService,
     private workflow: BillWorkflowService,
+    private auditLog: AuditLogsService,
   ) {}
 
   async create(data: any) {
-    const { patientId, items, payments, ...billData } = data;
+    const { patientId, items, payments, clientId, ...billData } = data;
 
-    // Generate sequential bill number if not provided
-    const billNo = billData.billNo || (await this.generateNextBillNo());
+    // Compute values that don't need DB access (before the transaction)
+    const totalPaid = (payments || []).reduce((sum, p: any) => sum + Math.max(0, p.amount ?? 0), 0);
+    const computedStatus = totalPaid >= billData.totalAmount ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID';
+    const clientConnect = clientId ? { client: { connect: { id: clientId } } } : {};
+    const billedAt = billData.billedAt ? new Date(billData.billedAt) : new Date();
+    const billedAtBS = billData.billedAtBS || null;
 
-    const bill = await this.prisma.bill.create({
+    // ── Atomic transaction: counter increment + bill creation ─────────
+    const bill = await this.prisma.$transaction(async (tx) => {
+      // Generate billNo inside transaction (skip counter if caller provided one)
+      let billNo = billData.billNo;
+      if (!billNo) {
+        await tx.counter.upsert({
+          where: { id: 'bill_no' },
+          create: { id: 'bill_no', value: 100000 },
+          update: {},
+        });
+        const counterResult = await tx.counter.update({
+          where: { id: 'bill_no' },
+          data: { value: { increment: 1 } },
+        });
+        billNo = `BILL-${counterResult.value.toString().padStart(6, '0')}`;
+      }
+
+      return tx.bill.create({
         data: {
           ...billData,
+          billedAt,
+          billedAtBS: billedAtBS || undefined,
+          status: computedStatus,
           billNo,
+          ...clientConnect,
           patient: { connect: { id: patientId } },
           items: {
             create: items.map((item: any) => ({
@@ -31,7 +72,6 @@ export class BillsService {
               status: 'pending',
             })),
           },
-          // Create payment records from the structured payments array
           ...(payments && payments.length > 0
             ? {
                 payments: {
@@ -59,15 +99,26 @@ export class BillsService {
           payments: true,
         },
       });
+    });
 
-      // Initialize workflow for the new bill
-      await this.workflow.updateWorkflow(bill.id, data.collectedBy || 'System', 'Bill created');
+    // ── Side effects (outside transaction — safe to retry) ─────────
+    await this.workflow.updateWorkflow(bill.id, data.collectedBy || 'System', 'Bill created');
 
-      return bill;
-    }
+    await this.auditLog.log(
+      data._userId || data.collectedBy || 'system',
+      'BILL_CREATED',
+      'bill',
+      bill.id,
+      { billNo: bill.billNo, totalAmount: bill.totalAmount, itemCount: items?.length || 0 },
+      data._ip,
+    ).catch(() => {});
 
-  async findAll(page = 1, limit = 50, light = false) {
+    return bill;
+  }
+
+  async findAll(page = 1, limit = 50, light = false, patientId?: string) {
     const skip = (page - 1) * limit;
+    const where = patientId ? { patientId } : {};
 
     if (light) {
       // ── Lightweight list mode ───────────────────────────────────
@@ -76,6 +127,7 @@ export class BillsService {
       const bills = await this.prisma.bill.findMany({
         skip,
         take: limit,
+        where,
         include: {
           patient: {
             select: {
@@ -124,9 +176,10 @@ export class BillsService {
         orderBy: { billedAt: 'desc' },
       });
 
-      // Map to attach computed department and refDoctor fields
+      // Map to attach computed fields and derive payment status
       return (bills as any[]).map((bill: any) => ({
         ...bill,
+        status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
         patient: {
           ...bill.patient,
           refDoctor: null, // refDoctor from legacy text field not available in select
@@ -136,10 +189,6 @@ export class BillsService {
           test: {
             ...item.test,
             department: item.test?.dept?.name || 'Unknown',
-            methods: null,
-            source: null,
-            prefix: item.test?.prefix,
-            sufix: item.test?.sufix,
           },
         })),
       }));
@@ -150,6 +199,7 @@ export class BillsService {
     const bills = await this.prisma.bill.findMany({
       skip,
       take: limit,
+      where,
       include: {
         patient: {
           include: {
@@ -163,6 +213,7 @@ export class BillsService {
           include: {
             test: {
               include: {
+                dept: { select: { name: true } },
                 parameters: { orderBy: { sortOrder: 'asc' } },
               },
             },
@@ -194,10 +245,18 @@ export class BillsService {
 
     return bills.map(bill => ({
       ...bill,
+      status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
       patient: {
         ...bill.patient,
         refDoctor: bill.patient.refDoctorRef?.name || null,
       },
+      items: (bill.items || []).map((item: any) => ({
+        ...item,
+        test: {
+          ...item.test,
+          department: item.test?.dept?.name || 'Unknown',
+        },
+      })),
     }));
   }
 
@@ -250,6 +309,7 @@ export class BillsService {
     }
     return {
       ...bill,
+      status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
       patient: {
         ...bill.patient,
         refDoctor: bill.patient.refDoctorRef?.name || null,
@@ -269,6 +329,22 @@ export class BillsService {
       where: { id },
       data: { status },
     });
+  }
+
+  /**
+   * Register a bill print. Increments the print copy counter and returns the
+   * new copy number (the copy that the printed bill should display).
+   */
+  async registerPrint(id: string) {
+    const bill = await this.prisma.bill.findUnique({ where: { id } });
+    if (!bill) throw new NotFoundException(`Bill with ID ${id} not found`);
+
+    const updated = await this.prisma.bill.update({
+      where: { id },
+      data: { printCount: { increment: 1 } },
+    });
+
+    return { copyNo: updated.printCount };
   }
 
   async findCancelled(startDate?: Date, endDate?: Date) {
@@ -380,47 +456,8 @@ export class BillsService {
     });
   }
 
-  /**
-   * Atomic lab number generation using a database counter.
-   * The Prisma `increment` operation translates to
-   * `UPDATE counters SET value = value + 1 WHERE id = 'lab_no'`
-   * which is atomic in PostgreSQL — safe for multi-computer usage.
-   */
-  async generateNextLabNo() {
-    // Ensure counter row exists
-    await this.prisma.counter.upsert({
-      where: { id: 'lab_no' },
-      create: { id: 'lab_no', value: 100000 },
-      update: {},
-    });
-
-    // Atomic increment — two simultaneous calls get different values
-    const result = await this.prisma.counter.update({
-      where: { id: 'lab_no' },
-      data: { value: { increment: 1 } },
-    });
-
-    return result.value.toString().padStart(6, '0');
-  }
-
-  /**
-   * Atomic bill number generation using a database counter.
-   */
-  async generateNextBillNo() {
-    // Ensure counter row exists
-    await this.prisma.counter.upsert({
-      where: { id: 'bill_no' },
-      create: { id: 'bill_no', value: 100000 },
-      update: {},
-    });
-
-    const result = await this.prisma.counter.update({
-      where: { id: 'bill_no' },
-      data: { value: { increment: 1 } },
-    });
-
-    return `BILL-${result.value.toString().padStart(6, '0')}`;
-  }
+  // generateNextLabNo and generateNextBillNo are now inlined inside their
+  // respective $transaction blocks for atomicity (see create() and collectSample()).
 
   async collectSample(billItemId: string, labNo?: string, collectedBy?: string) {
     const billItem = await this.prisma.billItem.findUnique({
@@ -430,13 +467,23 @@ export class BillsService {
 
     if (!billItem) throw new NotFoundException('Bill item not found');
 
-    // Generate serial labNo if not provided and bill doesn't have one
-    let finalLabNo = labNo || billItem.bill.labNo;
-    if (!finalLabNo) {
-      finalLabNo = await this.generateNextLabNo();
-    }
+    const collectedItem = await this.prisma.$transaction(async (tx) => {
+      // ═══════ LAB NUMBER GENERATION IS NOW INSIDE THE TRANSACTION ═══════
+      let finalLabNo = labNo || billItem.bill.labNo;
+      if (!finalLabNo) {
+        // Counter upsert + increment is atomic with the specimen creation
+        await tx.counter.upsert({
+          where: { id: 'lab_no' },
+          create: { id: 'lab_no', value: 100000 },
+          update: {},
+        });
+        const counterResult = await tx.counter.update({
+          where: { id: 'lab_no' },
+          data: { value: { increment: 1 } },
+        });
+        finalLabNo = counterResult.value.toString().padStart(6, '0');
+      }
 
-    return this.prisma.$transaction(async (tx) => {
       // Update bill item
       const updatedItem = await tx.billItem.update({
         where: { id: billItemId },
@@ -473,11 +520,13 @@ export class BillsService {
         });
       }
 
-      // Update workflow after sample collection
-      await this.workflow.updateWorkflow(billItem.billId, collectedBy, `Sample collected: ${billItemId}`);
-
       return updatedItem;
     });
+
+    // ── Side effect: workflow update (outside transaction — uses this.prisma)
+    await this.workflow.updateWorkflow(billItem.billId, collectedBy, `Sample collected: ${billItemId}`);
+
+    return collectedItem;
   }
 
   async cancelItem(billItemId: string, reason: string, cancelledBy: string, refundAmount?: number) {
@@ -556,7 +605,7 @@ export class BillsService {
 
     if (!billItem) throw new NotFoundException('Bill item not found');
 
-    return this.prisma.$transaction(async (tx) => {
+    const undoneItem = await this.prisma.$transaction(async (tx) => {
       // Remove the specimen record
       await tx.specimen.deleteMany({
         where: { billItemId },
@@ -572,177 +621,61 @@ export class BillsService {
         },
       });
 
-      // Update workflow after undoing collection
-      // Need to get billId from billItem
-      await this.workflow.updateWorkflow(billItem.billId, 'System', `Collection undone: ${billItemId}`);
-
       return updated;
     });
-  }
 
-  // ─── Lab Receive / Reject ───────────────────────────────────────
+    // ── Side effect: workflow update (outside transaction — uses this.prisma)
+    await this.workflow.updateWorkflow(billItem.billId, 'System', `Collection undone: ${billItemId}`);
 
-  /**
-   * Receive a specimen into the lab — marks it as RECEIVED and records
-   * the timestamp. This is the formal "Received in Lab" step between
-   * collection and result entry.
-   */
-  async receiveSpecimen(billItemId: string, receivedBy?: string) {
-    const specimen = await this.prisma.specimen.findFirst({
-      where: { billItemId },
-    });
-
-    if (!specimen) {
-      throw new NotFoundException('No specimen found for this bill item. Collect the sample first.');
-    }
-
-    if (specimen.status === 'RECEIVED') {
-      return specimen; // Already received — idempotent
-    }
-
-    if (specimen.status === 'REJECTED') {
-      throw new NotFoundException('Cannot receive a rejected specimen.');
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.specimen.update({
-        where: { id: specimen.id },
-        data: {
-          status: 'RECEIVED',
-          receivedAt: new Date(),
-        },
-      });
-
-      // Update bill item status to 'collected' if it's still 'pending'
-      // (it should already be 'collected' from the collect step)
-      const billItem = await tx.billItem.findUnique({
-        where: { id: billItemId },
-        select: { status: true, billId: true },
-      });
-
-      if (billItem && billItem.status === 'pending') {
-        await tx.billItem.update({
-          where: { id: billItemId },
-          data: { status: 'collected', collectedAt: new Date(), collectedBy: receivedBy || 'System' },
-        });
-      }
-
-      // Log in status history
-      await tx.resultStatusHistory.create({
-        data: {
-          billItemId,
-          fromStatus: 'collected',
-          toStatus: 'received',
-          changedBy: receivedBy || 'System',
-          reason: 'Specimen received in lab',
-        },
-      });
-
-      // Update workflow
-      if (billItem) {
-        await this.workflow.updateWorkflow(billItem.billId, receivedBy, `Specimen received: ${billItemId}`);
-      }
-
-      return updated;
-    });
+    return undoneItem;
   }
 
   /**
-   * Reject a specimen — marks it as REJECTED with a reason.
+   * Get current bill_no and lab_no counter values.
    */
-  async rejectSpecimen(billItemId: string, reason: string, rejectedBy?: string) {
-    const specimen = await this.prisma.specimen.findFirst({
-      where: { billItemId },
+  async getCounters() {
+    const billCounter = await this.prisma.counter.findUnique({
+      where: { id: 'bill_no' },
     });
-
-    if (!specimen) {
-      throw new NotFoundException('No specimen found for this bill item.');
-    }
-
-    if (specimen.status === 'REJECTED') {
-      return specimen; // Already rejected — idempotent
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.specimen.update({
-        where: { id: specimen.id },
-        data: {
-          status: 'REJECTED',
-          rejectionReason: reason,
-          receivedAt: null, // Not received
-        },
-      });
-
-      // Log in status history
-      await tx.resultStatusHistory.create({
-        data: {
-          billItemId,
-          fromStatus: 'collected',
-          toStatus: 'rejected',
-          changedBy: rejectedBy || 'System',
-          reason: `Specimen rejected: ${reason}`,
-        },
-      });
-
-      // Update workflow
-      const billItem = await tx.billItem.findUnique({
-        where: { id: billItemId },
-        select: { billId: true },
-      });
-      if (billItem) {
-        await this.workflow.updateWorkflow(billItem.billId, rejectedBy, `Specimen rejected: ${billItemId}`);
-      }
-
-      return updated;
+    const labCounter = await this.prisma.counter.findUnique({
+      where: { id: 'lab_no' },
     });
+    return {
+      bill_no: billCounter?.value || 100000,
+      lab_no: labCounter?.value || 100000,
+    };
   }
 
   /**
-   * Revert a received/rejected specimen back to COLLECTED status.
+   * Set custom values for bill_no and/or lab_no counters.
+   * Updates the counter to start from the given value on the next increment.
    */
-  async undoReceiveSpecimen(billItemId: string) {
-    const specimen = await this.prisma.specimen.findFirst({
-      where: { billItemId },
-    });
+  async setCounters(body: { bill_no?: number; lab_no?: number }) {
+    const results: Record<string, number> = {};
 
-    if (!specimen) {
-      throw new NotFoundException('No specimen found for this bill item.');
+    if (body.bill_no !== undefined) {
+      await this.prisma.counter.upsert({
+        where: { id: 'bill_no' },
+        create: { id: 'bill_no', value: body.bill_no },
+        update: { value: body.bill_no },
+      });
+      results.bill_no = body.bill_no;
     }
 
-    if (specimen.status !== 'RECEIVED' && specimen.status !== 'REJECTED') {
-      throw new NotFoundException('Specimen is not in RECEIVED or REJECTED status.');
+    if (body.lab_no !== undefined) {
+      await this.prisma.counter.upsert({
+        where: { id: 'lab_no' },
+        create: { id: 'lab_no', value: body.lab_no },
+        update: { value: body.lab_no },
+      });
+      results.lab_no = body.lab_no;
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.specimen.update({
-        where: { id: specimen.id },
-        data: {
-          status: 'COLLECTED',
-          receivedAt: null,
-          rejectionReason: null,
-        },
-      });
-
-      // Log the revert
-      await tx.resultStatusHistory.create({
-        data: {
-          billItemId,
-          fromStatus: specimen.status.toLowerCase(),
-          toStatus: 'collected',
-          changedBy: 'System',
-          reason: 'Specimen receive/reject reverted',
-        },
-      });
-
-      const billItem = await tx.billItem.findUnique({
-        where: { id: billItemId },
-        select: { billId: true },
-      });
-      if (billItem) {
-        await this.workflow.updateWorkflow(billItem.billId, 'System', `Specimen receive reverted: ${billItemId}`);
-      }
-
-      return updated;
-    });
+    return {
+      success: true,
+      message: 'Counter(s) updated. Next number will start from the new value.',
+      counters: results,
+    };
   }
+
 }

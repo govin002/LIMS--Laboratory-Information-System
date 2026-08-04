@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Report — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header"><div class="logo">📋</div><h2>LIMS Docs</h2></div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html">📖 User Manual</a>
+      <a href="workflows.html">🔄 Workflows</a>
+      <a href="faq.html">❓ FAQ</a>
+      <a href="troubleshooting.html">🛠️ Troubleshooting</a>
+      <a href="api-docs.html">🔌 API Reference</a>
+      <a href="system-report.html" class="active">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>📊 System Report</h1>
+    <p class="subtitle">Live system health and status information</p>
+
+    <div id="loading">
+      <p style="color: #64748b; padding: 2rem 0;">Loading system information...</p>
+    </div>
+
+    <div id="error" style="display:none;">
+      <div class="alert alert-warning">
+        <strong>⚠️ Unable to fetch system info.</strong> Make sure the backend server is running and accessible.
+      </div>
+    </div>
+
+    <div id="content" style="display:none;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
+        <div class="card" style="cursor:default;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">📦</div>
+          <div id="app-name" style="font-weight:700;">-</div>
+          <div style="font-size:0.75rem;color:#64748b;" id="app-version">-</div>
+        </div>
+        <div class="card" style="cursor:default;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">⏱️</div>
+          <div id="uptime" style="font-weight:700;">-</div>
+          <div style="font-size:0.75rem;color:#64748b;">Uptime</div>
+        </div>
+        <div class="card" style="cursor:default;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">🗄️</div>
+          <div id="db-version" style="font-weight:700;">-</div>
+          <div style="font-size:0.75rem;color:#64748b;">Database</div>
+        </div>
+      </div>
+
+      <h2>Database Statistics</h2>
+      <table>
+        <thead><tr><th>Metric</th><th>Count</th></tr></thead>
+        <tbody id="db-stats"></tbody>
+      </table>
+
+      <h2>What This Means</h2>
+      <ul style="font-size:0.875rem;color:#64748b;display:flex;flex-direction:column;gap:0.5rem;padding-left:1.25rem;">
+        <li><strong>Patients</strong> — Total registered patients in the system</li>
+        <li><strong>Bills</strong> — Total bills/invoices created</li>
+        <li><strong>Users</strong> — Active staff accounts</li>
+        <li><strong>Tests</strong> — Configured test catalog entries</li>
+        <li><strong>Analyzers</strong> — Registered lab analyzers/instruments</li>
+      </ul>
+
+      <div class="alert alert-info" style="margin-top:1.5rem;">
+        <strong>🔄 Auto-refresh:</strong> This data is fetched live from the backend. Refresh the page to get the latest counts.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (async function() {
+      try {
+        const apiBase = window.location.origin;
+        const res = await fetch(apiBase + '/api/docs-json', { credentials: 'include' });
+        if (!res.ok) throw new Error('Failed to fetch');
+        
+        const data = await res.json();
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+
+        document.getElementById('app-name').textContent = data.app?.name || 'LIMS';
+        document.getElementById('app-version').textContent = 'v' + (data.app?.version || '1.0.0') + ' · ' + (data.app?.nodeEnv || 'dev');
+        
+        const uptimeSec = data.uptime || 0;
+        const days = Math.floor(uptimeSec / 86400);
+        const hours = Math.floor((uptimeSec % 86400) / 3600);
+        document.getElementById('uptime').textContent = days + 'd ' + hours + 'h';
+
+        document.getElementById('db-version').textContent = data.database?.version?.substring(0, 30) || 'PostgreSQL';
+
+        const stats = data.database || {};
+        const tbody = document.getElementById('db-stats');
+        const rows = [
+          { label: 'Total Patients', value: stats.patientCount ?? '-' },
+          { label: 'Total Bills', value: stats.billCount ?? '-' },
+          { label: 'Active Users', value: stats.userCount ?? '-' },
+          { label: 'Test Catalog Items', value: stats.testCount ?? '-' },
+          { label: 'Registered Analyzers', value: stats.analyzerCount ?? '-' },
+          { label: 'Migrations Applied', value: stats.migrationCount ?? '-' },
+        ];
+        rows.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td style="font-weight:600;">' + r.label + '</td><td style="font-family:monospace;font-weight:700;">' + r.value + '</td>';
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('error').style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>

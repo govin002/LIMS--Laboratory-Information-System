@@ -17,6 +17,7 @@ import {
   SettingsSnackbar, DeleteButton, type SnackState,
 } from '../../components/settings/SettingsComponents';
 import { unitApi, methodApi, sourceApi, organismApi, antibioticApi } from '../../lib/api-settings';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 interface MetaItem { id: string; name: string; code?: string; [key: string]: any; }
 
@@ -110,6 +111,7 @@ export default function MetadataSettings() {
   const [form, setForm] = useState({ name: '', code: '' });
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<SnackState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const api = apis[tabIndex];
   const nameLabel = nameLabels[tabIndex];
@@ -140,8 +142,12 @@ export default function MetadataSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete "${name}"?`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await api.remove(id); setDetailItem(null); setSnack({ msg: 'Deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed', severity: 'error' }); }
   };
@@ -194,6 +200,13 @@ export default function MetadataSettings() {
       <ItemFormDialog open={dialogOpen} editing={editing} form={form} saving={saving}
         nameLabel={nameLabel} codeLabel={codeLabel}
         onClose={closeForm} onFormChange={handleFormChange} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete "${deleteTarget?.name || ''}"?`}
+        message="This action cannot be undone."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
       <SettingsSnackbar snack={snack} onClose={() => setSnack(null)} />
     </Box>
   );

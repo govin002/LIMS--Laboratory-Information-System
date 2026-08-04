@@ -35,7 +35,7 @@ export class TestsService implements OnModuleInit {
       parameters: parameters?.map(p => ({
         ...p,
         unit: p.unitRef?.name || null,
-        unitRef: undefined,
+        unitRef: p.unitRef ? { id: p.unitRef.id, name: p.unitRef.name, code: p.unitRef.code } : null,
       })),
       department: dept?.name || 'Unknown',
     }));
@@ -58,7 +58,7 @@ export class TestsService implements OnModuleInit {
       parameters: parameters?.map(p => ({
         ...p,
         unit: p.unitRef?.name || null,
-        unitRef: undefined,
+        unitRef: p.unitRef ? { id: p.unitRef.id, name: p.unitRef.name, code: p.unitRef.code } : null,
       })),
       department: dept?.name || 'Unknown',
     }));
@@ -188,10 +188,22 @@ export class TestsService implements OnModuleInit {
       });
     }
   }
+
   async findAllParameters(testId: string) {
     return this.prisma.testParameter.findMany({
       where: { testId },
       orderBy: { sortOrder: 'asc' },
+    });
+  }
+
+  /** Return all parameters across all tests, with test + unit relations */
+  async findAllParametersGlobal() {
+    return this.prisma.testParameter.findMany({
+      orderBy: [{ test: { name: 'asc' } }, { sortOrder: 'asc' }],
+      include: {
+        test: true,
+        unitRef: true,
+      },
     });
   }
 

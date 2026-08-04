@@ -16,7 +16,6 @@ import AssignmentIcon from '@mui/icons-material/Assignment';
 import NepaliDatePicker from '../components/NepaliDatePicker';
 
 import { getDashboardStats } from '../lib/api';
-import { useAuthStore } from '../stores/auth-store';
 import { formatNPR, bsToAdDate } from '../lib/utils';
 import type { DashboardStats } from '../types';
 
@@ -44,7 +43,6 @@ export function DashboardPage() {
   const [startDate, setStartDate] = useState(''); // BS date string
   const [endDate, setEndDate] = useState('');     // BS date string
   const theme = useTheme();
-  const { user } = useAuthStore();
 
   useEffect(() => { loadStats(); }, []);
 
@@ -81,7 +79,7 @@ export function DashboardPage() {
   if (error) return (
     <Box sx={{ textAlign: 'center', py: 10 }}>
       <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>
-      <Button variant="contained" onClick={loadStats}>Retry</Button>
+      <Button variant="contained" onClick={() => loadStats()}>Retry</Button>
     </Box>
   );
 
@@ -95,14 +93,12 @@ export function DashboardPage() {
             value={startDate}
             onChange={setStartDate}
             size="small"
-            sx={{ minWidth: 120 }}
           />
           <NepaliDatePicker
             label="To (BS)"
             value={endDate}
             onChange={setEndDate}
             size="small"
-            sx={{ minWidth: 120 }}
           />
           <Button variant="contained" size="small" onClick={handleDateFilter} sx={{ fontSize: '0.75rem', borderRadius: 1.5, textTransform: 'none', fontWeight: 600, px: 1.5 }}>Apply</Button>
           {hasDateFilter && (

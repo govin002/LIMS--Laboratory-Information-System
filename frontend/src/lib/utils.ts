@@ -74,3 +74,20 @@ export function bsToAdDate(bsDate: string): string | undefined {
       .toJsDate().toISOString().split('T')[0];
   } catch { return undefined; }
 }
+
+/**
+ * Convert an AD date string (ISO or parseable) to a BS date string (YYYY-MM-DD).
+ * Returns undefined if the input is empty or invalid.
+ */
+export function adToBsDate(adDate: string | Date | null): string | undefined {
+  if (!adDate) return undefined;
+  try {
+    const jsDate = typeof adDate === 'string' ? new Date(adDate) : adDate;
+    if (isNaN(jsDate.getTime())) return undefined;
+    const nd = new NepaliDate(jsDate);
+    const y = nd.getYear();
+    const m = String(nd.getMonth() + 1).padStart(2, '0');
+    const d = String(nd.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  } catch { return undefined; }
+}

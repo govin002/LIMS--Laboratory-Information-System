@@ -4,6 +4,7 @@ import {
   Post,
   Delete,
   Param,
+  Query,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
@@ -94,6 +95,82 @@ export class SiteSettingsController {
     return this.service.uploadImages(files, body);
   }
 
+  // ── Branding Images (consolidated) ─────────────────────────────
+
+  // Admin endpoint to list branding images (optionally filtered by type)
+  @Get('branding-images')
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({
+    summary: 'Get branding images',
+    description: 'Returns all branding images (logo, letterhead, footer, watermark). Optionally filter by ?type=logo|letterhead|footer|watermark.',
+  })
+  getBrandingImages(@Query('type') type?: string) {
+    return this.service.getBrandingImages(type);
+  }
+
+  // Admin endpoint to upload a branding image of any type
+  @Post('branding-images')
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(AuthGuard('jwt'))
+  @UseInterceptors(
+    FilesInterceptor('image', 1, {
+      storage: diskStorage({
+        destination: path.join(process.cwd(), 'uploads', 'branding'),
+        filename: (req, file, cb) => {
+          const ext = path.extname(file.originalname);
+          const filename = `lab-branding-${uuidv4()}${ext}`;
+          cb(null, filename);
+        },
+      }),
+      fileFilter: (req, file, cb) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Upload a branding image',
+    description: 'Uploads a branding image (logo, letterhead, footer, watermark). Replaces the previous image of the same type.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'Branding image file + type',
+    schema: {
+      type: 'object',
+      properties: {
+        image: { type: 'string', format: 'binary', description: 'Image file (jpg, png, webp)' },
+        type: { type: 'string', enum: ['logo', 'letterhead', 'footer', 'watermark'], description: 'Branding asset type' },
+        title: { type: 'string', description: 'Optional title/label for the asset' },
+      },
+      required: ['type'],
+    },
+  })
+  uploadBrandingImage(@UploadedFiles() files: Express.Multer.File[], @Body() body: { type?: string; title?: string }) {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('No image file uploaded');
+    }
+    if (!body.type || !['logo', 'letterhead', 'footer', 'watermark'].includes(body.type)) {
+      throw new BadRequestException('type must be one of: logo, letterhead, footer, watermark');
+    }
+    return this.service.saveBrandingImage(files[0], body.type, body.title);
+  }
+
+  // Admin endpoint to delete a branding image
+  @Delete('branding-images/:id')
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({
+    summary: 'Delete a branding image',
+    description: 'Removes a specific branding image by ID (and its file).',
+  })
+  @ApiParam({ name: 'id', description: 'Branding image UUID' })
+  deleteBrandingImage(@Param('id') id: string) {
+    return this.service.deleteBrandingImage(id);
+  }
+
   // Admin endpoint for logo upload
   @Post('logo')
   @ApiBearerAuth('JWT-auth')
@@ -178,6 +255,92 @@ export class SiteSettingsController {
       throw new BadRequestException('No letterhead file uploaded');
     }
     return this.service.saveLetterhead(files[0]);
+  }
+
+  // Admin endpoint for footer image upload
+  @Post('footer')
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(AuthGuard('jwt'))
+  @UseInterceptors(
+    FilesInterceptor('footer', 1, {
+      storage: diskStorage({
+        destination: path.join(process.cwd(), 'uploads', 'branding'),
+        filename: (req, file, cb) => {
+          const ext = path.extname(file.originalname);
+          const filename = `lab-footer-${uuidv4()}${ext}`;
+          cb(null, filename);
+        },
+      }),
+      fileFilter: (req, file, cb) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Upload footer image',
+    description: 'Uploads a footer image for report/invoice branding.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'Footer image file',
+    schema: {
+      type: 'object',
+      properties: {
+        footer: { type: 'string', format: 'binary', description: 'Footer image file (jpg, png, webp)' },
+      },
+    },
+  })
+  uploadFooter(@UploadedFiles() files: Express.Multer.File[]) {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('No footer file uploaded');
+    }
+    return this.service.saveFooter(files[0]);
+  }
+
+  // Admin endpoint for watermark image upload
+  @Post('watermark')
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(AuthGuard('jwt'))
+  @UseInterceptors(
+    FilesInterceptor('watermark', 1, {
+      storage: diskStorage({
+        destination: path.join(process.cwd(), 'uploads', 'branding'),
+        filename: (req, file, cb) => {
+          const ext = path.extname(file.originalname);
+          const filename = `lab-watermark-${uuidv4()}${ext}`;
+          cb(null, filename);
+        },
+      }),
+      fileFilter: (req, file, cb) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Upload watermark image',
+    description: 'Uploads a watermark image that appears as a semi-transparent overlay on reports and invoices.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'Watermark image file',
+    schema: {
+      type: 'object',
+      properties: {
+        watermark: { type: 'string', format: 'binary', description: 'Watermark image file (jpg, png, webp)' },
+      },
+    },
+  })
+  uploadWatermark(@UploadedFiles() files: Express.Multer.File[]) {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('No watermark file uploaded');
+    }
+    return this.service.saveWatermark(files[0]);
   }
 
   @Delete('login-images/:id')

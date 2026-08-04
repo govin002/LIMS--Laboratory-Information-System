@@ -19,6 +19,7 @@ import {
 import Typography from '@mui/material/Typography';
 import { packageApi, testApi } from '../../lib/api-settings';
 import type { TestPackage, LaboratoryTest } from '../../types';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ─── Package Detail Dialog ────────────────────────────────────
 
@@ -141,6 +142,7 @@ export default function PackageSettings() {
   const [form, setForm] = useState({ code: '', name: '', description: '', price: 0, isActive: true, testIds: [] as string[] });
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<SnackState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,8 +176,12 @@ export default function PackageSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete package "${name}"?`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await packageApi.remove(id); setDetailPkg(null); setSnack({ msg: 'Package deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed', severity: 'error' }); }
   };
@@ -220,6 +226,13 @@ export default function PackageSettings() {
         onClose={() => setDetailPkg(null)} onEdit={openEdit} onDelete={handleDelete} />
       <PackageFormDialog open={dialogOpen} editing={editing} form={form} saving={saving} tests={tests}
         onClose={closeForm} onFormChange={handleFormChange} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete package "${deleteTarget?.name || ''}"?`}
+        message="This action cannot be undone."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
       <SettingsSnackbar snack={snack} onClose={() => setSnack(null)} />
     </Box>
   );

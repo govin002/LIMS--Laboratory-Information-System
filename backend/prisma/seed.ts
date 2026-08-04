@@ -33,7 +33,7 @@ const PERMISSION_MATRIX = [
   { resource: 'audit_logs', actions: ['read', 'export'] },
   {
     resource: 'results',
-    actions: ['entry', 'verify', 'authorize', 'dispatch'],
+    actions: ['entry', 'verify', 'authorize', 'dispatch', 'reopen'],
   },
 ];
 
@@ -76,6 +76,7 @@ const SYSTEM_ROLES = [
       'reports:export',
       'results:verify',
       'results:authorize',
+      'results:reopen',
       'dashboard:read',
     ],
   },
@@ -1924,11 +1925,11 @@ async function main() {
 
   const adminRole = await prisma.role.findUnique({ where: { name: 'Admin' } });
   const adminUser = await (prisma.user as any).upsert({
-    where: { email: 'admin@lims.local' },
+    where: { email: 'admin@lis.local' },
     create: {
       name: 'System Administrator',
       username: 'admin',
-      email: 'admin@lims.local',
+      email: 'admin@lis.local',
       password: await bcrypt.hash('Admin@123', 10),
     },
     update: {},
@@ -1940,7 +1941,7 @@ async function main() {
       update: {},
     });
   }
-  console.log(`  ✓ Admin: admin@lims.local / Admin@123\n`);
+  console.log(`  ✓ Admin: admin@lis.local / Admin@123\n`);
 
   // ── Step 2: Master Data ──
   console.log('━━━ Master Data ─────');
@@ -2158,8 +2159,68 @@ async function main() {
   });
   console.log('  ✓ lab_no, bill_no counters initialized\n');
 
+  // ── Step 6: Analyzers (for API Integration) ──
+  console.log('━━━ Analyzers ─────');
+
+  const hematologyDept = depts.find(d => d.code === 'HEMATO');
+  const biochemDept = depts.find(d => d.code === 'BIOCH');
+
+  await prisma.analyzer.upsert({
+    where: { code: 'HEMA-01' },
+    create: {
+      code: 'HEMA-01',
+      name: 'Sysmex XN-1000',
+      model: 'XN-1000',
+      manufacturer: 'Sysmex Corporation',
+      interfaceType: 'LIS',
+      departmentId: hematologyDept?.id || null,
+      isActive: true,
+    },
+    update: {},
+  });
+  await prisma.analyzer.upsert({
+    where: { code: 'CHEM-01' },
+    create: {
+      code: 'CHEM-01',
+      name: 'Roche Cobas c501',
+      model: 'c501',
+      manufacturer: 'Roche Diagnostics',
+      interfaceType: 'LIS',
+      departmentId: biochemDept?.id || null,
+      isActive: true,
+    },
+    update: {},
+  });
+  console.log('  ✓ Analyzers: HEMA-01 (Sysmex XN-1000), CHEM-01 (Roche Cobas c501)\n');
+
+  // ── Step 7: Workflow Stage Permissions ──
+  console.log('━━━ Lab Workflow ─────');
+
+  const entryRole = await prisma.role.findUnique({ where: { name: 'Lab Technician' } });
+  const verifyRole = await prisma.role.findUnique({ where: { name: 'Lab Technician' } });
+  const authorizeRole = await prisma.role.findUnique({ where: { name: 'Doctor' } });
+  const dispatchRole = await prisma.role.findUnique({ where: { name: 'Receptionist' } });
+
+  const workflowStages = [
+    { stage: 'entry', roleId: entryRole!.id, isRequired: true, sortOrder: 1 },
+    { stage: 'verification', roleId: verifyRole!.id, isRequired: true, sortOrder: 2 },
+    { stage: 'authorization', roleId: authorizeRole!.id, isRequired: true, sortOrder: 3 },
+    { stage: 'dispatch', roleId: dispatchRole!.id, isRequired: true, sortOrder: 4 },
+  ];
+
+  for (const ws of workflowStages) {
+    await prisma.workflowStagePermission.upsert({
+      where: {
+        stage_roleId: { stage: ws.stage, roleId: ws.roleId },
+      },
+      create: ws,
+      update: { isRequired: ws.isRequired },
+    });
+  }
+  console.log('  ✓ 4 workflow stages configured: Entry → Verification → Authorization → Dispatch\n');
+
   console.log('✅ Seed completed successfully!');
-  console.log('   Admin login: admin@lims.local / Admin@123');
+  console.log('   Admin login: admin@lis.local / Admin@123');
 }
 
 main()

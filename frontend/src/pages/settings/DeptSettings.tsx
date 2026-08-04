@@ -14,6 +14,7 @@ import {
 } from '../../components/settings/SettingsComponents';
 import { deptApi } from '../../lib/api-settings';
 import type { Department } from '../../types';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ─── Dept Detail Dialog ───────────────────────────────────────
 
@@ -112,6 +113,7 @@ export default function DeptSettings() {
   const [form, setForm] = useState<DeptForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<SnackState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -149,8 +151,12 @@ export default function DeptSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete department "${name}"?`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await deptApi.remove(id); setDetailDept(null); setSnack({ msg: 'Department deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed — may have tests assigned', severity: 'error' }); }
   };
@@ -200,6 +206,13 @@ export default function DeptSettings() {
         onClose={() => setDetailDept(null)} onEdit={openEdit} onDelete={handleDelete} />
       <DeptFormDialog open={formDialogOpen} editing={editing} form={form} saving={saving}
         onClose={closeForm} onFormChange={handleFormChange} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete department "${deleteTarget?.name || ''}"?`}
+        message="This action cannot be undone. Departments with assigned tests cannot be deleted."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
       <SettingsSnackbar snack={snack} onClose={() => setSnack(null)} />
     </Box>
   );

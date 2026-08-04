@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { RbacModule } from './rbac/rbac.module';
@@ -22,10 +24,23 @@ import { TestOrganismsModule } from './test-organisms/test-organisms.module';
 import { TestAntibioticsModule } from './test-antibiotics/test-antibiotics.module';
 import { UsersModule } from './users/users.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
-import { TemplatesModule } from './templates/templates.module';
-import { SignaturesModule } from './department-signatures/signatures.module';
 import { BillWorkflowModule } from './bill-workflow/bill-workflow.module';
+import { TestCommentsModule } from './test-comments/test-comments.module';
+import { WorkflowConfigModule } from './workflow-config/workflow-config.module';
+import { ClientsModule } from './clients/clients.module';
+import { OutsourceModule } from './outsource/outsource.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
+import { BillSummaryModule } from './bill-summary/bill-summary.module';
+import { MonitoringDashboardModule } from './monitoring-dashboard/monitoring-dashboard.module';
+import { AnalyzersModule } from './analyzers/analyzers.module';
+import { ResultsExportModule } from './results-export/results-export.module';
+import { ApiIntegrationModule } from './api-integration/api-integration.module';
+import { EmailModule } from './email/email.module';
+import { AnalyteCodesModule } from './analyte-codes/analyte-codes.module';
+import { AnalyteMappingsModule } from './analyte-mappings/analyte-mappings.module';
 import { DevModule } from './dev/dev.module';
+import { PdfExportModule } from './pdf-export/pdf-export.module';
+import { PrintSettingsModule } from './print-settings/print-settings.module';
 
 @Module({
   imports: [
@@ -61,12 +76,27 @@ import { DevModule } from './dev/dev.module';
     TestAntibioticsModule,
     UsersModule,
     AuditLogsModule,
-    TemplatesModule,
-    SignaturesModule,
     BillWorkflowModule,
+    TestCommentsModule,
+    WorkflowConfigModule,
+    ClientsModule,
+    OutsourceModule,
+    MonitoringModule,
+    BillSummaryModule,
+    MonitoringDashboardModule,
+    AnalyzersModule,
+    ResultsExportModule,
+    ApiIntegrationModule,
+    EmailModule,
+    AnalyteCodesModule,
+    AnalyteMappingsModule,
+    PrintSettingsModule,
+    PdfExportModule,
     ...(process.env.NODE_ENV !== 'production' ? [DevModule] : []),
   ],
+  controllers: [AppController],
   providers: [
+    AppService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

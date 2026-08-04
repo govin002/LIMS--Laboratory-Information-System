@@ -8,6 +8,7 @@ import TableBody from '@mui/material/TableBody';
 import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import Chip from '@mui/material/Chip';
+import TextField from '@mui/material/TextField';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
@@ -37,7 +38,11 @@ export default function AuditLogSettings() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { const { data } = await auditApi.list(); setLogs(data); }
+    try {
+      const { data } = await auditApi.list();
+      // The API now returns { logs, total, page, limit, totalPages }
+      setLogs(data?.logs || data || []);
+    }
     catch { setSnack({ msg: 'Failed to load audit logs', severity: 'error' }); }
     finally { setLoading(false); }
   }, []);

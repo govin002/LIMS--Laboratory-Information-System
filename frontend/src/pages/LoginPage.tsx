@@ -79,7 +79,7 @@ export function LoginPage() {
               <LocalHospitalIcon />
             </Avatar>
             <Box>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '1.5rem' }}>LIMS</Typography>
+              <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '1.5rem' }}>LIS</Typography>
               <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>Laboratory Information System</Typography>
             </Box>
           </Box>
@@ -132,8 +132,7 @@ export function LoginPage() {
             </Button>
           </Box>
 
-          <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 6, color: theme.palette.text.disabled }}>
-            LIMS v1.0 — Laboratory Information Management System
+          <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 6, color: theme.palette.text.disabled }}>LIS v1.0 — Laboratory Information System
           </Typography>
         </Box>
       </Box>

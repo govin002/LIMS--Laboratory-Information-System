@@ -37,6 +37,7 @@ import {
 } from '../../components/settings/SettingsComponents';
 import { testApi, paramApi, deptApi, methodApi, sourceApi, unitApi, antibioticApi, organismApi } from '../../lib/api-settings';
 import type { LaboratoryTest, TestParameter } from '../../types';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ═══════════════════════════════════════════════════════════════
 // Test Form Dialog
@@ -136,11 +137,12 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
   const [pForm, setPForm] = useState({
     name: '', inputType: 'text', unitId: '', referenceRange: '',
     defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false,
-    growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '',
+    decimalPlaces: 2, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '',
   });
   const [paramSnack, setParamSnack] = useState<SnackState>(null);
   const [antibiotics, setAntibiotics] = useState<any[]>([]);
   const [organisms, setOrganisms] = useState<any[]>([]);
+  const [paramDeleteTarget, setParamDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (open && test) {
@@ -194,20 +196,24 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
       name: p.name, inputType: p.inputType, unitId: p.unitId || '',
       referenceRange: p.referenceRange || '', defaultValue: p.defaultValue || '',
       options: p.options || '', gender: p.gender || 'Both', sortOrder: p.sortOrder, isHeading: p.isHeading,
-      growthOptions: p.growthOptions || '', antibioticIds: p.antibioticIds || '',
+      decimalPlaces: p.decimalPlaces ?? 2, growthOptions: p.growthOptions || '', antibioticIds: p.antibioticIds || '',
       trackGrowth: p.trackGrowth ?? true, organismIds: p.organismIds || '',
     });
   };
 
-  const delParam = async (id: string) => {
-    if (!window.confirm('Delete this parameter?')) return;
+  const delParam = (id: string, name: string) => setParamDeleteTarget({ id, name });
+
+  const confirmDelParam = async () => {
+    if (!paramDeleteTarget) return;
+    const { id } = paramDeleteTarget;
+    setParamDeleteTarget(null);
     try { await paramApi.remove(id); if (test) loadParams(test.id); setParamSnack({ msg: 'Parameter deleted', severity: 'success' }); }
     catch { setParamSnack({ msg: 'Failed to delete parameter', severity: 'error' }); }
   };
 
   const resetPForm = () => {
     setEditingP(null);
-    setPForm({ name: '', inputType: 'text', unitId: '', referenceRange: '', defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '' });
+    setPForm({ name: '', inputType: 'text', unitId: '', referenceRange: '', defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false, decimalPlaces: 2, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '' });
   };
 
   if (!test) return null;
@@ -272,7 +278,7 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
                     {units.find(u => u.id === p.unitId)?.name || p.unitId || '—'}
                   </Typography>
                   <EditButton onClick={() => editParam(p)} />
-                  <DeleteSmallButton onClick={() => delParam(p.id)} />
+                  <DeleteSmallButton onClick={() => delParam(p.id, p.name)} />
                 </Box>
               ))}
               {params.length === 0 && (
@@ -305,6 +311,12 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
                       <MenuItem value="organism">🧫 Organism</MenuItem>
                     </Select>
                   </FormControl>
+                  {pForm.inputType === 'numeric' && (
+                    <TextField size="small" label="Decimal Places" type="number" value={pForm.decimalPlaces}
+                      onChange={e => setPForm(f => ({ ...f, decimalPlaces: Math.max(0, Number(e.target.value)) }))}
+                      sx={{ width: 100 }} slotProps={{ htmlInput: { min: 0, max: 6 } }}
+                      helperText="0 = whole numbers, 2 = 0.00" />
+                  )}
                   <FormControl size="small" sx={{ minWidth: 90 }}>
                     <InputLabel>Unit</InputLabel>
                     <Select value={pForm.unitId}
@@ -431,6 +443,13 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
         </Box>
         <Button size="small" onClick={onClose} sx={{ color: 'text.secondary', textTransform: 'none' }}>Close</Button>
       </SettingsDialogActions>
+      <ConfirmDialog
+        open={!!paramDeleteTarget}
+        title={`Delete parameter "${paramDeleteTarget?.name || ''}"?`}
+        message="This action cannot be undone."
+        onClose={() => setParamDeleteTarget(null)}
+        onConfirm={confirmDelParam}
+      />
       <SettingsSnackbar snack={paramSnack} onClose={() => setParamSnack(null)} />
     </SettingsDialog>
   );
@@ -457,6 +476,7 @@ export default function CatalogSettings() {
   const [form, setForm] = useState<TestForm>(emptyTest);
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<SnackState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -504,8 +524,12 @@ export default function CatalogSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete test "${name}"?`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await testApi.remove(id); setDetailTest(null); setSnack({ msg: 'Test deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed — may have bills', severity: 'error' }); }
   };
@@ -697,6 +721,13 @@ export default function CatalogSettings() {
       <TestFormDialog open={dialogOpen} editing={editing} form={form} saving={saving}
         depts={depts} methods={methods} sources={sources}
         onClose={closeForm} onFormChange={handleFormChange} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete test "${deleteTarget?.name || ''}"?`}
+        message="This action cannot be undone. Tests with existing bills cannot be deleted."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
       <SettingsSnackbar snack={snack} onClose={() => setSnack(null)} />
     </Box>
   );

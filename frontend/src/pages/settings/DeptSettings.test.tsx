@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DeptSettings from './DeptSettings';
 
@@ -58,8 +58,8 @@ describe('DeptSettings', () => {
     });
 
     expect(screen.getByText('Microbiology')).toBeInTheDocument();
-    expect(screen.getByText('HEM')).toBeInTheDocument();
-    expect(screen.getByText('MIC')).toBeInTheDocument();
+    expect(screen.getByText(/Code: HEM/)).toBeInTheDocument();
+    expect(screen.getByText(/Code: MIC/)).toBeInTheDocument();
   });
 
   it('shows empty state when no departments', async () => {
@@ -92,7 +92,7 @@ describe('DeptSettings', () => {
 
     await user.click(screen.getByRole('button', { name: /add department/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create/i })).toBeInTheDocument();
   });
 
   it('creates a new department via dialog', async () => {
@@ -116,13 +116,14 @@ describe('DeptSettings', () => {
     await user.type(textboxes[1], 'RAD');
 
     // Submit
-    await user.click(screen.getByRole('button', { name: /save/i }));
+    await user.click(screen.getByRole('button', { name: /create/i }));
 
     await waitFor(() => {
       expect(mockedDeptApi.create).toHaveBeenCalledWith({
         name: 'Radiology',
         code: 'RAD',
         description: '',
+        sortOrder: 0,
       });
     });
   });
@@ -136,10 +137,10 @@ describe('DeptSettings', () => {
       expect(screen.getByText('Hematology')).toBeInTheDocument();
     });
 
-    // Buttons: [Add Dept, Edit1, Delete1, Edit2, Delete2]
-    const buttons = screen.getAllByRole('button');
-    // Click Edit button for first row (index 1)
-    await user.click(buttons[1]);
+    // Click department card to open detail dialog
+    await user.click(screen.getByText('Hematology'));
+    // Click Edit button in the detail dialog
+    await user.click(screen.getByRole('button', { name: /edit/i }));
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('Hematology')).toBeInTheDocument();
@@ -159,24 +160,25 @@ describe('DeptSettings', () => {
       expect(screen.getByText('Hematology')).toBeInTheDocument();
     });
 
-    // Buttons: [Add Dept, Edit1, Delete1, Edit2, Delete2]
-    const buttons = screen.getAllByRole('button');
-    // Click Edit button for first row (index 1)
-    await user.click(buttons[1]);
+    // Click department card to open detail dialog
+    await user.click(screen.getByText('Hematology'));
+    // Click Edit button in the detail dialog
+    await user.click(screen.getByRole('button', { name: /edit/i }));
 
     // Modify name
     const nameInput = screen.getByDisplayValue('Hematology');
     await user.clear(nameInput);
     await user.type(nameInput, 'Clinical Hematology');
 
-    // Submit
-    await user.click(screen.getByText('Save'));
+    // Submit - there are two buttons labeled 'Update' and 'Cancel' in the form dialog
+    await user.click(screen.getByRole('button', { name: /update/i }));
 
     await waitFor(() => {
       expect(mockedDeptApi.update).toHaveBeenCalledWith('1', {
         name: 'Clinical Hematology',
         code: 'HEM',
         description: 'Study of blood',
+        sortOrder: 0,
       });
     });
   });
@@ -184,7 +186,6 @@ describe('DeptSettings', () => {
   it('deletes a department after confirmation', async () => {
     mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
     mockedDeptApi.remove.mockResolvedValue({});
-    window.confirm = vi.fn().mockReturnValue(true);
 
     const user = userEvent.setup();
     render(<DeptSettings />);
@@ -193,10 +194,14 @@ describe('DeptSettings', () => {
       expect(screen.getByText('Hematology')).toBeInTheDocument();
     });
 
-    // Buttons: [Add Dept, Edit1, Delete1, Edit2, Delete2]
-    const buttons = screen.getAllByRole('button');
-    // Click Delete button for first row (index 2)
-    await user.click(buttons[2]);
+    // Click department card to open detail dialog
+    await user.click(screen.getByText('Hematology'));
+    // Click Delete button in the detail dialog to open the ConfirmDialog
+    await user.click(screen.getByRole('button', { name: /delete/i }));
+    // Confirm in the MUI ConfirmDialog (last dialog on top)
+    const dialogs = screen.getAllByRole('dialog');
+    const confirmDialog = dialogs[dialogs.length - 1];
+    await user.click(within(confirmDialog).getByRole('button', { name: /delete/i }));
 
     await waitFor(() => {
       expect(mockedDeptApi.remove).toHaveBeenCalledWith('1');
@@ -205,7 +210,6 @@ describe('DeptSettings', () => {
 
   it('does not delete when confirmation is cancelled', async () => {
     mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
-    window.confirm = vi.fn().mockReturnValue(false);
 
     const user = userEvent.setup();
     render(<DeptSettings />);
@@ -214,10 +218,12 @@ describe('DeptSettings', () => {
       expect(screen.getByText('Hematology')).toBeInTheDocument();
     });
 
-    // Buttons: [Add Dept, Edit1, Delete1, Edit2, Delete2]
-    const buttons = screen.getAllByRole('button');
-    // Click Delete button for first row (index 2)
-    await user.click(buttons[2]);
+    // Open detail dialog, click Delete to open the ConfirmDialog, then Cancel
+    await user.click(screen.getByText('Hematology'));
+    await user.click(screen.getByRole('button', { name: /delete/i }));
+    const dialogs = screen.getAllByRole('dialog');
+    const confirmDialog = dialogs[dialogs.length - 1];
+    await user.click(within(confirmDialog).getByRole('button', { name: /cancel/i }));
 
     // Should not have called remove
     expect(mockedDeptApi.remove).not.toHaveBeenCalled();

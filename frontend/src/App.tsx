@@ -1,29 +1,30 @@
-import { useEffect, useState, useMemo, createContext } from 'react';
+import { useEffect, useState, useMemo, Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
-import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
 import { getTheme } from './theme';
 
-// Color mode context for toggling dark/light across the app
-export const ColorModeContext = createContext({ toggleColorMode: () => {} });
+import { ColorModeContext } from './lib/color-mode-context';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { PatientRegistrationPage } from './pages/PatientRegistrationPage';
-import { PatientBillingPage } from './pages/PatientBillingPage';
-import { PatientListPage } from './pages/PatientListPage';
-import { SampleCollectionPage } from './pages/SampleCollectionPage';
-import { LabReceivePage } from './pages/LabReceivePage';
-import { CancelledItemsPage } from './pages/CancelledItemsPage';
-import ResultVerificationPage from './pages/ResultVerificationPage';
-import SettingsPage from './pages/SettingsPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
 import { AppLayout } from './components/layout/app-layout';
 import { ProtectedRoute } from './components/layout/protected-route';
+import { LoadingScreen } from './components/LoadingScreen';
+import GlobalErrorSnackbar from './components/GlobalErrorSnackbar';
 
 import { useAuthStore } from './stores/auth-store';
+import { loadPrintSettingsFromServer } from './lib/reportDataMapper';
+
+// ── Lazy-loaded page chunks (code-split on route) ────────
+const LazyDashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const LazyPatientRegistrationPage = lazy(() => import('./pages/PatientRegistrationPage').then(m => ({ default: m.PatientRegistrationPage })));
+const LazyPatientBillingPage = lazy(() => import('./pages/PatientBillingPage').then(m => ({ default: m.PatientBillingPage })));
+const LazyPatientListPage = lazy(() => import('./pages/PatientListPage').then(m => ({ default: m.PatientListPage })));
+const LazySampleCollectionPage = lazy(() => import('./pages/SampleCollectionPage').then(m => ({ default: m.SampleCollectionPage })));
+const LazyCancelledItemsPage = lazy(() => import('./pages/CancelledItemsPage').then(m => ({ default: m.CancelledItemsPage })));
+const LazyResultVerificationPage = lazy(() => import('./pages/ResultVerificationPage'));
+const LazySettingsPage = lazy(() => import('./pages/SettingsPage'));
+const LazyMonitoringPage = lazy(() => import('./pages/MonitoringPage'));
 
 export default function App() {
   const [mode, setMode] = useState<'light' | 'dark'>(() => {
@@ -47,28 +48,22 @@ export default function App() {
     initialize();
   }, [initialize]);
 
+  // After the session check completes, pull the lab-wide print settings
+  // from the backend so print workflow rules are enforced consistently
+  // across every browser (not just the one that saved them).
+  useEffect(() => {
+    if (isInitialized) {
+      loadPrintSettingsFromServer().catch(() => {});
+    }
+  }, [isInitialized]);
+
   // Show a loading screen while the auth cookie check is in progress
   if (!isInitialized) {
     return (
       <ColorModeContext.Provider value={colorMode}>
         <ThemeProvider theme={theme}>
           <CssBaseline />
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '100vh',
-              gap: 2,
-              bgcolor: theme.palette.background.default,
-            }}
-          >
-            <CircularProgress size={48} />
-            <Typography variant="body2" color="text.secondary">
-              Loading...
-            </Typography>
-          </Box>
+          <LoadingScreen message="Checking session..." />
         </ThemeProvider>
       </ColorModeContext.Provider>
     );
@@ -78,6 +73,7 @@ export default function App() {
     <ColorModeContext.Provider value={colorMode}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
+      <GlobalErrorSnackbar />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -88,15 +84,17 @@ export default function App() {
 
           {/* Layout route (no path) — wraps all app pages in ProtectedRoute + AppLayout */}
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-            <Route path="/dashboard" element={<ProtectedRoute permission="dashboard:read"><DashboardPage /></ProtectedRoute>} />
-            <Route path="/registration" element={<ProtectedRoute permission="patients:create"><PatientRegistrationPage /></ProtectedRoute>} />
-            <Route path="/billing" element={<ProtectedRoute permission="patients:create"><PatientBillingPage /></ProtectedRoute>} />
-            <Route path="/billing/cancelled" element={<ProtectedRoute permission="patients:read"><CancelledItemsPage /></ProtectedRoute>} />
-            <Route path="/patients" element={<ProtectedRoute permission="patients:read"><PatientListPage /></ProtectedRoute>} />
-            <Route path="/samples" element={<ProtectedRoute permission="samples:read"><SampleCollectionPage /></ProtectedRoute>} />
-            <Route path="/receive" element={<ProtectedRoute permission="samples:read"><LabReceivePage /></ProtectedRoute>} />
-            <Route path="/results" element={<ProtectedRoute permission="results:entry"><ResultVerificationPage /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+            {/* Each child route is lazy-loaded and wrapped in Suspense for smooth transitions */}
+            <Route path="/dashboard" element={<Suspense fallback={<LoadingScreen message="Loading dashboard..." />}><ProtectedRoute permission="dashboard:read"><LazyDashboardPage /></ProtectedRoute></Suspense>} />
+            <Route path="/registration" element={<Suspense fallback={<LoadingScreen message="Loading registration..." />}><ProtectedRoute permission="patients:create"><LazyPatientRegistrationPage /></ProtectedRoute></Suspense>} />
+            <Route path="/billing" element={<Suspense fallback={<LoadingScreen message="Loading billing..." />}><ProtectedRoute permission="patients:create"><LazyPatientBillingPage /></ProtectedRoute></Suspense>} />
+            <Route path="/billing/cancelled" element={<Suspense fallback={<LoadingScreen message="Loading..." />}><ProtectedRoute permission="patients:read"><LazyCancelledItemsPage /></ProtectedRoute></Suspense>} />
+            <Route path="/patients" element={<Suspense fallback={<LoadingScreen message="Loading patients..." />}><ProtectedRoute permission="patients:read"><LazyPatientListPage /></ProtectedRoute></Suspense>} />
+            <Route path="/patients/:id" element={<Suspense fallback={<LoadingScreen message="Loading patient..." />}><ProtectedRoute permission="patients:read"><LazyPatientListPage /></ProtectedRoute></Suspense>} />
+            <Route path="/samples" element={<Suspense fallback={<LoadingScreen message="Loading samples..." />}><ProtectedRoute permission="samples:read"><LazySampleCollectionPage /></ProtectedRoute></Suspense>} />
+            <Route path="/results" element={<Suspense fallback={<LoadingScreen message="Loading results..." />}><ProtectedRoute permission="results:entry"><LazyResultVerificationPage /></ProtectedRoute></Suspense>} />
+            <Route path="/settings" element={<Suspense fallback={<LoadingScreen message="Loading settings..." />}><ProtectedRoute><LazySettingsPage /></ProtectedRoute></Suspense>} />
+            <Route path="/monitoring" element={<Suspense fallback={<LoadingScreen message="Loading monitoring..." />}><ProtectedRoute><LazyMonitoringPage /></ProtectedRoute></Suspense>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/login" replace />} />

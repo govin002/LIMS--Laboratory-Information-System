@@ -58,10 +58,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initialize: async () => {
     try {
       const response = await getMeApi();
-      const { user } = response;
-      set({ user, isAuthenticated: true, isInitialized: true });
+      // Check for valid user — response will be null or empty on 401
+      if (response?.user) {
+        const { user } = response;
+        set({ user, isAuthenticated: true, isInitialized: true });
+      } else {
+        // No valid session — stay logged out
+        set({ isInitialized: true });
+      }
     } catch {
-      // No valid session — stay logged out
+      // Unexpected error — stay logged out
       set({ isInitialized: true });
     }
   },

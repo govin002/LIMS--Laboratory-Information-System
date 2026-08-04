@@ -4,6 +4,14 @@ import { LoginImage } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 
+// Maps branding image type → legacy site_settings key for backward compatibility
+export const BRANDING_TYPE_KEYS: Record<string, string> = {
+  logo: 'lab_logo',
+  letterhead: 'lab_letterhead',
+  footer: 'lab_footer',
+  watermark: 'lab_watermark',
+};
+
 @Injectable()
 export class SiteSettingsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -16,7 +24,7 @@ export class SiteSettingsService {
 
   async uploadImages(files: Express.Multer.File[], body: any) {
     const records: LoginImage[] = [];
-    
+
     // Parse titles and subtitles if sent as arrays (for multiple files)
     let titles = body.title ? (Array.isArray(body.title) ? body.title : [body.title]) : [];
     let subtitles = body.subtitle ? (Array.isArray(body.subtitle) ? body.subtitle : [body.subtitle]) : [];
@@ -46,7 +54,55 @@ export class SiteSettingsService {
     await this.prisma.loginImage.delete({ where: { id } });
 
     // Try to delete file
-    const filePath = path.join(process.cwd(), 'uploads', 'login-images', image.filename);
+    this.removeFile(path.join(process.cwd(), 'uploads', 'login-images', image.filename));
+
+    return { success: true };
+  }
+
+  // ─── Branding Images ──────────────────────────────────────────
+
+  /**
+   * List branding images. Optional type filter: "logo" | "letterhead" | "footer" | "watermark".
+   */
+  async getBrandingImages(type?: string) {
+    return this.prisma.brandingImage.findMany({
+      where: type ? { type } : undefined,
+      orderBy: [{ type: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  /**
+   * Save a branding image, replacing any previous image of the same type
+   * (keeps a single "current" asset per type, matching legacy behavior).
+   */
+  async saveBrandingImage(file: Express.Multer.File, type: string, title?: string) {
+    // Remove previous image of the same type (DB row + file on disk)
+    const previous = await this.prisma.brandingImage.findMany({ where: { type } });
+    for (const old of previous) {
+      await this.prisma.brandingImage.delete({ where: { id: old.id } });
+      this.removeFile(path.join(process.cwd(), 'uploads', 'branding', old.filename));
+    }
+
+    return this.prisma.brandingImage.create({
+      data: {
+        type,
+        filename: file.filename,
+        title: title || null,
+      },
+    });
+  }
+
+  async deleteBrandingImage(id: string) {
+    const image = await this.prisma.brandingImage.findUnique({ where: { id } });
+    if (!image) throw new NotFoundException('Branding image not found');
+
+    await this.prisma.brandingImage.delete({ where: { id } });
+    this.removeFile(path.join(process.cwd(), 'uploads', 'branding', image.filename));
+
+    return { success: true };
+  }
+
+  private removeFile(filePath: string) {
     if (fs.existsSync(filePath)) {
       try {
         fs.unlinkSync(filePath);
@@ -54,16 +110,44 @@ export class SiteSettingsService {
         console.error('Failed to delete file:', filePath, err);
       }
     }
-
-    return { success: true };
   }
+
+  // ─── Legacy branding setters (kept for the old /logo, /letterhead... endpoints) ──
+
+  async saveLogo(file: Express.Multer.File) {
+    return this.saveBrandingImage(file, 'logo');
+  }
+
+  async saveLetterhead(file: Express.Multer.File) {
+    return this.saveBrandingImage(file, 'letterhead');
+  }
+
+  async saveFooter(file: Express.Multer.File) {
+    return this.saveBrandingImage(file, 'footer');
+  }
+
+  async saveWatermark(file: Express.Multer.File) {
+    return this.saveBrandingImage(file, 'watermark');
+  }
+
+  // ─── Settings ─────────────────────────────────────────────────
 
   async getAllSettings() {
     const settings = await this.prisma.siteSetting.findMany();
-    return settings.reduce((acc, curr) => {
+    const acc: Record<string, string> = settings.reduce((acc, curr) => {
       acc[curr.key] = curr.value;
       return acc;
-    }, {});
+    }, {} as Record<string, string>);
+
+    // Backward-compatible projection: expose branding filenames under the
+    // legacy lab_* keys so existing consumers (email, invoice, report) keep working.
+    const branding = await this.prisma.brandingImage.findMany();
+    for (const img of branding) {
+      const legacyKey = BRANDING_TYPE_KEYS[img.type];
+      if (legacyKey) acc[legacyKey] = img.filename;
+    }
+
+    return acc;
   }
 
   async updateSetting(key: string, value: string) {
@@ -72,15 +156,5 @@ export class SiteSettingsService {
       update: { value },
       create: { key, value },
     });
-  }
-
-  async saveLogo(file: Express.Multer.File) {
-    const setting = await this.updateSetting('lab_logo', file.filename);
-    return setting;
-  }
-
-  async saveLetterhead(file: Express.Multer.File) {
-    const setting = await this.updateSetting('lab_letterhead', file.filename);
-    return setting;
   }
 }

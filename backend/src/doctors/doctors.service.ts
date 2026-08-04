@@ -20,39 +20,25 @@ export class DoctorsService implements OnModuleInit {
   async findAll() {
     return this.prisma.doctor.findMany({
       orderBy: { name: 'asc' },
-      include: { reportTemplate: true },
     });
   }
 
   async findOne(id: string) {
     return this.prisma.doctor.findUnique({
       where: { id },
-      include: { reportTemplate: true },
     });
   }
 
   async create(dto: CreateDoctorDto) {
-    const { reportTemplateId, ...data } = dto;
     return this.prisma.doctor.create({
-      data: {
-        ...data,
-        ...(reportTemplateId ? { reportTemplate: { connect: { id: reportTemplateId } } } : {}),
-      },
-      include: { reportTemplate: true },
+      data: dto,
     });
   }
 
   async update(id: string, dto: UpdateDoctorDto) {
-    const { reportTemplateId, ...data } = dto;
     return this.prisma.doctor.update({
       where: { id },
-      data: {
-        ...data,
-        ...(reportTemplateId !== undefined
-          ? (reportTemplateId ? { reportTemplate: { connect: { id: reportTemplateId } } } : { reportTemplate: { disconnect: true } })
-          : {}),
-      },
-      include: { reportTemplate: true },
+      data: dto,
     });
   }
 

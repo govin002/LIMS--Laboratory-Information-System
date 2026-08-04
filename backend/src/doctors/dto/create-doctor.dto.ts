@@ -35,9 +35,4 @@ export class CreateDoctorDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Assigned report template ID for this doctor' })
-  @IsString()
-  @IsOptional()
-  reportTemplateId?: string;
 }

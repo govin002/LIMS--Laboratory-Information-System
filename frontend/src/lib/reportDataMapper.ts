@@ -1,0 +1,384 @@
+/* ═══════════════════════════════════════════════════════════════
+   Report Data Mapper
+   
+   Pure types, config, and data transformation for lab reports.
+   No React, no side effects — just report-specific utilities.
+   ═══════════════════════════════════════════════════════════════ */
+
+import { getFlagStatus } from './reportHelpers';
+import { siteApi } from './api-settings';
+
+/* ─── Signature Position Type ────────────────────────────── */
+
+export type SignaturePosition = 'left' | 'center-left' | 'center' | 'center-right' | 'right';
+
+/* ─── Print Settings Storage Version ─────────────────────── */
+
+/**
+ * Version of the local `lims_print_settings` cache format.
+ *
+ * v1 (no `_version` field) = per-browser settings saved before settings
+ * became server-backed. Those caches must NOT be trusted for compliance   * rules (minPrintStatus) — the server is the source
+ * of truth now. Bump this whenever the meaning of stored settings changes
+ * so stale caches are migrated instead of silently overriding lab-wide rules.
+ */
+export const PRINT_SETTINGS_VERSION = 2;
+
+export const PRINT_SETTINGS_KEY = 'lims_print_settings';
+
+/* ─── Print Settings Interface ───────────────────────────── */
+
+export interface PrintSettings {
+  letterheadImage?: string | null;
+  letterheadEnabled?: boolean;
+  footerImage?: string | null;
+  footerEnabled?: boolean;
+  watermarkImage?: string | null;
+  showFlags?: boolean;
+  boldFlags?: boolean;
+  showUnit?: boolean;
+  showRefRange?: boolean;
+  showMethod?: boolean;
+  showSerialNum?: boolean;
+  showQRCode?: boolean;
+  showBarcode?: boolean;
+  themeColor?: string;
+  signatures?: Array<{
+    id: string;
+    label: string;
+    role: string;
+    regNo: string;
+    active: boolean;
+    position: SignaturePosition;
+  }>;
+  showHeaderBorder?: boolean;
+  reportTitle?: string;
+  minPrintStatus?: 'result_entered' | 'verified' | 'authorized';
+  /**
+   * Client-side cache format marker. Never sent to the server — it exists so
+   * `loadPrintSettings()` can detect stale (pre-server-backed) caches and
+   * migrate them instead of letting old per-browser rules win.
+   */
+  _version?: number;
+}
+
+/* ─── Default Signatures ─────────────────────────────────── */
+
+const DEFAULT_SIGNATURES: NonNullable<PrintSettings['signatures']> = [
+  { id: 'pos-left', label: 'Left', role: '', regNo: '', active: true, position: 'left' },
+  { id: 'pos-center-left', label: 'Center Left', role: '', regNo: '', active: true, position: 'center-left' },
+  { id: 'pos-center', label: 'Center', role: '', regNo: '', active: true, position: 'center' },
+  { id: 'pos-center-right', label: 'Center Right', role: '', regNo: '', active: true, position: 'center-right' },
+  { id: 'pos-right', label: 'Right', role: '', regNo: '', active: true, position: 'right' },
+];
+
+/* ─── Default Print Settings ─────────────────────────────── */
+
+export function getDefaultPrintSettings(): PrintSettings {
+  return {
+    letterheadImage: null,
+    letterheadEnabled: true,
+    footerImage: null,
+    footerEnabled: false,
+    watermarkImage: null,
+    showFlags: true,
+    boldFlags: true,
+    showUnit: true,
+    showRefRange: true,
+    showMethod: true,
+    showSerialNum: false,
+    showQRCode: true,
+    showBarcode: false,
+    themeColor: '#004080',
+    signatures: DEFAULT_SIGNATURES.map(s => ({ ...s })),
+    showHeaderBorder: true,
+    reportTitle: 'PATHOLOGY REPORT',
+    minPrintStatus: 'verified',
+  };
+}
+
+/* ─── Load / Save Print Settings ─────────────────────────── */
+
+export function loadPrintSettings(): PrintSettings {
+  try {
+    const stored = localStorage.getItem(PRINT_SETTINGS_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as Partial<PrintSettings>;
+      const cachedVersion = typeof parsed._version === 'number' ? parsed._version : 1;
+
+      if (cachedVersion < PRINT_SETTINGS_VERSION) {
+        // Migration: this cache predates the current format. It may be a
+        // pre-server-backed per-browser cache, or a server-synced cache written
+        // before the version stamp existed (its rules were already correct, and
+        // the next server sync re-applies them). Either way, preserve the
+        // cosmetic settings but reset the compliance rules to defaults — the
+        // server rules are synced on app load and are the source of truth. The
+        // `_version` marker is stamped on, so this runs exactly once per browser.
+        const defaults = getDefaultPrintSettings();
+        const migrated: PrintSettings = {
+          ...defaults,
+          ...parsed,
+          minPrintStatus: defaults.minPrintStatus,
+          _version: PRINT_SETTINGS_VERSION,
+        };
+        localStorage.setItem(PRINT_SETTINGS_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+
+      return { ...getDefaultPrintSettings(), ...parsed };
+    }
+  } catch { /* ignore */ }
+  return getDefaultPrintSettings();
+}
+
+/**
+ * Fetch the lab-wide print settings from the backend (site_settings table,
+ * key 'print_settings'). Falls back to the local cache when the server is
+ * unreachable or no key has been saved yet.
+ *
+ * The backend copy is the source of truth for print workflow rules
+ * (minPrintStatus, column visibility) so that every
+ * browser/user follows the same enforced rules.
+ */
+export async function loadPrintSettingsFromServer(): Promise<PrintSettings> {
+  try {
+    const res = await siteApi.get();
+    const raw = (res.data || {})['print_settings'];
+    if (raw && typeof raw === 'string') {
+      const merged: PrintSettings = {
+        ...getDefaultPrintSettings(),
+        ...JSON.parse(raw),
+        _version: PRINT_SETTINGS_VERSION,
+      };
+      // Refresh the local cache so synchronous readers see the server values.
+      localStorage.setItem(PRINT_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    }
+  } catch { /* fall through to cache */ }
+  return loadPrintSettings();
+}
+
+/**
+ * Persist print settings to the backend (site_settings) AND update the local
+ * cache. The local cache keeps synchronous reads fast and provides an offline
+ * fallback, while the backend copy is the shared source of truth.
+ *
+ * Returns true when the backend save succeeded, false when it failed
+ * (local cache is still updated either way). Callers should surface the
+ * failure so operators know the rules are not yet active lab-wide.
+ */
+export async function savePrintSettings(settings: PrintSettings): Promise<boolean> {
+  // Stamp the current cache version locally, but keep the version marker out
+  // of the server payload (it is a client-only cache concern).
+  const { _version, ...serverPayload } = settings;
+  void _version;
+  localStorage.setItem(
+    PRINT_SETTINGS_KEY,
+    JSON.stringify({ ...serverPayload, _version: PRINT_SETTINGS_VERSION }),
+  );
+  try {
+    await siteApi.update('print_settings', JSON.stringify(serverPayload));
+    return true;
+  } catch {
+    // keep local copy; server will sync on next load
+    return false;
+  }
+}
+
+/* ─── Report Input Type ──────────────────────────────────── */
+
+export interface ReportInput {
+  patientName?: string;
+  ageGender?: string;
+  labNo?: string;
+  reportNo?: string;
+  entryDate?: string;
+  refBy?: string;
+  sampleType?: string;
+  status?: string;
+  patientId?: string;
+  remarks?: string;
+  tests?: Array<{
+    name: string;
+    department?: string;
+    method?: string;
+    results?: Array<{
+      isHeader?: boolean;
+      name: string;
+      result?: string;
+      unit?: string;
+      normalRange?: string;
+      method?: string;
+      flag?: string | null;
+    }>;
+  }>;
+}
+
+/* ─── Built Report Data Shape ────────────────────────────── */
+
+/** Shape of the object returned by `buildReportData`, sent to the backend
+ * PDF generator. Mirrors the backend `PdfReportData` fields plus the
+ * letterhead-sheet extras (`contactNo`, `collectedDate`, `verifiedDate`,
+ * `reportingDate`, `printedBy`, `printedAt`, `footerNote`). */
+export interface BuiltReportData {
+  patientName?: string;
+  ageGender?: string;
+  labNo?: string;
+  reportNo?: string;
+  entryDate?: string;
+  refBy?: string;
+  sampleType?: string;
+  status?: string;
+  patientId?: string;
+  remarks?: string;
+  themeColor?: string;
+  reportTitle?: string;
+  letterheadEnabled: boolean;
+  showFlags: boolean;
+  boldFlags: boolean;
+  showUnit: boolean;
+  showRefRange: boolean;
+  showMethod: boolean;
+  showSerialNum: boolean;
+  signatures?: Array<{
+    id: string;
+    label: string;
+    role: string;
+    regNo: string;
+    active: boolean;
+    position?: SignaturePosition;
+    designation?: string;
+    roleLabel?: string;
+  }>;
+  tests: Array<{
+    name: string;
+    department?: string;
+    method?: string;
+    results: Array<{
+      isHeader?: boolean;
+      name: string;
+      result?: string;
+      unit?: string;
+      normalRange?: string;
+      method?: string;
+      flag?: string | null;
+    }>;
+  }>;
+  orgName: string;
+  orgAddress: string;
+  orgEmail: string;
+  orgPhone: string;
+  letterheadImage: string | null;
+  contactNo?: string;
+  collectedDate?: string;
+  verifiedDate?: string;
+  reportingDate?: string;
+  printedBy?: string;
+  printedAt?: string;
+  footerNote?: string;
+}
+
+/* ─── Build Report Data for PDF Generation ───────────────── */
+
+/**
+ * Extra letterhead-sheet fields passed through to the generated PDF so the
+ * downloaded report matches the on-screen LetterheadReportPreview (patient
+ * grid dates, printed-by stamp, and staff signatories with NHPC numbers).
+ */
+export interface ReportPdfExtras {
+  signatures?: Array<{
+    name?: string;
+    designation?: string;
+    roleLabel?: string;
+    regNo?: string;
+    signatureImage?: string;
+  }>;
+  contactNo?: string;
+  collectedDate?: string;
+  verifiedDate?: string;
+  reportingDate?: string;
+  printedBy?: string;
+  printedAt?: string;
+  footerNote?: string;
+}
+
+export async function buildReportData(
+  report: ReportInput | undefined,
+  templateData: Record<string, string> | undefined,
+  settings: PrintSettings,
+  withHeader: boolean,
+  extra?: ReportPdfExtras,
+): Promise<BuiltReportData> {
+  // Compute flags for all results
+  const computedTests = (report?.tests || []).map(t => ({
+    name: t.name,
+    department: t.department,
+    method: t.method,
+    results: (t.results || []).map(r => {
+      if (r.isHeader) return { ...r, flag: null };
+      const flag = getFlagStatus(r, r.result);
+      return { ...r, flag };
+    }),
+  }));
+
+  // Fetch site settings for org info
+  const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+  let orgName = 'GOVINDA PATHOLOGY';
+  let orgAddress = 'Hospital Road, Main City, Nepal | Phone: +977 1-4523800';
+  let orgEmail = '';
+  let orgPhone = '';
+  let labLetterhead = '';
+
+  try {
+    const res = await siteApi.get();
+    const s = res.data || res;
+    if (s.orgName) orgName = s.orgName;
+    if (s.orgAddress) orgAddress = s.orgAddress;
+    if (s.orgEmail) orgEmail = s.orgEmail;
+    if (s.orgPhone) orgPhone = s.orgPhone;
+    if (s.lab_letterhead) labLetterhead = `${apiBase}/uploads/branding/${s.lab_letterhead}`;
+  } catch { /* use defaults */ }
+
+  return {
+    patientName: report?.patientName || templateData?.patientName,
+    ageGender: report?.ageGender || templateData?.ageGender,
+    labNo: report?.labNo || templateData?.labNo,
+    reportNo: report?.reportNo,
+    entryDate: report?.entryDate || templateData?.entryDate,
+    refBy: report?.refBy || templateData?.refBy,
+    sampleType: report?.sampleType,
+    status: report?.status,
+    patientId: report?.patientId || templateData?.patientId,
+    remarks: report?.remarks,
+    themeColor: settings.themeColor,
+    reportTitle: settings.reportTitle,
+    letterheadEnabled: withHeader,
+    showFlags: settings.showFlags ?? true,
+    boldFlags: settings.boldFlags ?? true,
+    showUnit: settings.showUnit ?? true,
+    showRefRange: settings.showRefRange ?? true,
+    showMethod: settings.showMethod ?? true,
+    showSerialNum: settings.showSerialNum ?? false,
+    signatures: extra?.signatures
+      ? extra.signatures.map(s => ({
+          id: 'staff-signatory',
+          label: s.name || '',
+          role: s.designation || s.roleLabel || '',
+          regNo: s.regNo || '',
+          active: true,
+          designation: s.designation || '',
+          roleLabel: s.roleLabel || '',
+        }))
+      : settings.signatures?.filter(s => s.active),
+    tests: computedTests,
+    orgName, orgAddress, orgEmail, orgPhone,
+    letterheadImage: templateData?.labLetterhead || labLetterhead || settings.letterheadImage || null,
+    contactNo: extra?.contactNo,
+    collectedDate: extra?.collectedDate,
+    verifiedDate: extra?.verifiedDate,
+    reportingDate: extra?.reportingDate,
+    printedBy: extra?.printedBy,
+    printedAt: extra?.printedAt,
+    footerNote: extra?.footerNote,
+  };
+}

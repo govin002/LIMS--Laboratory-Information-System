@@ -1,4 +1,4 @@
-# 🔬 LIMS — Laboratory Information Management System
+# 🔬 LIS — Laboratory Information System
 
 A modern, full-stack Laboratory Information Management System built for clinical laboratories to manage patient registration, test ordering, billing, sample tracking, result entry, and reporting — with role-based access control and audit trails.
 

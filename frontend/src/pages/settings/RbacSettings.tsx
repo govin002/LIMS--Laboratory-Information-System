@@ -18,6 +18,7 @@ import {
   SettingsSnackbar, DeleteButton, type SnackState,
 } from '../../components/settings/SettingsComponents';
 import { rbacApi } from '../../lib/api-settings';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ─── Role Permissions Dialog ──────────────────────────────────
 
@@ -150,6 +151,7 @@ export default function RbacSettings() {
   const [form, setForm] = useState({ name: '', description: '' });
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<SnackState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -176,8 +178,12 @@ export default function RbacSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete role "${name}"? This cannot be undone.`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await rbacApi.deleteRole(id); setPermsDialogRole(null); setSnack({ msg: 'Role deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed', severity: 'error' }); }
   };
@@ -232,6 +238,13 @@ export default function RbacSettings() {
         onEdit={(role) => { setPermsDialogRole(null); openEdit(role); }} onDelete={handleDelete} />
       <RoleFormDialog open={dialogOpen} editing={editing} form={form} saving={saving}
         onClose={closeForm} onFormChange={handleFormChange} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete role "${deleteTarget?.name || ''}"?`}
+        message="This will permanently remove the role and its permissions. This action cannot be undone."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
       <SettingsSnackbar snack={snack} onClose={() => setSnack(null)} />
     </Box>
   );

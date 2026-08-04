@@ -104,34 +104,6 @@ export class DevController {
       });
     }
 
-    // 4. Department Signatures
-    const deptSigData = [
-      { dept: 'Biochemistry', label: 'Pathologist', name: 'Dr. Ram Thapa', designation: 'MD Pathologist', nmcNo: 'NMC-4521', qualification: 'MBBS, MD Pathology', sortOrder: 1 },
-      { dept: 'Biochemistry', label: 'Lab Manager', name: 'Dr. Sita Rai', designation: 'PhD Biochemistry', nmcNo: 'NMC-3892', qualification: 'MSc, PhD Biochemistry', sortOrder: 2 },
-      { dept: 'Hematology', label: 'Pathologist', name: 'Dr. Anil KC', designation: 'MD Hematology', nmcNo: 'NMC-5137', qualification: 'MBBS, MD Hematology', sortOrder: 1 },
-      { dept: 'Hematology', label: 'Senior Tech', name: 'Mr. Prakash Sharma', designation: 'Senior Lab Technician', nmcNo: 'NMC-2218', qualification: 'BSc Medical Lab', sortOrder: 2 },
-    ];
-    for (const s of deptSigData) {
-      const dept = await this.prisma.department.findUnique({ where: { name: s.dept } });
-      if (!dept) continue;
-      const existing = await this.prisma.departmentSignature.findFirst({
-        where: { departmentId: dept.id, label: s.label },
-      });
-      if (!existing) {
-        await this.prisma.departmentSignature.create({
-          data: {
-            departmentId: dept.id,
-            label: s.label,
-            name: s.name,
-            designation: s.designation,
-            nmcNo: s.nmcNo,
-            qualification: s.qualification,
-            sortOrder: s.sortOrder,
-          },
-        });
-      }
-    }
-
     return { message: 'Master data seeded successfully' };
   }
 

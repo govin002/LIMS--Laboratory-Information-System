@@ -103,28 +103,6 @@ export const rbacApi = {
     api.put(`/rbac/users/${userId}/roles`, { roleIds }),
 };
 
-// ─── Department Signatures ───────────────────────────────────
-export const signatureApi = {
-  list: ()            => api.get<any[]>('/signatures'),
-  listGrouped: ()     => api.get<any[]>('/signatures?grouped=true'),
-  listByDept: (id: string) => api.get<any[]>(`/signatures?departmentId=${id}`),
-  create: (d: any)    => api.post<any>('/signatures', d),
-  update: (id: string, d: any) => api.patch<any>(`/signatures/${id}`, d),
-  remove: (id: string) => api.delete(`/signatures/${id}`),
-};
-
-// ─── Templates ──────────────────────────────────────────────
-export const templateApi = {
-  list: ()            => api.get<any[]>('/templates'),
-  getByType: (type: string) => api.get<any[]>(`/templates?type=${type}`),
-  getByTypeCategory: (type: string, category: string) =>
-    api.get<any>(`/templates/${type}/${category}`),
-  getDefault: (type: string) => api.get<any>(`/templates/default/${type}`),
-  getById: (id: string) => api.get<any>(`/templates/${id}`),
-  upsert: (d: any)    => api.post<any>('/templates', d),
-  remove: (id: string) => api.delete(`/templates/${id}`),
-};
-
 // ─── Audit Logs ─────────────────────────────────────────────
 export const auditApi = {
   list: () => api.get<any[]>('/audit-logs'),
@@ -135,6 +113,20 @@ export const siteApi = {
   get: ()             => api.get<SiteSettings>('/site-settings'),
   update: (key: string, value: string) =>
     api.patch('/site-settings', { key, value }),
+  // ── Branding Images (structured table) ──────────────────
+  getBrandingImages: (type?: string) =>
+    api.get<any[]>('/site-settings/branding-images', { params: type ? { type } : {} }),
+  uploadBrandingImage: (file: File, type: 'logo' | 'letterhead' | 'footer' | 'watermark', title?: string) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    fd.append('type', type);
+    if (title) fd.append('title', title);
+    return api.post('/site-settings/branding-images', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  deleteBrandingImage: (id: string) => api.delete(`/site-settings/branding-images/${id}`),
+  // ── Legacy per-type uploads (deprecated — kept for backward compat) ──
   uploadLogo: (file: File) => {
     const fd = new FormData();
     fd.append('logo', file);
@@ -149,6 +141,20 @@ export const siteApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
+  uploadFooter: (file: File) => {
+    const fd = new FormData();
+    fd.append('footer', file);
+    return api.post('/site-settings/footer', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  uploadWatermark: (file: File) => {
+    const fd = new FormData();
+    fd.append('watermark', file);
+    return api.post('/site-settings/watermark', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
   uploadLoginImages: (files: File[]) => {
     const fd = new FormData();
     files.forEach((f) => fd.append('images', f));
@@ -160,4 +166,104 @@ export const siteApi = {
   deleteLoginImage: (id: string) => api.delete(`/site-settings/login-images/${id}`),
 };
 
+// ─── Test Comments ──────────────────────────────────────────
+export const commentApi = {
+  list: ()   => api.get<any[]>('/test-comments'),
+  create: (d: any) => api.post<any>('/test-comments', d),
+  update: (id: string, d: any) => api.patch<any>(`/test-comments/${id}`, d),
+  remove: (id: string) => api.delete(`/test-comments/${id}`),
+};
 
+// ─── Workflow Config ────────────────────────────────────────
+export const workflowConfigApi = {
+  list: ()     => api.get<any[]>('/workflow-config'),
+  getStages: () => api.get<any>('/workflow-config/stages'),
+  create: (d: any) => api.post<any>('/workflow-config', d),
+  update: (id: string, d: any) => api.patch<any>(`/workflow-config/${id}`, d),
+  remove: (id: string) => api.delete(`/workflow-config/${id}`),
+};
+
+// ─── Clients ─────────────────────────────────────────────────
+export const clientApi = {
+  list: ()   => api.get<any[]>('/clients'),
+  create: (d: any) => api.post<any>('/clients', d),
+  update: (id: string, d: any) => api.patch<any>(`/clients/${id}`, d),
+  remove: (id: string) => api.delete(`/clients/${id}`),
+};
+
+// ─── Outsource ───────────────────────────────────────────────
+export const outsourceApi = {
+  // Labs
+  listLabs: ()   => api.get<any[]>('/outsource/labs'),
+  createLab: (d: any) => api.post<any>('/outsource/labs', d),
+  updateLab: (id: string, d: any) => api.patch<any>(`/outsource/labs/${id}`, d),
+  removeLab: (id: string) => api.delete(`/outsource/labs/${id}`),
+  // Samples
+  listSamples: (status?: string) => api.get<any[]>('/outsource/samples', { params: status ? { status } : {} }),
+  getSample: (id: string) => api.get<any>(`/outsource/samples/${id}`),
+  createSample: (d: any) => api.post<any>('/outsource/samples', d),
+  updateSample: (id: string, d: any) => api.patch<any>(`/outsource/samples/${id}`, d),
+  removeSample: (id: string) => api.delete(`/outsource/samples/${id}`),
+};
+
+// ─── Monitoring ──────────────────────────────────────────────
+export const monitoringApi = {
+  getTestCounts: (params?: { startDate?: string; endDate?: string; groupBy?: string }) =>
+    api.get<any>('/monitoring/test-counts', { params }),
+  getTatReport: (params?: { startDate?: string; endDate?: string; departmentId?: string }) =>
+    api.get<any>('/monitoring/tat-report', { params }),
+  getPatientDelta: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/patient-delta', { params }),
+  getCultureReport: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/culture-report', { params }),
+  getPatientTestDetails: (params?: { patientId?: string; startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/patient-test-details', { params }),
+  getDeptCollection: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/dept-collection', { params }),
+  getAnalyzerPerformance: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/analyzer-performance', { params }),
+  getDiagnosisAnalysis: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring/diagnosis-analysis', { params }),
+};
+
+// ─── Analyte Codes (standalone management) ─────────────────
+export const analyteCodeApi = {
+  list: ()   => api.get<any[]>('/analyte-codes'),
+  create: (d: any) => api.post<any>('/analyte-codes', d),
+  update: (id: string, d: any) => api.patch<any>(`/analyte-codes/${id}`, d),
+  remove: (id: string) => api.delete(`/analyte-codes/${id}`),
+};
+
+// ─── Counters (Bill No / Lab No management) ────────────────
+export const counterApi = {
+  get: () => api.get<{ bill_no: number; lab_no: number }>('/bills/counters'),
+  set: (body: { bill_no?: number; lab_no?: number }) =>
+    api.post<{ success: boolean; message: string; counters: Record<string, number> }>('/bills/counters', body),
+};
+
+// ─── Email (SMTP test & sending) ─────────────────────────────
+export const emailApi = {
+  sendTest: (to: string) => api.post<any>('/email/test', { to }),
+  sendReport: (billItemIds: string | string[], to: string, withHeader?: boolean) => {
+    // Support both single string (legacy) and array of IDs
+    const payload = Array.isArray(billItemIds)
+      ? { billItemIds, to, withHeader }
+      : { billItemIds: [billItemIds], to, withHeader };
+    return api.post<any>('/email/send-report', payload);
+  },
+  invalidateCache: () => api.post<any>('/email/invalidate-cache'),
+};
+
+// ─── Monitoring Dashboard (daily aggregated view) ────────────
+export const monitoringDashboardApi = {
+  list: (params?: { startDate?: string; endDate?: string; departmentId?: string }) =>
+    api.get<any[]>('/monitoring-dashboard', { params }),
+  getSummary: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any>('/monitoring-dashboard/summary', { params }),
+  getByDepartment: (params?: { startDate?: string; endDate?: string }) =>
+    api.get<any[]>('/monitoring-dashboard/by-department', { params }),
+  getTestDetails: (params?: { startDate?: string; endDate?: string; departmentId?: string }) =>
+    api.get<any[]>('/monitoring-dashboard/test-details', { params }),
+  exportCsv: (params?: { startDate?: string; endDate?: string; departmentId?: string }) =>
+    api.get<any>('/monitoring-dashboard/csv', { params, responseType: 'blob' }),
+};

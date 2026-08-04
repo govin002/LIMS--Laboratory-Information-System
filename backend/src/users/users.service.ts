@@ -78,7 +78,6 @@ export class UsersService {
       });
 
       if (roleIds) {
-        // Replace roles
         await tx.userRole.deleteMany({ where: { userId: id } });
         if (roleIds.length > 0) {
           await tx.userRole.createMany({
@@ -91,6 +90,21 @@ export class UsersService {
       }
 
       return user;
+    });
+  }
+
+  // ── Profile fields (designation, nmcNo, qualification, signatureImage) ──
+
+  async updateProfile(id: string, dto: { designation?: string; nmcNo?: string; qualification?: string; signatureImage?: string }) {
+    const user = await this.findOne(id);
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(dto.designation !== undefined ? { designation: dto.designation } : {}),
+        ...(dto.nmcNo !== undefined ? { nmcNo: dto.nmcNo } : {}),
+        ...(dto.qualification !== undefined ? { qualification: dto.qualification } : {}),
+        ...(dto.signatureImage !== undefined ? { signatureImage: dto.signatureImage } : {}),
+      },
     });
   }
 

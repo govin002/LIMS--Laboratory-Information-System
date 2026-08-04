@@ -13,6 +13,7 @@ import Avatar from '@mui/material/Avatar';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useTheme } from '@mui/material/styles';
 import { createPatient } from '../lib/api';
+import NepaliDatePicker from '../components/NepaliDatePicker';
 
 // ─── Icons (inline SVG wrappers for icons not in MUI) ────────
 
@@ -59,6 +60,7 @@ export function PatientRegistrationPage() {
     age: '',
     ageUnit: 'YEAR',
     dobAD: '',
+    dobBS: '',
     address: '',
     mobile: '',
     email: '',
@@ -110,7 +112,7 @@ export function PatientRegistrationPage() {
   const resetForm = useCallback(() => {
     setForm({
       title: 'Mr.', firstName: '', middleName: '', lastName: '',
-      gender: 'Male', age: '', ageUnit: 'YEAR', dobAD: '',
+      gender: 'Male', age: '', ageUnit: 'YEAR', dobAD: '', dobBS: '',
       address: '', mobile: '', email: '', maritalStatus: '',
       permanentAddress: '',
     });
@@ -154,6 +156,7 @@ export function PatientRegistrationPage() {
         sex: form.gender,
         mobile: form.mobile,
         dob: form.dobAD || undefined,
+        dobBS: form.dobBS || undefined,
         email: form.email || undefined,
         address: form.address || undefined,
         photo: photoBase64 || undefined,
@@ -317,8 +320,8 @@ export function PatientRegistrationPage() {
                 />
               </Box>
 
-              {/* Row 2: Gender + Age + DOB(AD) */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1 }}>
+              {/* Row 2: Gender + Age + DOB */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 1 }}>
                 <TextField
                   select
                   size="small"
@@ -363,6 +366,12 @@ export function PatientRegistrationPage() {
                   onChange={(e) => setForm({ ...form, dobAD: e.target.value })}
                   InputLabelProps={{ shrink: true }}
                   sx={fieldSx}
+                />
+                <NepaliDatePicker
+                  value={form.dobBS}
+                  onChange={(bsDate) => setForm({ ...form, dobBS: bsDate })}
+                  label="DOB (BS)"
+                  size="small"
                 />
               </Box>
 

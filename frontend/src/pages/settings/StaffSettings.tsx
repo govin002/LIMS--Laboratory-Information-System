@@ -32,8 +32,11 @@ import SearchIcon from '@mui/icons-material/Search';
 import InputAdornment from '@mui/material/InputAdornment';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import CloseIcon from '@mui/icons-material/Close';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import BadgeIcon from '@mui/icons-material/Badge';
 import { userApi, rbacApi } from '../../lib/api-settings';
 import ResetPasswordDialog from '../../components/ResetPasswordDialog';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 // ─── Role Category Groups (matching HMIS-style organized tabs) ──
 
@@ -97,6 +100,17 @@ function StaffDetailDialog({
         <Divider sx={{ mb: 1.5 }} />
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           <Box><Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>Email</Typography><Typography variant="body2">{user.email || '—'}</Typography></Box>
+          <Box>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>Profile (for signatures)</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+              {[user.designation, user.qualification, user.nmcNo].filter(Boolean).join(' · ') || 'No profile details'}
+            </Typography>
+            {user.signatureImage && (
+              <Box sx={{ mt: 0.5, width: 80, height: 32, bgcolor: '#fff', borderRadius: 1, border: '1px solid', borderColor: 'divider', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <img src={user.signatureImage} alt="sig" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              </Box>
+            )}
+          </Box>
           <Box>
             <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>Roles ({userRoles.length})</Typography>
             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
@@ -186,6 +200,62 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
           <TextField label="Email" value={form.email} onChange={(e) => onFormChange({ email: e.target.value })} fullWidth size="small" />
           <TextField label={editing ? 'New Password (leave blank to keep)' : 'Password'} type="password"
             value={form.password} onChange={(e) => onFormChange({ password: e.target.value })} fullWidth size="small" />
+
+          <Divider sx={{ my: 0.5 }} />
+          <Typography variant="caption" sx={{
+            fontWeight: 700, color: 'text.secondary', fontSize: '0.625rem',
+            textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5, display: 'block',
+          }}>
+            Staff Profile (for report signatures)
+          </Typography>
+
+          <Box sx={{ display: 'flex', gap: 1.5 }}>
+            <TextField label="Designation" value={form.designation || ''} onChange={(e) => onFormChange({ designation: e.target.value })}
+              placeholder="e.g. MD Pathologist" fullWidth size="small" />
+            <TextField label="NMC No." value={form.nmcNo || ''} onChange={(e) => onFormChange({ nmcNo: e.target.value })}
+              placeholder="e.g. NMC-4521" fullWidth size="small" />
+          </Box>
+          <TextField label="Qualification" value={form.qualification || ''} onChange={(e) => onFormChange({ qualification: e.target.value })}
+            placeholder="e.g. MBBS, MD Pathology" fullWidth size="small" />
+
+          {/* Digital Signature Upload */}
+          <Box>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', mb: 0.5, display: 'block' }}>
+              Digital Signature Image
+            </Typography>
+            {form.signatureImage ? (
+              <Box sx={{
+                display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1.5,
+                bgcolor: '#FAFBFC', border: '1px solid', borderColor: 'divider',
+              }}>
+                <Box sx={{ width: 100, height: 60, bgcolor: '#fff', borderRadius: 1, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid', borderColor: 'divider' }}>
+                  <img src={form.signatureImage} alt="Signature preview" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                </Box>
+                <Box>
+                  <Button size="small" variant="outlined" component="label" sx={{ textTransform: 'none', fontSize: '0.75rem' }}>
+                    Change
+                    <input type="file" hidden accept="image/*" onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) { const reader = new FileReader(); reader.onload = (ev) => onFormChange({ signatureImage: ev.target?.result as string }); reader.readAsDataURL(file); }
+                    }} />
+                  </Button>
+                  <Button size="small" color="error" onClick={() => onFormChange({ signatureImage: '' })}
+                    sx={{ textTransform: 'none', fontSize: '0.75rem', ml: 1 }}>
+                    Remove
+                  </Button>
+                </Box>
+              </Box>
+            ) : (
+              <Button variant="outlined" component="label" startIcon={<CloudUploadIcon />}
+                sx={{ textTransform: 'none', borderRadius: 1.5, fontSize: '0.75rem', p: 1.5, width: '100%', borderStyle: 'dashed' }}>
+                Upload Signature Image
+                <input type="file" hidden accept="image/*" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) { const reader = new FileReader(); reader.onload = (ev) => onFormChange({ signatureImage: ev.target?.result as string }); reader.readAsDataURL(file); }
+                }} />
+              </Button>
+            )}
+          </Box>
         </Box>
 
         {/* Role Category Tabs (HMIS-style) */}
@@ -292,10 +362,11 @@ export default function StaffSettings() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [editing, setEditing] = useState<any | null>(null);
-  const [form, setForm] = useState({ username: '', name: '', email: '', password: '', roleIds: [] as string[] });
+  const [form, setForm] = useState({ username: '', name: '', email: '', password: '', designation: '', nmcNo: '', qualification: '', signatureImage: '', roleIds: [] as string[] });
   const [saving, setSaving] = useState(false);
   const [snack, setSnack] = useState<{ msg: string; severity: 'success' | 'error' } | null>(null);
   const [resetPwdUser, setResetPwdUser] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -306,9 +377,9 @@ export default function StaffSettings() {
 
   useEffect(() => { load(); }, [load]);
 
-  const openCreate = () => { setEditing(null); setForm({ username: '', name: '', email: '', password: '', roleIds: [] }); setDialogKey(k => k + 1); setDialogOpen(true); };
-  const openEdit = (u: any) => { setEditing(u); setForm({ username: u.username, name: u.name, email: u.email, password: '', roleIds: u.userRoles?.map((r: any) => r.role?.id || r.roleId) || [] }); setDialogOpen(true); };
-  const closeForm = () => { setDialogOpen(false); setEditing(null); setForm({ username: '', name: '', email: '', password: '', roleIds: [] }); setDialogKey(k => k + 1); };
+  const openCreate = () => { setEditing(null); setForm({ username: '', name: '', email: '', password: '', designation: '', nmcNo: '', qualification: '', signatureImage: '', roleIds: [] }); setDialogKey(k => k + 1); setDialogOpen(true); };
+  const openEdit = (u: any) => { setEditing(u); setForm({ username: u.username, name: u.name, email: u.email, password: '', designation: u.designation || '', nmcNo: u.nmcNo || '', qualification: u.qualification || '', signatureImage: u.signatureImage || '', roleIds: u.userRoles?.map((r: any) => r.role?.id || r.roleId) || [] }); setDialogOpen(true); };
+  const closeForm = () => { setDialogOpen(false); setEditing(null); setForm({ username: '', name: '', email: '', password: '', designation: '', nmcNo: '', qualification: '', signatureImage: '', roleIds: [] }); setDialogKey(k => k + 1); };
   const handleFormChange = (updates: any) => setForm(f => ({ ...f, ...updates }));
   const dismissSnack = () => setSnack(null);
 
@@ -324,8 +395,14 @@ export default function StaffSettings() {
     if (!form.name.trim() || !form.username.trim()) return;
     setSaving(true);
     try {
+      const profileFields = {
+        designation: form.designation || null,
+        nmcNo: form.nmcNo || null,
+        qualification: form.qualification || null,
+        signatureImage: form.signatureImage || null,
+      };
       if (editing) {
-        const payload: any = { name: form.name, email: form.email };
+        const payload: any = { name: form.name, email: form.email, ...profileFields };
         if (form.password) payload.password = form.password;
         // Update user info via user API
         await userApi.update(editing.id, payload);
@@ -333,7 +410,7 @@ export default function StaffSettings() {
         await rbacApi.assignUserRoles(editing.id, form.roleIds);
         setSnack({ msg: 'User updated', severity: 'success' });
       } else {
-        await userApi.create({ ...form, password: form.password || 'Staff@123' });
+        await userApi.create({ ...form, ...profileFields, password: form.password || 'Staff@123' });
         setSnack({ msg: 'User created', severity: 'success' });
       }
       closeForm(); load();
@@ -341,8 +418,12 @@ export default function StaffSettings() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete user "${name}"?`)) return;
+  const handleDelete = (id: string, name: string) => setDeleteTarget({ id, name });
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleteTarget(null);
     try { await userApi.remove(id); setDetailUser(null); setSnack({ msg: 'User deleted', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Delete failed', severity: 'error' }); }
   };
@@ -512,6 +593,13 @@ export default function StaffSettings() {
         onClose={closeForm} onFormChange={handleFormChange} onToggleRole={toggleRole} onSave={handleSave} />
       <ResetPasswordDialog open={!!resetPwdUser} user={resetPwdUser}
         onClose={() => setResetPwdUser(null)} onDone={() => setSnack({ msg: 'Password reset successfully', severity: 'success' })} />
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`Delete user "${deleteTarget?.name || ''}"?`}
+        message="This will permanently remove the user account and its role assignments. This action cannot be undone."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
 
       {/* Snackbar with auto-dismiss */}
       {snack && (

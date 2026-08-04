@@ -11,7 +11,7 @@ import ListItemText from '@mui/material/ListItemText';
 import SearchIcon from '@mui/icons-material/Search';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTheme } from '@mui/material/styles';
-import { navItems } from './sidebar';
+import { navItems } from '../../lib/navigation.tsx';
 import { useAuthStore } from '../../stores/auth-store';
 
 interface QuickSearchProps {

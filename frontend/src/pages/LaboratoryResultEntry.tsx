@@ -41,15 +41,17 @@ import Select from '@mui/material/Select';
 
 
 import {
-  getBills, getBill, upsertResult, getResultHistory,
+  getBills, getBill, upsertResult, getResultHistory, downloadPdfReport,
 } from '../lib/api';
-import { methodApi, templateApi, signatureApi, siteApi, doctorApi, antibioticApi, organismApi } from '../lib/api-settings';
+import { methodApi, siteApi, antibioticApi, organismApi } from '../lib/api-settings';
 import { useAuthStore } from '../stores/auth-store';
 import { formatDate, formatShortDate, getPatientName } from '../lib/utils';
-import ReportPreview, { DEFAULT_REPORT_TEMPLATE } from '../components/ReportPreview';
-import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject } from '../lib/reportHelpers';
+import { loadPrintSettings, buildReportData } from '../lib/reportDataMapper';
+import { buildResultsTableTSV, buildCultureAstData, buildReportObject } from '../lib/reportHelpers';
+import { canTransitionTo } from '../../../shared/workflow';
+import LetterheadReportPreview from '../components/LetterheadReportPreview';
+import { buildLetterheadPreviewData, formatReportStamp, resolveSignatories, type LetterheadReportData } from '../lib/letterheadPreview';
 import type { Bill, BillItem, TestParameter } from '../types';
-import type { TemplateContent } from '../lib/templateTypes';
 import NepaliDate from 'nepali-date-converter';
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -107,27 +109,28 @@ export default function LaboratoryResultEntry() {
   // ── Report Preview State ───────────────────────────────────
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
-  const [reportTemplate, setReportTemplate] = useState<TemplateContent>(DEFAULT_REPORT_TEMPLATE);
-  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [printPreviewData, setPrintPreviewData] = useState<LetterheadReportData | null>(null);
 
-  // ── Template Column Config (extracted from loaded template) ─
-  const [columnConfig, setColumnConfig] = useState<Record<string, boolean>>({
+  /** Lab-wide print settings — drives which columns appear on the report sheet. */
+  const printSettings = loadPrintSettings();
+  const reportColumnProps = {
+    showFlags: printSettings.showFlags !== false,
+    showUnit: printSettings.showUnit !== false,
+    showRefRange: printSettings.showRefRange !== false,
+    showMethod: printSettings.showMethod !== false,
+    showSerialNum: printSettings.showSerialNum === true,
+  };
+
+  // ── Template Column Config (defaults — visual templates removed) ─
+  const columnConfig: Record<string, boolean> = {
     test: true, result: true, unit: true, refRange: true, method: true, flag: true, remarks: false,
-  });
+  };
 
   // ── Column Resize State ─────────────────────────────────────
   const { colPxWidths, startResize, getColWidths } = useResizableColumns({
     test: 220, result: 240, unit: 90, refRange: 180, method: 110, flag: 90, remarks: 160,
   }, 'result-entry');
   const colKeys = ['test', 'result', 'unit', 'refRange', 'method', 'flag', 'remarks'] as const;
-
-  /** Extract column config from a loaded template's content */
-  const extractColumnConfig = useCallback((content: any) => {
-    const tableEl = content?.elements?.find((el: any) => el.dynamicField === 'resultsTable');
-    if (tableEl?.resultsColumns) {
-      setColumnConfig(tableEl.resultsColumns as Record<string, boolean>);
-    }
-  }, [setColumnConfig]);
 
   // ── Methods (for resolving method names) ─────────────────────
   const [methods, setMethods] = useState<Record<string, string>>({});
@@ -153,93 +156,6 @@ export default function LaboratoryResultEntry() {
     }).catch(() => {});
   }, []);
 
-  // ── Build report data for the ReportPreview component ────────
-  const buildReportData = useCallback((
-    bill: any,
-    item: any,
-    values: Record<string, string>,
-    rems: Record<string, string> = {},
-    signatures: any[] = [],
-    siteSettings: Record<string, string> = {},
-  ): Record<string, string> => {
-    const patient = bill.patient || {};
-    const patientName = getPatientName(patient);
-    const patientSex = (patient.sex || '').toLowerCase();
-    const params = item.test?.parameters || [];
-
-    // Build tab-separated results table using the shared helper
-    const methodId = item.test?.methodId || '';
-    const resultsTable = buildResultsTable(params, values, rems, patientSex, methods, methodId);
-
-    // Build culture/AST findings string
-    const cultureFindings = item.specimen?.testResults?.[0]?.cultureFindings;
-    let cultureAst = '';
-    if (cultureFindings && cultureFindings.length > 0) {
-      const cfLines: string[] = [];
-      for (const cf of cultureFindings) {
-        const organismName = cf.organism?.name || cf.organismId || '';
-        const growth = cf.growth || '';
-        const colony = cf.colonyCount || '';
-        const cfRemarks = cf.remarks || '';
-        cfLines.push(`Organism: ${organismName}${growth ? ` | Growth: ${growth}` : ''}${colony ? ` | Colony: ${colony}` : ''}${cfRemarks ? ` | Remarks: ${cfRemarks}` : ''}`);
-        if (cf.astResults && cf.astResults.length > 0) {
-          for (const ast of cf.astResults) {
-            const abName = ast.antibiotic?.name || '';
-            const abCode = ast.antibiotic?.code || '';
-            const abDisplay = abName || abCode || ast.antibioticId;
-            const susc = ast.susceptibility || '';
-            const mic = ast.micValue || '';
-            cfLines.push(`  ${abDisplay}: ${susc}${mic ? ` (MIC: ${mic})` : ''}`);
-          }
-        }
-        cfLines.push('');
-      }
-      cultureAst = cfLines.join('\n');
-    }
-
-    // Build signature fields
-    const sigFields: Record<string, string> = {};
-    signatures.forEach((sig: any, idx: number) => {
-      const num = idx + 1;
-      const parts = [sig.name, sig.designation, sig.nmcNo].filter(Boolean);
-      sigFields[`signature${num}`] = parts.join('\n') || sig.label || '';
-      sigFields[`sigImg${num}`] = sig.signatureImage || '';
-      sigFields[`sigLabel${num}`] = sig.label || '';
-    });
-    for (let i = signatures.length + 1; i <= 5; i++) {
-      sigFields[`signature${i}`] = '_________________';
-      sigFields[`sigImg${i}`] = '';
-    }
-
-    const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
-    const logoFilename = siteSettings['lab_logo'];
-    const letterheadFilename = siteSettings['lab_letterhead'];
-
-    return {
-      orgName: siteSettings['orgName'] || siteSettings['organizationName'] || '',
-      orgAddress: siteSettings['orgAddress'] || siteSettings['address'] || '',
-      orgPhone: siteSettings['orgPhone'] || siteSettings['phone'] || '',
-      orgEmail: siteSettings['orgEmail'] || siteSettings['email'] || '',
-      labLogo: logoFilename ? `${apiBase}/uploads/branding/${logoFilename}` : '',
-      labLetterhead: letterheadFilename ? `${apiBase}/uploads/branding/${letterheadFilename}` : '',
-      patientName,
-      patientId: patient.patientId || '',
-      ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
-      patientAddress: patient.address || '',
-      refDoctor: (patient as any).refDoctor || (bill as any).refDoctor || '',
-      labNo: bill.labNo || '',
-      reportNo: bill.billNo || '',
-      billNo: bill.billNo || '',
-      reportDate: formatShortDate(bill.billedAt),
-      collectedDate: item.collectedAt ? formatShortDate(item.collectedAt) : formatShortDate(bill.billedAt),
-      resultsTable,
-      cultureAst,
-      cultureAstTable: JSON.stringify(buildCultureAstData(cultureFindings || [], antibiotics, organisms)),
-      footer: 'This is a computer-generated report and does not require a physical signature. Results should be interpreted by a qualified medical professional.',
-      ...sigFields,
-    };
-  }, [methods, antibiotics, organisms]);
-
   // ── Enrichment state (fetched asynchronously for the preview) ─
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
   const [deptSignatures, setDeptSignatures] = useState<any[]>([]);
@@ -248,6 +164,7 @@ export default function LaboratoryResultEntry() {
   useEffect(() => {
     setDeptSignatures([]);
     setSiteSettings({});
+    setPrintPreviewData(null);
   }, [selectedPatientId]);
 
   // ── Build resultsTable TSV directly from currentParams (fallback) ─
@@ -266,110 +183,179 @@ export default function LaboratoryResultEntry() {
   }, []);
 
   // ── Live preview data — computed synchronously from form state ─
-  // Build preview data using the FIRST loaded item (for the preview dialog)
-  const previewData = useMemo(() => {
+  // Build preview data combining ALL loaded items
+  const previewData = useMemo((): Record<string, any> => {
+    if (!billDetail || loadedItemIds.size === 0) return {};
+
+    const loadedItems = billDetail.items.filter((i: any) => loadedItemIds.has(i.id));
+    if (loadedItems.length === 0) return {};
+
+    const patient = billDetail.patient || {};
+    const patientName = getPatientName(patient);
+    const patientSex = (patient.sex || '').toLowerCase();
+
+    // Combine resultsTable from ALL items (with test name headers)
+    const combinedTables: string[] = [];
+    const combinedCFs: any[] = [];
+
+    for (const item of loadedItems) {
+      const values = resultValues[item.id] || {};
+      const rems = remarks[item.id] || {};
+      const params = item.test?.parameters || [];
+      const methodId = item.test?.methodId || '';
+
+      // Build TSV for this item's parameters
+      const tsv = buildResultsTable(params, values, rems, patientSex, methods, methodId);
+      if (tsv) {
+        combinedTables.push(`${item.test?.name || 'Test'}\n${tsv}`);
+      }
+
+      // Collect culture findings
+      const cfs = item.specimen?.testResults?.[0]?.cultureFindings;
+      if (cfs && cfs.length > 0) {
+        combinedCFs.push(...cfs);
+      }
+    }
+
+    const combinedResultsTable = combinedTables.join('\n\n');
+
+    // Build culture AST string from combined findings
+    let cultureAst = '';
+    if (combinedCFs.length > 0) {
+      const cfLines: string[] = [];
+      for (const cf of combinedCFs) {
+        const organismName = cf.organism?.name || cf.organismId || '';
+        const growth = cf.growth || '';
+        const colony = cf.colonyCount || '';
+        const cfRemarks = cf.remarks || '';
+        cfLines.push(`Organism: ${organismName}${growth ? ` | Growth: ${growth}` : ''}${colony ? ` | Colony: ${colony}` : ''}${cfRemarks ? ` | Remarks: ${cfRemarks}` : ''}`);
+        if (cf.astResults && cf.astResults.length > 0) {
+          for (const ast of cf.astResults) {
+            const abName = ast.antibiotic?.name || '';
+            const abDisplay = abName || ast.antibioticId;
+            const susc = ast.susceptibility || '';
+            const mic = ast.micValue || '';
+            cfLines.push(`  ${abDisplay}: ${susc}${mic ? ` (MIC: ${mic})` : ''}`);
+          }
+        }
+        cfLines.push('');
+      }
+      cultureAst = cfLines.join('\n');
+    }
+
+    // Build signature fields from deptSignatures
+    // Mapped to positions: left→sig1, center-left→sig2, center→sig3, center-right→sig4, right→sig5
+    const POSITION_TO_SLOT: Record<string, number> = {
+      left: 1, 'center-left': 2, center: 3, 'center-right': 4, right: 5,
+    };
+    const sigFields: Record<string, string> = {};
+    // Initialize all 5 slots as empty
+    for (let i = 1; i <= 5; i++) {
+      sigFields[`signature${i}`] = '_________________';
+      sigFields[`sigImg${i}`] = '';
+      sigFields[`sigLabel${i}`] = '';
+    }
+    deptSignatures.forEach((sig: any, idx: number) => {
+      // Use position if available, otherwise fall back to array index order
+      const slot = POSITION_TO_SLOT[sig.position || ''] || (idx + 1);
+      if (slot < 1 || slot > 5) return;
+      const parts = [sig.name, sig.designation, sig.nmcNo].filter(Boolean);
+      sigFields[`signature${slot}`] = parts.join('\n') || sig.label || '';
+      sigFields[`sigImg${slot}`] = sig.signatureImage || '';
+      sigFields[`sigLabel${slot}`] = sig.label || '';
+    });
+
+    const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+    const logoFilename = siteSettings['lab_logo'];
+    const letterheadFilename = siteSettings['lab_letterhead'];
+    const firstItem = loadedItems[0];
+
+    return {
+      orgName: siteSettings['orgName'] || siteSettings['organizationName'] || '',
+      orgAddress: siteSettings['orgAddress'] || siteSettings['address'] || '',
+      orgPhone: siteSettings['orgPhone'] || siteSettings['phone'] || '',
+      orgEmail: siteSettings['orgEmail'] || siteSettings['email'] || '',
+      labLogo: logoFilename ? `${apiBase}/uploads/branding/${logoFilename}` : '',
+      labLetterhead: letterheadFilename ? `${apiBase}/uploads/branding/${letterheadFilename}` : '',
+      patientName,
+      patientId: patient.patientId || '',
+      ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
+      patientAddress: patient.address || '',
+      refDoctor: (patient as any).refDoctor || (billDetail as any).refDoctor || '',
+      labNo: billDetail.labNo || '',
+      reportNo: billDetail.billNo || '',
+      billNo: billDetail.billNo || '',
+      reportDate: formatShortDate(billDetail.billedAt),
+      collectedDate: firstItem?.collectedAt ? formatShortDate(firstItem.collectedAt) : formatShortDate(billDetail.billedAt),
+      resultsTable: combinedResultsTable,
+      cultureAst,
+      cultureAstTable: JSON.stringify(buildCultureAstData(combinedCFs, antibiotics, organisms)),
+      footer: 'This is a computer-generated report and does not require a physical signature. Results should be interpreted by a qualified medical professional.',
+      ...sigFields,
+    };
+  }, [billDetail, loadedItemIds, resultValues, remarks, deptSignatures, siteSettings, buildResultsTable, methods, antibiotics, organisms]);
+
+  // ── Load enrichment data for the report preview (template, settings, signatures) ─
+  const loadPreviewData = useCallback(async (): Promise<Record<string, string>> => {
     if (!billDetail || loadedItemIds.size === 0) return {};
     const firstItemId = Array.from(loadedItemIds)[0];
     const firstItem = billDetail.items.find((i: any) => i.id === firstItemId);
     if (!firstItem) return {};
-    const values = resultValues[firstItemId] || {};
-    const rems = remarks[firstItemId] || {};
-    const result = buildReportData(billDetail, firstItem, values, rems, deptSignatures, siteSettings);
 
-    // Defensive fallback
-    const params = firstItem.test?.parameters || [];
-    if (!result.resultsTable && params.length > 0) {
-      const patientSex = ((billDetail.patient as any)?.sex || '').toLowerCase();
-      const methodId = firstItem.test?.methodId || '';
-      const fallbackTable = buildResultsTable(params, values, rems, patientSex, methods, methodId);
-      return { ...result, resultsTable: fallbackTable };
-    }
-
-    return result;
-  }, [billDetail, loadedItemIds, resultValues, remarks, buildReportData, deptSignatures, siteSettings, buildResultsTable, methods, antibiotics, organisms]);
-
-  // ── Load enrichment data for the report preview (template, settings, signatures) ─
-  const loadPreviewData = useCallback(async () => {
-    if (!billDetail || loadedItemIds.size === 0) return;
-    const firstItemId = Array.from(loadedItemIds)[0];
-    const firstItem = billDetail.items.find((i: any) => i.id === firstItemId);
-    if (!firstItem) return;
-
-    setLoadingPreview(true);
     try {
-      const deptName = firstItem.test?.department || '';
-      const category = deptName.toLowerCase().replace(/\s+/g, '_');
-
-      const [tplResult, ssResult, sigsResult] = await Promise.allSettled([
-        // Template: try doctor-specific → department-specific → lab-wide default
-        (async () => {
-          // 1. Try doctor-specific template (if patient has a referring doctor with a template)
-          const patient = (billDetail as any)?.patient;
-          const refDoctorId = patient?.refDoctorId;
-          if (refDoctorId) {
-            try {
-              const { data: doctorWithTpl } = await doctorApi.getById(refDoctorId);
-              if (doctorWithTpl?.reportTemplateId) {
-                const { data: docTpl } = await templateApi.getById(doctorWithTpl.reportTemplateId);
-                if (docTpl?.content) return docTpl.content;
-              }
-            } catch { /* fall through */ }
-          }
-
-          // 2. Try department-specific template
-          if (category) {
-            try {
-              const { data: tplData } = await templateApi.getByTypeCategory('report', category);
-              if (tplData?.content) return tplData.content;
-            } catch { /* fall through */ }
-          }
-
-          // 3. Try lab-wide default template
-          try {
-            const { data: defaultTpl } = await templateApi.getDefault('report');
-            if (defaultTpl?.content) return defaultTpl.content;
-          } catch { /* fall through */ }
-
-          // 4. Return null to use the hardcoded fallback
-          return null;
-        })(),
-        // Site settings (org info)
-        siteApi.get().then(({ data }) => data || {}).catch(() => ({})),
-        // Department signatures
-        (async () => {
-          const deptId = firstItem.test?.departmentId || '';
-          if (!deptId) return [];
-          const { data: sigs } = await signatureApi.listByDept(deptId);
-          return sigs || [];
-        })(),
-      ]);
-
-      if (tplResult.status === 'fulfilled' && tplResult.value) {
-        const content = typeof tplResult.value === 'string' ? JSON.parse(tplResult.value) : tplResult.value;
-        setReportTemplate(content);
-        extractColumnConfig(content);
-      }
-
-      if (ssResult.status === 'fulfilled') {
-        setSiteSettings(ssResult.value);
-      }
-
-      if (sigsResult.status === 'fulfilled') {
-        setDeptSignatures(sigsResult.value);
-      }
+      const ssResult = await siteApi.get().then(({ data }) => data || {}).catch(() => ({}));
+      setSiteSettings(ssResult);
+      // Department signatories removed — report PDFs render without signature blocks
+      setDeptSignatures([]);
+      return ssResult;
     } catch {
       setError('Failed to load report preview');
-    } finally {
-      setLoadingPreview(false);
+      return {};
     }
   }, [billDetail, loadedItemIds]);
 
-  // ── Open Report Preview Dialog ─────────────────────────────────
-  const handlePrintPreview = useCallback(async () => {
+  // ── Download report as PDF (standard pdf-export backend) ──
+  const handleDownloadPdf = useCallback(async () => {
     if (!billDetail || loadedItemIds.size === 0) return;
-    await loadPreviewData();
-    setPreviewDialogOpen(true);
-  }, [billDetail, loadedItemIds, loadPreviewData]);
+    try {
+      const loadedItems = billDetail.items.filter((i: any) => loadedItemIds.has(i.id));
+      if (loadedItems.length === 0) return;
+      const valsMap: Record<string, Record<string, string>> = {};
+      const remsMap: Record<string, Record<string, string>> = {};
+      for (const it of loadedItems) {
+        valsMap[it.id] = resultValues[it.id] || {};
+        remsMap[it.id] = remarks[it.id] || {};
+      }
+      const reportObj = buildReportObject(billDetail, loadedItems, valsMap, remsMap, methods);
+      // Verified date: the latest verifiedAt across the covered items
+      let verifiedDate = '';
+      for (const it of loadedItems) {
+        const va = it.specimen?.testResults?.[0]?.verifiedAt;
+        if (va && (!verifiedDate || new Date(va).getTime() > new Date(verifiedDate).getTime())) {
+          verifiedDate = formatShortDate(va);
+        }
+      }
+      const data = await buildReportData(reportObj, previewData, loadPrintSettings(), true, {
+        contactNo: billDetail.patient?.mobile || '',
+        collectedDate: previewData.collectedDate || '',
+        verifiedDate,
+        reportingDate: previewData.reportDate || '',
+        printedBy: user?.name || 'System',
+        printedAt: formatReportStamp(new Date()),
+        signatures: printPreviewData?.signatures || (await resolveSignatories(3)),
+      });
+      const billItemIds = loadedItems.map((i: any) => i.id);
+      const blob = await downloadPdfReport({ ...data, billItemIds });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lab_report_${billDetail.labNo || 'export'}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to generate PDF');
+    }
+  }, [billDetail, loadedItemIds, resultValues, remarks, methods, previewData, printPreviewData, user]);
 
   // ── History Popover State ───────────────────────────────────
   const [historyAnchorEl, setHistoryAnchorEl] = useState<HTMLElement | null>(null);
@@ -656,11 +642,15 @@ export default function LaboratoryResultEntry() {
     if (!billDetail || loadedItemIds.size === 0) return;
     setSaving(true);
     let savedCount = 0;
-    let failCount = 0;
     try {
       const itemsToSave = billDetail.items.filter((i: any) => loadedItemIds.has(i.id));
+      // Skip items that cannot move to the target status (e.g. an already-
+      // AUTHORIZED report cannot be re-verified) — save the rest instead of
+      // failing the whole batch. The backend enforces this too.
+      const eligible = itemsToSave.filter((i: any) => canTransitionTo(i.status, targetStatus));
+      const skippedCount = itemsToSave.length - eligible.length;
 
-      await Promise.all(itemsToSave.map(async (fullItem: any) => {
+      await Promise.all(eligible.map(async (fullItem: any) => {
         const params = fullItem.test?.parameters || [];
         const itemCultureFindings = cultureFindings[fullItem.id] || [];
         const payload: any = {
@@ -695,7 +685,7 @@ export default function LaboratoryResultEntry() {
       }));
 
       await loadBills();
-      setSuccessMsg(`${savedCount} test${savedCount > 1 ? 's' : ''} saved as "${targetStatus === 'completed' ? 'Entered' : 'Verified'}"`);
+      setSuccessMsg(`${savedCount} test${savedCount > 1 ? 's' : ''} saved as "${targetStatus === 'completed' ? 'Entered' : 'Verified'}"${skippedCount > 0 ? ` (${skippedCount} skipped — cannot move to this status)` : ''}`);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save results');
     } finally {
@@ -841,7 +831,7 @@ export default function LaboratoryResultEntry() {
                 <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', py: 3, color: theme.palette.text.disabled }}>
                   No patients found
                 </Typography>
-              ) : filteredPatients.map((patient, idx) => {
+              ) : filteredPatients.map((patient) => {
                 const isSel = selectedPatientId === patient.id;
                 const unenteredCount = patient.items.filter(i => i.status === 'collected' || i.status === 'result_entered').length;
                 return (
@@ -1085,7 +1075,7 @@ export default function LaboratoryResultEntry() {
                                   {columnConfig.result !== false && (
                                     inputType === 'select' ? (
                                       <Autocomplete freeSolo size="small" options={options}
-                                        value={value || null}
+                                        value={value || undefined}
                                         onInputChange={(_, newValue) => {
                                           const v = newValue ?? '';
                                           handleValueChange(item.id, param.id, v);
@@ -1124,7 +1114,7 @@ export default function LaboratoryResultEntry() {
                                             },
                                           },
                                         }}
-                                        slotProps={{ htmlInput: { ref: inputRefs.current[inputKey] || undefined } as any }}
+                                        slotProps={{ htmlInput: { ref: inputRefs.current[inputKey] || undefined, step: 'any' } as any }}
                                       />
                                     )
                                   )}
@@ -1136,11 +1126,16 @@ export default function LaboratoryResultEntry() {
                                     </Typography>
                                   )}
 
-                                  {/* Reference Range */}
+                                  {/* Reference Range — read-only */}
                                   {columnConfig.refRange !== false && (
-                                    <Typography variant="body2" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem', px: 1 }}>
-                                      {param.referenceRange || '-'}
-                                    </Typography>
+                                    <Box sx={{ px: 1 }}>
+                                      <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.5625rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
+                                        Ref
+                                      </Typography>
+                                      <Typography variant="body2" sx={{ color: theme.palette.text.secondary, fontSize: '0.6875rem', fontStyle: 'italic' }}>
+                                        {param.referenceRange || '-'}
+                                      </Typography>
+                                    </Box>
                                   )}
 
                                   {/* Method */}
@@ -1335,7 +1330,7 @@ export default function LaboratoryResultEntry() {
                     {loadedItemIds.size} test{loadedItemIds.size !== 1 ? 's' : ''} loaded
                   </Typography>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 1.5 }}>
                   {/* History Button — shows combined status history */}
                   {loadedItemIds.size > 0 && (() => {
                     const firstItemId = Array.from(loadedItemIds)[0];
@@ -1410,7 +1405,87 @@ export default function LaboratoryResultEntry() {
                   </Button>
                   <Button size="small" variant="outlined"
                     onClick={async () => {
-                      await loadPreviewData();
+                      const ss = await loadPreviewData();
+
+                      // Check print workflow rules
+                      const printSettings = loadPrintSettings();
+                      const minStatus = printSettings.minPrintStatus || 'verified';
+
+                      const priorityMap: Record<string, number> = {
+                        'result_entered': 1, 'completed': 1,
+                        'verified': 2, 'authorized': 3, 'dispatched': 4,
+                        'pending': 0, 'collected': 0, 'cancelled': -1,
+                      };
+                      const minPriority = priorityMap[minStatus] || 2;
+                      const statusLabels: Record<string, string> = {
+                        'result_entered': 'Findings Entered', 'completed': 'Findings Entered',
+                        'verified': 'Verified', 'authorized': 'Authorized',
+                        'dispatched': 'Dispatched', 'pending': 'Pending',
+                        'collected': 'Collected', 'cancelled': 'Cancelled',
+                      };
+
+                      if (billDetail && loadedItemIds.size > 0) {
+                        let canPrint = true;
+                        let lowestStatus = '';
+                        for (const item of billDetail.items) {
+                          if (loadedItemIds.has(item.id)) {
+                            const itemPriority = priorityMap[item.status] ?? 0;
+                            if (itemPriority < minPriority) {
+                              canPrint = false;
+                              if (!lowestStatus || itemPriority < (priorityMap[lowestStatus] ?? 0)) {
+                                lowestStatus = item.status;
+                              }
+                            }
+                          }
+                        }
+
+                        if (!canPrint) {
+                          setError(`Cannot print: report status "${statusLabels[lowestStatus] || lowestStatus}" is below the required minimum "${statusLabels[minStatus] || minStatus}". Please verify the test first.`);
+                          return;
+                        }
+
+                        // Printing dispatches the report (print and dispatch are the same action)
+                        setSaving(true);
+                        try {
+                          for (const item of billDetail.items) {
+                              if (!loadedItemIds.has(item.id)) continue;
+                              const params = item.test?.parameters || [];
+                              const prs = item.specimen?.testResults?.[0]?.parameterResults || [];
+                              const results = params
+                                .filter((p: any) => !p.isHeading)
+                                .map((p: any) => ({
+                                  parameterId: p.id,
+                                  value: (resultValues[item.id]?.[p.id]) || prs.find((pr: any) => pr.parameterId === p.id)?.value || '',
+                                  isAbnormal: false,
+                                  remarks: (remarks[item.id]?.[p.id]) || prs.find((pr: any) => pr.parameterId === p.id)?.remarks || null,
+                                }));
+
+                              await upsertResult(item.id, {
+                                status: 'dispatched',
+                                results,
+                                performedBy: user?.name || 'System',
+                              });
+                            }
+                        } catch {
+                          setError('Failed to dispatch the report. Please try again.');
+                          setSaving(false);
+                          return;
+                        }
+                        setSaving(false);
+                      }
+
+                      // Build the live letterhead report preview from current data
+                      if (billDetail && loadedItemIds.size > 0) {
+                        const loadedItems = billDetail.items.filter((i: any) => loadedItemIds.has(i.id));
+                        const valsMap: Record<string, Record<string, string>> = {};
+                        const remsMap: Record<string, Record<string, string>> = {};
+                        for (const it of loadedItems) {
+                          valsMap[it.id] = resultValues[it.id] || {};
+                          remsMap[it.id] = remarks[it.id] || {};
+                        }
+                        const reportObj = buildReportObject(billDetail, loadedItems, valsMap, remsMap, methods);
+                        setPrintPreviewData(await buildLetterheadPreviewData(billDetail, loadedItems, reportObj.tests, ss, user));
+                      }
                       setPrintDialogOpen(true);
                     }}
                     disabled={saving || loadedItemIds.size === 0}
@@ -1470,54 +1545,58 @@ export default function LaboratoryResultEntry() {
           </IconButton>
         </DialogTitle>
         <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
-          {loadingPreview ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 12 }}>
-              <CircularProgress size={32} />
-            </Box>
+          {printPreviewData ? (
+            <LetterheadReportPreview data={printPreviewData} {...reportColumnProps} />
           ) : (
-            <Box sx={{
-              flex: 1,
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'flex-start',
-              overflow: 'auto',
-              bgcolor: isDark ? '#0F172A' : '#F1F5F9',
-              borderRadius: 1.5,
-              p: 3,
-            }}>
-              <Box sx={{
-                boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
-                borderRadius: 0.5,
-                overflow: 'hidden',
-                bgcolor: '#FFFFFF',
-                flexShrink: 0,
-              }}>
-                <ReportPreview
-                  isOpen={previewDialogOpen}
-                  onClose={() => setPreviewDialogOpen(false)}
-                  report={billDetail && loadedItemIds.size > 0
-                    ? buildReportObject(billDetail,
-                        billDetail.items.find((i: any) => i.id === Array.from(loadedItemIds)[0]),
-                        resultValues[Array.from(loadedItemIds)[0]] || {},
-                        remarks[Array.from(loadedItemIds)[0]] || {},
-                        methods)
-                    : undefined}
-                  template={reportTemplate}
-                  data={previewData}
-                />
-              </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 10 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                No preview data yet — open Print to build the report.
+              </Typography>
             </Box>
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 1.25, borderTop: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
-          <Button size="small" variant="outlined" onClick={() => setPrintDialogOpen(true)}
+          <Button size="small" variant="outlined" onClick={() => {
+            // Check print workflow rules before opening print dialog
+            const printSettings = loadPrintSettings();
+            const minStatus = printSettings.minPrintStatus || 'verified';
+            const priorityMap: Record<string, number> = {
+              'result_entered': 1, 'completed': 1,
+              'verified': 2, 'authorized': 3, 'dispatched': 4,
+              'pending': 0, 'collected': 0, 'cancelled': -1,
+            };
+            const minPriority = priorityMap[minStatus] || 2;
+            const statusLabels: Record<string, string> = {
+              'result_entered': 'Findings Entered', 'completed': 'Findings Entered',
+              'verified': 'Verified', 'authorized': 'Authorized',
+              'dispatched': 'Dispatched', 'pending': 'Pending',
+              'collected': 'Collected', 'cancelled': 'Cancelled',
+            };
+
+            if (billDetail && loadedItemIds.size > 0) {
+              let canPrint = true;
+              let lowestStatus = '';
+              for (const item of billDetail.items) {
+                if (loadedItemIds.has(item.id)) {
+                  const itemPriority = priorityMap[item.status] ?? 0;
+                  if (itemPriority < minPriority) {
+                    canPrint = false;
+                    if (!lowestStatus || itemPriority < (priorityMap[lowestStatus] ?? 0)) {
+                      lowestStatus = item.status;
+                    }
+                  }
+                }
+              }
+              if (!canPrint) {
+                setError(`Cannot print: report status "${statusLabels[lowestStatus] || lowestStatus}" is below the required minimum "${statusLabels[minStatus] || minStatus}". Please verify the test first.`);
+                return;
+              }
+            }
+            setPrintDialogOpen(true);
+          }}
             startIcon={<PrintIcon />}
             sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
             Open Print Dialog
-          </Button>
-          <Button size="small" variant="contained" onClick={() => setPreviewDialogOpen(false)}
-            sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
-            Close
           </Button>
         </DialogActions>
       </Dialog>
@@ -1544,40 +1623,30 @@ export default function LaboratoryResultEntry() {
             <PrintIcon sx={{ fontSize: 20, color: theme.palette.primary.main }} />
             <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>Print Preview</Typography>
           </Box>
-          <IconButton size="small" onClick={() => setPrintDialogOpen(false)} sx={{ color: theme.palette.text.secondary }}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <IconButton size="small" onClick={() => setPrintDialogOpen(false)} sx={{ color: theme.palette.text.secondary }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
         </DialogTitle>
         <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', bgcolor: isDark ? '#0F172A' : '#F1F5F9' }}>
-          {loadingPreview ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 12, width: '100%' }}>
-              <CircularProgress size={32} />
-            </Box>
+          {printPreviewData ? (
+            <LetterheadReportPreview data={printPreviewData} {...reportColumnProps} />
           ) : (
-          <Box sx={{
-            boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
-            borderRadius: 0.5,
-            overflow: 'hidden',
-            bgcolor: '#FFFFFF',
-            flexShrink: 0,
-          }}>
-            <ReportPreview
-              isOpen={printDialogOpen}
-              onClose={() => setPrintDialogOpen(false)}
-              report={billDetail && loadedItemIds.size > 0
-                ? buildReportObject(billDetail,
-                    billDetail.items.find((i: any) => i.id === Array.from(loadedItemIds)[0]),
-                    resultValues[Array.from(loadedItemIds)[0]] || {},
-                    remarks[Array.from(loadedItemIds)[0]] || {},
-                    methods)
-                : undefined}
-              template={reportTemplate}
-              data={previewData}
-            />
-          </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 10 }}>
+              <CircularProgress size={22} />
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                Building report preview…
+              </Typography>
+            </Box>
+          )}
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 1.25, borderTop: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
-          <Button size="small" variant="outlined" onClick={() => setPrintDialogOpen(false)}
+          <Button size="small" variant="outlined" startIcon={<PictureAsPdfIcon />} onClick={handleDownloadPdf}
+            sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
+            Download PDF
+          </Button>
+          <Button size="small" variant="contained" onClick={() => setPrintDialogOpen(false)}
             sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>
             Close
           </Button>

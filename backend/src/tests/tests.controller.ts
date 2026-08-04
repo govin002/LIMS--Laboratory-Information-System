@@ -23,10 +23,19 @@ export class TestsController {
   @Get('active')
   @ApiOperation({
     summary: 'List active tests',
-    description: 'Returns only active tests – used for billing dropdowns.',
+    description: 'Returns only active tests used for billing dropdowns.',
   })
   findActive() {
     return this.testsService.findActive();
+  }
+
+  @Get('parameters')
+  @ApiOperation({
+    summary: 'Get all parameters across all tests',
+    description: 'Returns every test parameter with its parent test and unit. Used by AnalyzerSettings for analyte mapping.',
+  })
+  findAllParametersGlobal() {
+    return this.testsService.findAllParametersGlobal();
   }
 
   @Post()

@@ -14,7 +14,7 @@ import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Sidebar } from './sidebar';
 import { QuickSearch } from './QuickSearch';
-import { ColorModeContext } from '../../App';
+import { ColorModeContext } from '../../lib/color-mode-context';
 import { useAuthStore } from '../../stores/auth-store';
 import { siteApi } from '../../lib/api-settings';
 import { useIdleTimeout } from '../../hooks/useIdleTimeout';
@@ -27,7 +27,6 @@ const pageTitles: Record<string, string> = {
   '/billing': 'Billing Orders',
   '/patients': 'Patient List',
   '/samples': 'Sample Collection',
-  '/receive': 'Lab Receive',
   '/results': 'Result Entry',
   '/settings': 'Settings',
 };
@@ -91,7 +90,7 @@ export function AppLayout() {
   const currentPage = Object.entries(pageTitles).find(([path]) =>
     location.pathname.startsWith(path)
   );
-  const title = currentPage?.[1] || 'LIMS';
+  const title = currentPage?.[1] || 'LIS';
   const currentPagePath = currentPage?.[0] || '/dashboard';
 
   // Persist sidebar state to localStorage
@@ -125,7 +124,7 @@ export function AppLayout() {
 
   return (
     <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden', bgcolor: theme.palette.background.default, position: 'relative' }}>
-      <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} idleProgress={idleProgress} />
+      <Sidebar collapsed={sidebarCollapsed} idleProgress={idleProgress} />
 
       {/* Toggle button - sits above main content on the sidebar edge */}
       <Tooltip title="Toggle sidebar (Ctrl+B)" placement="right" arrow>

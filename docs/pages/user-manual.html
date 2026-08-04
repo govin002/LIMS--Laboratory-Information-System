@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Manual — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">📋</div>
+      <h2>LIMS Docs</h2>
+    </div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html" class="active">📖 User Manual</a>
+      <a href="workflows.html">🔄 Workflows</a>
+      <a href="faq.html">❓ FAQ</a>
+      <a href="troubleshooting.html">🛠️ Troubleshooting</a>
+      <a href="api-docs.html">🔌 API Reference</a>
+      <a href="system-report.html">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>📖 User Manual</h1>
+    <p class="subtitle">Complete guide to using the Laboratory Information Management System</p>
+
+    <h2>1. Getting Started</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Login</h4>
+        <p>Open the application URL and enter your username and password. If credentials are forgotten, contact the system administrator to reset your password.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Dashboard Overview</h4>
+        <p>After login, you'll see the dashboard with KPIs: today's sample count, pending reports, revenue, and patient registrations. Quick action buttons provide one-click access to common tasks.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Sidebar Navigation</h4>
+        <p>Use the sidebar to navigate between modules: Dashboard, Registration, Patient List, Billing, Sample Collection, Results, and Settings.</p>
+      </div>
+    </div>
+
+    <h2>2. Patient Management</h2>
+
+    <h3>Register a New Patient</h3>
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Navigate to Registration</h4>
+        <p>Click <strong>Registration</strong> in the sidebar. Fill in patient details: name, age, sex, mobile number, and address.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Auto-generated Patient ID</h4>
+        <p>The patient ID is auto-generated based on the current year (e.g., 26-100001). You can also scan or enter an existing ID.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Save & Proceed to Billing</h4>
+        <p>After saving, you can immediately proceed to billing by clicking the "Proceed to Billing" button.</p>
+      </div>
+    </div>
+
+    <h3>Patient Search</h3>
+    <p>Use the <strong>Patient List</strong> page to search by name, mobile number, or patient ID. You can also filter by registration date using the Nepali date picker. Click on a patient row to view details, or use the action buttons to create a new bill or view bill history.</p>
+
+    <h2>3. Billing</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Select or Create Patient</h4>
+        <p>On the Billing page, select an existing patient or register a new one. Patient details auto-fill from the database.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Add Tests</h4>
+        <p>Search and add tests from the catalog. The system shows test name, department, and price. You can add multiple tests and apply discounts per item.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Enter Payment</h4>
+        <p>Enter the amount paid and payment mode (Cash, Card, QR, etc.). The system automatically computes change and payment status (PAID / PARTIAL / UNPAID).</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Generate Invoice</h4>
+        <p>Preview the invoice before finalizing. The invoice includes the lab logo, letterhead, patient info, test details, and payment summary. Print or save as PDF.</p>
+      </div>
+    </div>
+
+    <h2>4. Sample Collection</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>View Pending Samples</h4>
+        <p>The <strong>Sample Collection</strong> page shows all bills with pending sample collection, organized in a table with patient info and test details.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Scan or Enter Barcode</h4>
+        <p>Scan the barcode on the sample tube or enter the lab number manually. The system auto-generates a lab number (padded 6-digit).</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Collect Sample</h4>
+        <p>Click the collect button to mark the sample as collected. A specimen record is created with barcode, timestamp, and collector name.</p>
+      </div>
+    </div>
+
+    <h2>5. Result Entry & Verification</h2>
+
+    <div class="step">
+      <div class="step-number">1</div>
+      <div class="step-content">
+        <h4>Select a Bill Item</h4>
+        <p>Navigate to <strong>Results</strong>. The page shows all collected samples awaiting result entry. Click on any item to open the result entry form.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <div class="step-content">
+        <h4>Enter Test Parameters</h4>
+        <p>For each parameter, enter the numeric value or select from predefined options. The system marks abnormal values (outside reference range) with flags.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <div class="step-content">
+        <h4>Verification & Authorization</h4>
+        <p>Results go through a workflow: <strong>Completed → Verified → Authorized → Dispatched</strong>. Each step can be assigned to different roles (Lab Tech, Senior Tech, Pathologist).</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-number">4</div>
+      <div class="step-content">
+        <h4>Dispatch Report</h4>
+        <p>Once dispatched, the report can be printed or emailed to the patient/doctor. The PDF includes the lab letterhead, signatures, and watermark.</p>
+      </div>
+    </div>
+
+    <h2>6. Settings & Configuration</h2>
+
+    <h3>Test Catalog</h3>
+    <p>Configure tests, parameters, and pricing. Each test can have multiple parameters with reference ranges, units, and input types (numeric, freetext, picklist).</p>
+
+    <h3>Analyzers & Mapping</h3>
+    <p>Register lab analyzers and map their external analyte codes to internal codes. This enables automatic result import from analyzers.</p>
+
+    <h3>Branding</h3>
+    <p>Upload lab logo, letterhead, watermark, and footer images. Configure organization name, address, phone, and email for invoices and reports.</p>
+
+    <h3>Users & Permissions</h3>
+    <p>Create staff accounts with role-based access. Assign roles (Admin, Lab Technician, Pathologist, Receptionist) with specific permissions for each module.</p>
+
+    <div class="alert alert-info">
+      <strong>💡 Tip:</strong> For detailed API documentation, visit the <a href="api-docs.html">API Reference</a> page or open the <a href="/api/docs" target="_blank">Swagger UI</a> directly.
+    </div>
+  </main>
+</body>
+</html>

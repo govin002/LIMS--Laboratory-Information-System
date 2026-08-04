@@ -48,7 +48,7 @@ import {
     @MinLength(2)
     username: string;
   
-    @ApiProperty({ example: 'admin@lims.com', description: 'Email address' })
+    @ApiProperty({ example: 'admin@lis.local', description: 'Email address' })
     @IsEmail()
     email: string;
   
@@ -118,14 +118,21 @@ import {
     @Post('refresh')
     @ApiOperation({
       summary: 'Refresh auth tokens',
-      description: 'Uses the refresh_token httpOnly cookie to issue new access + refresh tokens.',
+      description: 'Uses the refresh_token httpOnly cookie to issue new access + refresh tokens. Returns { user: null } if no valid refresh token (always 200).',
     })
     async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
       const refreshToken = req.cookies?.refresh_token;
       if (!refreshToken) {
-        throw new UnauthorizedException('No refresh token provided');
+        // Clear cookies just in case they're stale
+        this.clearAuthCookies(res);
+        return { user: null };
       }
-      const result = await this.authService.refresh(refreshToken);
+      const result = await this.authService.safeRefresh(refreshToken);
+      if (!result) {
+        // Token invalid or expired — clear cookies silently
+        this.clearAuthCookies(res);
+        return { user: null };
+      }
       this.setAuthCookies(res, result.accessToken, result.refreshToken, result.csrfToken);
       return { user: result.user, csrfToken: result.csrfToken };
     }
@@ -141,14 +148,23 @@ import {
     }
   
     @Get('me')
-    @UseGuards(AuthGuard('jwt'))
-    @ApiBearerAuth('JWT-auth')
     @ApiOperation({
       summary: 'Get current user',
-      description: 'Returns the authenticated user\'s profile. Useful for checking auth state on page load.',
+      description: 'Returns the authenticated user\'s profile, or { user: null } if not authenticated. Always returns 200 so the frontend doesn\'t see a console error on page load.',
     })
-    me(@Req() req: Request) {
-      return { user: (req as any).user };
+    async me(@Req() req: Request) {
+      // Manually verify the JWT from cookie instead of using the guard,
+      // so unauthenticated users get { user: null } (200) instead of 401.
+      try {
+        const accessToken = req.cookies?.access_token;
+        if (!accessToken) {
+          return { user: null };
+        }
+        const user = await this.authService.validateToken(accessToken);
+        return { user };
+      } catch {
+        return { user: null };
+      }
     }
   
     @Post('change-password')

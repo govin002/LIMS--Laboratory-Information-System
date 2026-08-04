@@ -65,6 +65,11 @@ export class CreateParameterDto {
   @MaxLength(2000)
   antibioticIds?: string;
 
+  @ApiPropertyOptional({ description: 'Number of decimal places for numeric parameters (e.g. 2 = 0.00)', example: 2 })
+  @IsNumber()
+  @IsOptional()
+  decimalPlaces?: number;
+
   @ApiPropertyOptional({ description: 'Whether to show growth/colony fields for this organism parameter', default: true })
   @IsBoolean()
   @IsOptional()

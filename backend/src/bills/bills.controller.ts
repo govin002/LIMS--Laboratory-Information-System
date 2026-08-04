@@ -16,24 +16,24 @@ export class BillsController {
   })
   @ApiBody({ type: CreateBillDto })
   create(@Body() data: CreateBillDto) {
-    console.log('Creating Bill:', JSON.stringify(data, null, 2));
     return this.billsService.create(data);
   }
 
   @Get()
   @ApiOperation({
-    summary: 'List all bills (paginated)',
-    description: 'Returns paginated bills with patient details. Use light=true for faster list view without result data.',
+    summary: 'List all bills (paginated, filterable)',
+    description: 'Returns paginated bills with patient details. Use light=true for faster list view. Filter by patientId to get bills for a specific patient.',
   })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('light') light?: string,
+    @Query('patientId') patientId?: string,
   ) {
     const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
     const limitNum = limit ? Math.min(200, Math.max(1, parseInt(limit, 10) || 50)) : 50;
     const isLight = light === 'true' || light === '1';
-    return this.billsService.findAll(pageNum, limitNum, isLight);
+    return this.billsService.findAll(pageNum, limitNum, isLight, patientId);
   }
 
   @Get('cancelled')
@@ -140,60 +140,40 @@ export class BillsController {
     return this.billsService.undoCollection(itemId);
   }
 
-  // ─── Lab Receive / Reject ────────────────────────────────────────
-
-  @Post('receive/:itemId')
+  @Get('counters')
   @ApiOperation({
-    summary: 'Receive a specimen into the lab',
-    description: 'Marks a collected specimen as RECEIVED (formally received in lab). This is the step between sample collection and result entry, enabling tracking of sample transit time.',
+    summary: 'Get counter values',
+    description: 'Returns the current bill_no and lab_no counter values.',
   })
-  @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
+  async getCounters() {
+    return this.billsService.getCounters();
+  }
+
+  @Post('counters')
+  @ApiOperation({
+    summary: 'Set counter values',
+    description: 'Sets the next value for bill_no and/or lab_no counters.',
+  })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        receivedBy: { type: 'string', example: 'Lab Technician A', description: 'Name of person receiving the specimen' },
+        bill_no: { type: 'number', example: 100050, description: 'Next bill number value' },
+        lab_no: { type: 'number', example: 100050, description: 'Next lab number value' },
       },
     },
   })
-  receiveSpecimen(
-    @Param('itemId') itemId: string,
-    @Body('receivedBy') receivedBy?: string,
-  ) {
-    return this.billsService.receiveSpecimen(itemId, receivedBy);
+  async setCounters(@Body() body: { bill_no?: number; lab_no?: number }) {
+    return this.billsService.setCounters(body);
   }
 
-  @Post('reject/:itemId')
+  @Post(':id/print')
   @ApiOperation({
-    summary: 'Reject a specimen',
-    description: 'Marks a specimen as REJECTED with a rejection reason. The sample cannot be used for testing.',
+    summary: 'Register a bill print (copy counter)',
+    description: 'Increments the print/copy counter for a bill and returns the new copy number to display on the printed bill.',
   })
-  @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        reason: { type: 'string', example: 'Hemolyzed sample', description: 'Rejection reason' },
-        rejectedBy: { type: 'string', example: 'Lab Technician A', description: 'Name of person rejecting' },
-      },
-      required: ['reason'],
-    },
-  })
-  rejectSpecimen(
-    @Param('itemId') itemId: string,
-    @Body('reason') reason: string,
-    @Body('rejectedBy') rejectedBy?: string,
-  ) {
-    return this.billsService.rejectSpecimen(itemId, reason, rejectedBy);
-  }
-
-  @Post('undo-receive/:itemId')
-  @ApiOperation({
-    summary: 'Revert a specimen receive/reject',
-    description: 'Reverts a specimen back to COLLECTED status after being received or rejected.',
-  })
-  @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
-  undoReceiveSpecimen(@Param('itemId') itemId: string) {
-    return this.billsService.undoReceiveSpecimen(itemId);
+  @ApiParam({ name: 'id', description: 'Bill UUID' })
+  registerPrint(@Param('id') id: string) {
+    return this.billsService.registerPrint(id);
   }
 }

@@ -1,14 +1,36 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkflowStateMachine, TestResultStatus } from './workflow-state-machine';
+import { WorkflowConfigService } from '../workflow-config/workflow-config.service';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { PrintSettingsService } from '../print-settings/print-settings.service';
+import type { AuthenticatedUser } from '../rbac/decorators';
 
 @Injectable()
 export class ResultsService {
+  private stateMachine: WorkflowStateMachine | null = null;
+
   constructor(
     private prisma: PrismaService,
     private workflow: BillWorkflowService,
+    private auditLog: AuditLogsService,
+    private workflowConfig: WorkflowConfigService,
+    private printSettings: PrintSettingsService,
   ) {}
+
+  /**
+   * Get a configured state machine based on the current workflow config.
+   * Falls back to the default full 4-step workflow if config fails to load.
+   */
+  private async getStateMachine(): Promise<WorkflowStateMachine> {
+    try {
+      const activeStages = await this.workflowConfig.getActiveStages();
+      return new WorkflowStateMachine(activeStages);
+    } catch {
+      return new WorkflowStateMachine(); // full default
+    }
+  }
 
   /**
    * Creates or updates a test result for a bill item.
@@ -20,7 +42,15 @@ export class ResultsService {
    * Accepts both legacy billItemId and new specimenId for backward compatibility.
    */
   async upsert(billItemId: string, data: any) {
-    return this.prisma.$transaction(async (tx) => {
+    const sm = await this.getStateMachine();
+
+    // Capture billId BEFORE the transaction for workflow update (runs after)
+    const billForWorkflow = await this.prisma.billItem.findUnique({
+      where: { id: billItemId },
+      select: { billId: true },
+    });
+
+    const result = await this.prisma.$transaction(async (tx) => {
       // 0. Resolve or create specimen from billItemId
       let specimen = await tx.specimen.findFirst({
         where: { billItemId },
@@ -58,7 +88,14 @@ export class ResultsService {
       const targetStatus = WorkflowStateMachine.parse(data.status || 'completed');
 
       // 2. State machine: validate the transition is legal
-      WorkflowStateMachine.validateTransition(currentStatus, targetStatus);
+      sm.validateTransition(currentStatus, targetStatus);
+
+      // 2b. Print rules: dispatching releases the report to the patient —
+      //     enforce the minimum print status server-side so the rule cannot
+      //     be bypassed by editing localStorage in the browser.
+      if (targetStatus === TestResultStatus.DISPATCHED) {
+        await this.printSettings.assertDispatchAllowed(currentStatus);
+      }
 
       // 3. Build the update payload (resultValue/unit/referenceRange/values removed)
       const updateData: Record<string, unknown> = {
@@ -170,25 +207,13 @@ export class ResultsService {
         await tx.resultStatusHistory.create({
           data: {
             billItemId,
-            resultId: result.id,
+            testResultId: result.id,
             fromStatus: existing?.status || null,
             toStatus: targetStatus,
             changedBy,
             reason: data.reason || null,
           },
         });
-      }
-
-      // 8b. If this was a status change, update bill workflow
-      // We capture the billId before the transaction completes
-      if (!existing || currentStatus !== targetStatus) {
-        const billItem = await tx.billItem.findUnique({
-          where: { id: billItemId },
-          select: { billId: true },
-        });
-        if (billItem) {
-          await this.workflow.updateWorkflow(billItem.billId, changedBy, `Status changed to: ${targetStatus}`);
-        }
       }
 
       // 9. Return the result with all includes so caller gets populated relations
@@ -211,6 +236,20 @@ export class ResultsService {
         },
       });
     });
+
+    // ── Side effect: workflow update (outside transaction — uses this.prisma)
+    const changedByOuter = data[WorkflowStateMachine.getTrackingField(
+      WorkflowStateMachine.parse(data.status || 'completed'),
+    ).userField] || data.changedBy || null;
+    if (billForWorkflow) {
+      await this.workflow.updateWorkflow(
+        billForWorkflow.billId,
+        changedByOuter,
+        `Status changed to: ${data.status || 'completed'}`,
+      );
+    }
+
+    return result;
   }
 
   async findByBill(billId: string) {
@@ -271,7 +310,8 @@ export class ResultsService {
     });
   }
 
-  async reopen(billItemId: string, reopenedBy: string) {
+  async reopen(billItemId: string, user: AuthenticatedUser) {
+    const reopenedBy = user.name;
     // Fetch the existing result and bill info
     const specimen = await this.prisma.specimen.findFirst({
       where: { billItemId },
@@ -293,12 +333,42 @@ export class ResultsService {
       select: { billId: true },
     });
 
+    const sm = await this.getStateMachine();
+
     const result = specimen.testResults[0];
     const currentStatus = WorkflowStateMachine.parse(result.status);
     const targetStatus = TestResultStatus.COMPLETED;
+    const perms = user.permissions || [];
 
-    // Validate that dispatch → completed is allowed (edit-after-dispatch)
-    WorkflowStateMachine.validateTransition(currentStatus, targetStatus);
+    // Supervisor override: an AUTHORIZED report can be reopened for editing,
+    // but only with the dedicated "results:reopen" permission.
+    if (currentStatus === TestResultStatus.AUTHORIZED) {
+      if (!perms.includes('results:reopen')) {
+        throw new ForbiddenException(
+          'Reopening an authorized report requires the "results:reopen" permission.',
+        );
+      }
+      // Skip generic validation — authorized → completed is the supervisor override
+    } else if (currentStatus === TestResultStatus.DISPATCHED) {
+      // Dispatched reports can be reopened by the entry role (existing behavior)
+      // or by a supervisor holding the reopen permission.
+      if (!perms.includes('results:entry') && !perms.includes('results:reopen')) {
+        throw new ForbiddenException(
+          'Reopening a dispatched report requires the "results:entry" or "results:reopen" permission.',
+        );
+      }
+      // Validate that dispatch → completed is allowed (edit-after-dispatch)
+      sm.validateTransition(currentStatus, targetStatus);
+    } else {
+      throw new BadRequestException(
+        `Only authorized or dispatched reports can be reopened (current: "${currentStatus}").`,
+      );
+    }
+
+    const reason =
+      currentStatus === TestResultStatus.AUTHORIZED
+        ? 'Report re-opened for editing by supervisor (was authorized)'
+        : 'Report re-opened for editing after dispatch';
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // Update the result status back to completed (re-opened for editing)
@@ -327,11 +397,11 @@ export class ResultsService {
       await tx.resultStatusHistory.create({
         data: {
           billItemId,
-          resultId: result.id,
+          testResultId: result.id,
           fromStatus: currentStatus,
           toStatus: targetStatus,
           changedBy: reopenedBy,
-          reason: 'Report re-opened for editing after dispatch',
+          reason,
         },
       });
 
@@ -347,6 +417,8 @@ export class ResultsService {
   }
 
   async retest(billItemId: string, data: any) {
+    const sm = await this.getStateMachine();
+
     // Fetch billId before transaction for workflow update
     const billItemPre = await this.prisma.billItem.findUnique({
       where: { id: billItemId },
@@ -373,7 +445,7 @@ export class ResultsService {
       const currentResult = specimen.testResults[0];
 
       if (currentResult) {
-        WorkflowStateMachine.validateTransition(
+        sm.validateTransition(
           WorkflowStateMachine.parse(currentResult.status),
           TestResultStatus.COMPLETED,
         );
@@ -416,7 +488,7 @@ export class ResultsService {
       await tx.resultStatusHistory.create({
         data: {
           billItemId,
-          resultId: newResult.id,
+          testResultId: newResult.id,
           fromStatus: currentResult?.status || null,
           toStatus: TestResultStatus.COMPLETED,
           changedBy: data.performedBy || 'System',

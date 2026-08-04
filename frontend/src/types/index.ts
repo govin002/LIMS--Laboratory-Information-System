@@ -62,7 +62,6 @@ export interface Doctor {
   email: string | null;
   address: string | null;
   isActive: boolean;
-  reportTemplateId?: string | null;
 }
 
 export interface LaboratoryTest {
@@ -95,6 +94,7 @@ export interface TestParameter {
   referenceRange: string | null;
   sortOrder: number;
   isHeading: boolean;
+  decimalPlaces: number | null;
   growthOptions: string | null;
   antibioticIds: string | null;
   trackGrowth: boolean;
@@ -149,11 +149,14 @@ export interface Bill {
   billNo: string;
   labNo: string | null;
   patientId: string;
+  clientId: string | null;
+  client?: { id: string; name: string; code: string } | null;
   subTotal: number;
   discount: number;
   totalAmount: number;
   status: string;
   billedAt: string;
+  printCount?: number;
   patient: Patient & { refDoctor?: string | null };
   items: BillItem[];
   payments: Payment[];
@@ -161,6 +164,7 @@ export interface Bill {
 
 export interface CreateBillPayload {
   patientId: string;
+  clientId?: string;
   items: { testId: string; price: number; discount?: number; netAmount: number }[];
   payments?: { amount: number; paymentMode?: string; transactionId?: string }[];
   subTotal?: number;

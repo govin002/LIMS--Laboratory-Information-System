@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Reference — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header"><div class="logo">📋</div><h2>LIMS Docs</h2></div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html">📖 User Manual</a>
+      <a href="workflows.html">🔄 Workflows</a>
+      <a href="faq.html">❓ FAQ</a>
+      <a href="troubleshooting.html">🛠️ Troubleshooting</a>
+      <a href="api-docs.html" class="active">🔌 API Reference</a>
+      <a href="system-report.html">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>🔌 API Reference</h1>
+    <p class="subtitle">REST API documentation for the LIMS Enterprise backend</p>
+
+    <div class="alert alert-info">
+      <strong>📘 Interactive Docs:</strong> For a fully interactive API explorer with try-it-out functionality, visit the <a href="/api/docs" target="_blank">Swagger UI</a>.
+    </div>
+
+    <h2>Authentication</h2>
+    <p>All API endpoints require JWT authentication. The system uses <strong>httpOnly cookies</strong> for token management and <strong>CSRF protection</strong> for mutating requests.</p>
+
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Auth</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>POST</code></td><td><code>/auth/login</code></td><td>Authenticate user, returns user data + sets cookies</td><td>No</td></tr>
+        <tr><td><code>POST</code></td><td><code>/auth/refresh</code></td><td>Refresh access token using httpOnly cookie</td><td>Cookie</td></tr>
+        <tr><td><code>POST</code></td><td><code>/auth/logout</code></td><td>Clear auth cookies</td><td>Cookie</td></tr>
+        <tr><td><code>GET</code></td><td><code>/auth/me</code></td><td>Get current authenticated user</td><td>JWT</td></tr>
+        <tr><td><code>POST</code></td><td><code>/auth/change-password</code></td><td>Change current user password</td><td>JWT</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Patients</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>GET</code></td><td><code>/patients</code></td><td>List patients (paginated)</td></tr>
+        <tr><td><code>GET</code></td><td><code>/patients/search?q=</code></td><td>Search patients by name/mobile/ID</td></tr>
+        <tr><td><code>GET</code></td><td><code>/patients/:id</code></td><td>Get patient with bill history</td></tr>
+        <tr><td><code>POST</code></td><td><code>/patients</code></td><td>Create or update patient</td></tr>
+        <tr><td><code>PATCH</code></td><td><code>/patients/:id</code></td><td>Update patient details</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Bills</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>GET</code></td><td><code>/bills</code></td><td>List bills (paginated, light/full mode)</td></tr>
+        <tr><td><code>GET</code></td><td><code>/bills/:id</code></td><td>Get bill with items, payments, results</td></tr>
+        <tr><td><code>POST</code></td><td><code>/bills</code></td><td>Create bill with items and payments</td></tr>
+        <tr><td><code>POST</code></td><td><code>/bills/collect/:itemId</code></td><td>Collect sample for bill item</td></tr>
+        <tr><td><code>POST</code></td><td><code>/bills/undo-collect/:itemId</code></td><td>Undo sample collection</td></tr>
+        <tr><td><code>POST</code></td><td><code>/bills/cancel-item/:itemId</code></td><td>Cancel bill item with refund</td></tr>
+        <tr><td><code>GET</code></td><td><code>/bills/cancelled</code></td><td>Get cancelled items with reasons</td></tr>
+        <tr><td><code>GET</code></td><td><code>/bills/counters</code></td><td>Get current bill/lab number counters</td></tr>
+        <tr><td><code>POST</code></td><td><code>/bills/counters</code></td><td>Set bill/lab number counters</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Results</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>POST</code></td><td><code>/results/:billItemId</code></td><td>Upsert test result with parameters</td></tr>
+        <tr><td><code>GET</code></td><td><code>/results/bill/:billId</code></td><td>Get results for a bill</td></tr>
+        <tr><td><code>GET</code></td><td><code>/results/patient/:patientId</code></td><td>Get results for a patient</td></tr>
+        <tr><td><code>POST</code></td><td><code>/results/:billItemId/reopen</code></td><td>Reopen dispatched result for editing</td></tr>
+        <tr><td><code>POST</code></td><td><code>/results/:billItemId/retest</code></td><td>Create a retest result</td></tr>
+        <tr><td><code>GET</code></td><td><code>/results/history/:billItemId</code></td><td>Get status change history</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Analyzers & Mappings</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>GET</code></td><td><code>/analyzers</code></td><td>List all analyzers</td></tr>
+        <tr><td><code>POST</code></td><td><code>/analyzers</code></td><td>Register a new analyzer</td></tr>
+        <tr><td><code>GET</code></td><td><code>/analyte-codes</code></td><td>List all analyte codes</td></tr>
+        <tr><td><code>POST</code></td><td><code>/analyte-codes</code></td><td>Create an analyte code</td></tr>
+        <tr><td><code>GET</code></td><td><code>/analyte-mappings</code></td><td>List all analyzer-code mappings</td></tr>
+        <tr><td><code>POST</code></td><td><code>/analyte-mappings</code></td><td>Create a mapping (analyzer ↔ code)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Email Reports</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>POST</code></td><td><code>/email/send-report</code></td><td>Send lab report via email (PDF attached)</td></tr>
+        <tr><td><code>POST</code></td><td><code>/email/test</code></td><td>Send test email to verify SMTP config</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Settings</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>GET</code></td><td><code>/site-settings</code></td><td>Get all site settings</td></tr>
+        <tr><td><code>PATCH</code></td><td><code>/site-settings</code></td><td>Update a site setting (key-value)</td></tr>
+        <tr><td><code>POST</code></td><td><code>/site-settings/logo</code></td><td>Upload lab logo image</td></tr>
+        <tr><td><code>POST</code></td><td><code>/site-settings/letterhead</code></td><td>Upload letterhead image</td></tr>
+        <tr><td><code>POST</code></td><td><code>/site-settings/footer</code></td><td>Upload footer image</td></tr>
+        <tr><td><code>POST</code></td><td><code>/site-settings/watermark</code></td><td>Upload watermark image</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Error Responses</h2>
+    <p>All API errors follow a standard format:</p>
+    <pre><code>{
+  "statusCode": 400,
+  "message": "Validation failed",
+  "error": "Bad Request"
+}</code></pre>
+
+    <div class="alert alert-warning">
+      <strong>⚠️ Important:</strong> All mutating requests (POST, PATCH, DELETE, PUT) require a <code>X-CSRF-Token</code> header obtained from the <code>csrf_token</code> cookie. The frontend API client handles this automatically.
+    </div>
+  </main>
+</body>
+</html>

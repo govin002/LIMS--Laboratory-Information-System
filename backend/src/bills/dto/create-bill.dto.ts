@@ -80,6 +80,16 @@ export class CreateBillDto {
   @IsOptional()
   payments?: InitialPaymentDto[];
 
+  @ApiPropertyOptional({ description: 'Billing date (ISO 8601). Defaults to now if not set.', example: '2026-07-26T10:30:00.000Z' })
+  @IsString()
+  @IsOptional()
+  billedAt?: string;
+
+  @ApiPropertyOptional({ description: 'Billing date in BS (Nepali), YYYY-MM-DD format', example: '2083-04-11' })
+  @IsString()
+  @IsOptional()
+  billedAtBS?: string;
+
   @ApiProperty({ description: 'Bill line items', type: [BillItemDto] })
   @IsArray()
   @ValidateNested({ each: true })

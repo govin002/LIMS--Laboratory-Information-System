@@ -1,22 +1,26 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit {
+export class PrismaService extends PrismaClient {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
+    // Append pool config to DATABASE_URL: start with 1 connection, grow up to 100 on demand.
+    // This prevents opening all default pool connections (~9-13) at once on startup.
+    const dbUrl = process.env.DATABASE_URL || '';
+    const poolUrl = dbUrl.includes('connection_limit')
+      ? dbUrl
+      : `${dbUrl}${dbUrl.includes('?') ? '&' : '?'}connection_limit=100`;
+
     super({
+      datasources: { db: { url: poolUrl } },
       log:
         process.env.NODE_ENV === 'production'
           ? ['error', 'warn']
           : ['query', 'info', 'warn', 'error'],
     });
-  }
-
-  async onModuleInit() {
-    await this.$connect();
 
     // ── Slow query logging middleware ───────────────────────────
     // Logs any query that takes longer than SLOW_QUERY_MS (default 500ms)

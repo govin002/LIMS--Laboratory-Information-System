@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FAQ — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header"><div class="logo">📋</div><h2>LIMS Docs</h2></div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html">📖 User Manual</a>
+      <a href="workflows.html">🔄 Workflows</a>
+      <a href="faq.html" class="active">❓ FAQ</a>
+      <a href="troubleshooting.html">🛠️ Troubleshooting</a>
+      <a href="api-docs.html">🔌 API Reference</a>
+      <a href="system-report.html">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>❓ Frequently Asked Questions</h1>
+    <p class="subtitle">Quick answers to common questions about the LIMS system</p>
+
+    <h2>General</h2>
+
+    <h3>What is LIMS Enterprise?</h3>
+    <p>LIMS Enterprise is a comprehensive Laboratory Information Management System designed for diagnostic laboratories. It manages the entire lab workflow from patient registration, billing, sample collection, result entry, verification, and report dispatch — all in one integrated platform.</p>
+
+    <h3>What browsers are supported?</h3>
+    <p>LIMS Enterprise supports the latest versions of Google Chrome, Mozilla Firefox, Microsoft Edge, and Safari. Chrome is recommended for the best experience. Internet Explorer is not supported.</p>
+
+    <h3>Is there a mobile app?</h3>
+    <p>LIMS Enterprise is a web-based application that works on mobile browsers. The interface is responsive and adapts to smaller screens. There is no native mobile app currently — simply open the application URL in your mobile browser.</p>
+
+    <h3>How do I get technical support?</h3>
+    <p>For technical support, contact your system administrator. If you're the administrator, check the backend server logs for detailed error information. The <a href="troubleshooting.html">Troubleshooting</a> page covers common issues. For API-related questions, see the <a href="api-docs.html">API Reference</a>.</p>
+
+    <h2>User Accounts & Roles</h2>
+
+    <h3>How do I create a new user account?</h3>
+    <p>Go to <strong>Settings → Staff</strong>. Click <strong>Add Staff</strong> and fill in the user details: name, username, email, password, and designation. Assign one or more roles (Admin, Lab Technician, Pathologist, Receptionist, etc.). Click Save — the user can now log in with their credentials.</p>
+
+    <h3>How do I reset a user's password?</h3>
+    <p>Go to <strong>Settings → Staff</strong>. Find the user and click the reset password option. Enter a new temporary password and provide it to the user securely. The user should change their password on first login using the <strong>Change Password</strong> option in the sidebar.</p>
+
+    <h3>What are the different roles and permissions?</h3>
+    <p>The system has flexible role-based access control. Default roles include:</p>
+    <ul>
+      <li><strong>Admin</strong> — Full access to all modules and settings</li>
+      <li><strong>Receptionist</strong> — Patient registration, billing, and invoice printing</li>
+      <li><strong>Lab Technician</strong> — Sample collection and result entry</li>
+      <li><strong>Senior Tech</strong> — Result verification and quality control</li>
+      <li><strong>Pathologist</strong> — Result authorization and report dispatch</li>
+    </ul>
+    <p>Custom roles can be created in <strong>Settings → RBAC</strong> with granular permissions for each module and action.</p>
+
+    <h3>Can two people use the same account?</h3>
+    <p>No. Each user must have their own account for security and audit trail purposes. Every action in the system is logged with the user's identity. Shared accounts compromise the audit trail and are not recommended.</p>
+
+    <h2>Billing & Payments</h2>
+
+    <h3>Can I apply discounts to specific tests?</h3>
+    <p>Yes. When creating a bill, each test item has a discount field. Enter a discount amount for individual tests. The system deducts the discount from the test price and shows the net amount. Package discounts are also supported.</p>
+
+    <h3>What payment modes are accepted?</h3>
+    <p>The system supports multiple payment modes: Cash, Card, QR (digital payments), Bank Transfer, and Credit. The payment mode is recorded for accounting purposes and can be reported in the monitoring dashboard.</p>
+
+    <h3>Can I cancel a bill after it's created?</h3>
+    <p>Individual bill items can be cancelled using the <strong>Cancel Item</strong> action. This refunds the item (optionally with a reason) and removes it from the workflow. To cancel an entire bill, cancel all items individually. Cancelled items are tracked in the <strong>Cancelled Items</strong> page for audit purposes.</p>
+
+    <h3>How do I handle partial payments?</h3>
+    <p>Enter the amount the patient pays in the payment field. If the amount is less than the total, the system sets the status to <strong>PARTIAL</strong>. The remaining balance can be paid later by creating a new payment against the same bill. The monitoring dashboard shows all unpaid and partially paid bills.</p>
+
+    <h2>Samples & Results</h2>
+
+    <h3>How are lab numbers generated?</h3>
+    <p>Lab numbers are auto-generated as a 6-digit padded number (e.g., 000001, 000002). The counter is managed in <strong>Settings → Counters</strong>. Each sample collection increments the lab number counter atomically to prevent duplicates. You can manually adjust the counter if needed.</p>
+
+    <h3>What happens if I collect the wrong sample?</h3>
+    <p>Use the <strong>Undo Collect</strong> button on the bill item. This removes the specimen record and reverts the status to "Pending Sample Collection". The lab number can then be reused. Note that this action is logged in the audit trail.</p>
+
+    <h3>How do reference ranges work?</h3>
+    <p>Each test parameter can have a reference range (minimum and maximum values) configured in <strong>Settings → Test Catalog</strong>. When entering results, the system compares the entered value against this range. Values outside the range are flagged as abnormal with a visual indicator (up arrow for high, down arrow for low).</p>
+
+    <h3>Can I bulk import results from an Excel file?</h3>
+    <p>Bulk import is not currently supported through the UI. However, the API integration module allows automated result import from analyzers. For custom bulk import needs, use the REST API endpoints directly. Contact your administrator for API access credentials.</p>
+
+    <h2>Settings & Administration</h2>
+
+    <h3>How do I add a new test to the catalog?</h3>
+    <p>Go to <strong>Settings → Test Catalog</strong>. Click <strong>Add Test</strong> and enter the test name, code, department, price, and method. After creating the test, add parameters (individual analytes) with their codes, reference ranges, units, and input types (numeric, freetext, picklist). Add culture and antibiotic sensitivity options if applicable.</p>
+
+    <h3>How do I configure a new analyzer?</h3>
+    <p>First, ensure the analyzer code is registered in <strong>Settings → Analyte Codes</strong>. Then register the analyzer in <strong>Settings → Analyzers</strong> with its code, name, and interface type. Finally, create the mappings in <strong>Settings → Analyte Mappings</strong> to connect the analyzer's external codes to your internal analyte codes. This three-step process ensures clean data translation.</p>
+
+    <h3>Can I print reports on letterhead paper?</h3>
+    <p>Yes. The system supports a letterhead image that appears at the top of every printed report and invoice. Upload your lab's letterhead in <strong>Settings → Branding</strong>. You can also upload a footer image and a watermark. If no letterhead is configured, the lab logo is used instead.</p>
+
+    <h3>How do I back up the database?</h3>
+    <p>Use PostgreSQL's built-in backup tools. Run <code>pg_dump -U username -h hostname database_name > backup.sql</code> from the command line. For automated backups, schedule this command via cron or Windows Task Scheduler. The system does not have a built-in backup feature — database backup is managed at the infrastructure level.</p>
+
+    <h2>API & Integration</h2>
+
+    <h3>How do I get API access?</h3>
+    <p>API access is available for all authenticated users. The backend exposes REST endpoints at <code>/api/...</code>. For interactive API exploration, visit the <a href="/api/docs" target="_blank">Swagger UI</a> at <code>/api/docs</code> on your backend server. You'll need your JWT token for authenticated requests.</p>
+
+    <h3>Can I integrate with my existing HMS/EHR?</h3>
+    <p>Yes. The system provides RESTful APIs for patient data, billing, and results. Common integration patterns include: retrieving patient demographics, pushing test results, and querying billing data. The API is documented in the <a href="api-docs.html">API Reference</a> and interactive Swagger UI.</p>
+
+    <h3>What data formats are supported for export?</h3>
+    <p>The system supports export in CSV and JSON formats. The Monitoring Dashboard provides CSV export for test counts, TAT reports, and department collection data. The Results Export feature supports structured JSON and CSV output configurable through the API.</p>
+
+  </main>
+</body>
+</html>

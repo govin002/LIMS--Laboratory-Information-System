@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { emitApiError, getErrorMessage } from './api-error-events';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000',
@@ -66,6 +67,13 @@ api.interceptors.response.use(
     const isCsrfError = error.response?.status === 403 &&
       error.response?.data?.message === 'Missing CSRF token';
     if (error.response?.status !== 401 && !isCsrfError) {
+      // Non-auth error — emit global notification
+      emitApiError({
+        message: getErrorMessage(error),
+        status: error.response?.status,
+        method: originalRequest.method,
+        url: originalRequest.url,
+      });
       return Promise.reject(error);
     }
 
@@ -140,8 +148,12 @@ export async function getPatients(page = 1, limit = 100) {
   return data;
 }
 
-export async function searchPatients(query: string, startDate?: string, endDate?: string) {
-  const { data } = await api.get('/patients/search', { params: { q: query, startDate, endDate } });
+export async function searchPatients(query: string, searchBy?: string, startDate?: string, endDate?: string) {
+  const params: any = { q: query };
+  if (searchBy) params.searchBy = searchBy;
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const { data } = await api.get('/patients/search', { params });
   return data;
 }
 
@@ -200,8 +212,10 @@ export async function getTestPackages() {
 
 // ─── Bills API ───────────────────────────────────────────────
 
-export async function getBills(page = 1, limit = 50, light = true) {
-  const { data } = await api.get('/bills', { params: { page, limit, light } });
+export async function getBills(page = 1, limit = 50, light = true, patientId?: string) {
+  const params: any = { page, limit, light };
+  if (patientId) params.patientId = patientId;
+  const { data } = await api.get('/bills', { params });
   return data;
 }
 
@@ -220,6 +234,15 @@ export async function updateBillStatus(id: string, status: string) {
   return data;
 }
 
+/**
+ * Register a bill print on the server. Increments the copy counter and returns
+ * the new copy number (e.g. { copyNo: 2 }) to display on the printed bill.
+ */
+export async function registerBillPrint(id: string) {
+  const { data } = await api.post(`/bills/${id}/print`);
+  return data;
+}
+
 export async function collectSample(itemId: string, labNo?: string, collectedBy?: string) {
   const { data } = await api.post(`/bills/collect/${itemId}`, { labNo, collectedBy });
   return data;
@@ -227,21 +250,6 @@ export async function collectSample(itemId: string, labNo?: string, collectedBy?
 
 export async function undoCollection(itemId: string) {
   const { data } = await api.post(`/bills/undo-collect/${itemId}`);
-  return data;
-}
-
-export async function receiveSpecimen(itemId: string, receivedBy?: string) {
-  const { data } = await api.post(`/bills/receive/${itemId}`, { receivedBy });
-  return data;
-}
-
-export async function rejectSpecimen(itemId: string, reason: string, rejectedBy?: string) {
-  const { data } = await api.post(`/bills/reject/${itemId}`, { reason, rejectedBy });
-  return data;
-}
-
-export async function undoReceiveSpecimen(itemId: string) {
-  const { data } = await api.post(`/bills/undo-receive/${itemId}`);
   return data;
 }
 
@@ -296,7 +304,31 @@ export async function getDashboardStats(startDate?: string, endDate?: string) {
   const params: any = {};
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
-  const { data } = await api.get('/dashboard/stats', { params });
+  try {
+    const { data } = await api.get('/dashboard/stats', { params });
+    return data;
+  } catch (err) {
+    throw err;
+  }
+}
+
+// ─── PDF Export API ──────────────────────────────────────────
+
+export async function downloadPdfReport(reportData: any) {
+  const { data } = await api.post('/pdf-export/report', reportData, {
+    responseType: 'blob',
+  });
+  return data; // Blob
+}
+
+/**
+ * Validate print rules + register dispatch-on-print for a report before the
+ * browser print dialog opens. Mirrors the server-side enforcement used by
+ * Save As PDF (/pdf-export/report) without generating a PDF. Throws (HTTP
+ * error) when any bill item is below the configured minimum print status.
+ */
+export async function registerReportPrint(billItemIds: string[]) {
+  const { data } = await api.post('/pdf-export/print', { billItemIds });
   return data;
 }
 

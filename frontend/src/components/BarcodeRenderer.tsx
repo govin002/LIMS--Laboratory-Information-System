@@ -1,45 +1,132 @@
+/* ═══════════════════════════════════════════════════════════════
+   BarcodeRenderer — Clean Barcode Component
+   
+   Renders a CODE128/CODE39/EAN13 barcode on a <canvas> using
+   bwip-js. Configuration and helpers live in barcodeConfig.ts.
+   ═══════════════════════════════════════════════════════════════ */
+
 import { useEffect, useRef } from 'react';
 import bwipjs from 'bwip-js';
-import type { TextFormatting } from '../lib/templateTypes';
+import type { TextFormatting } from '../lib/barcodeConfig';
+import {
+  type BarcodeFormat,
+  DEFAULT_BARCODE_FORMAT,
+  DEFAULT_BARCODE_STYLE,
+  LABEL_MIN_HEIGHT,
+  TEXT_SIZE_RATIO,
+  estimateModules,
+  buildFontName,
+} from '../lib/barcodeConfig';
 
-/* ─── Props ──────────────────────────────────────────────────── */
+/* ─── Props ──────────────────────────────────────────────── */
 
 export interface BarcodeRendererProps {
-  /** The text to encode in the barcode */
   value: string;
-  /** Barcode format: CODE128, CODE39, or EAN13 */
-  format?: string;
-  /** Container width in pixels */
+  format?: BarcodeFormat | string;
   widthPx: number;
-  /** Container height in pixels */
   heightPx: number;
-  /** Text formatting for the human-readable label */
   formatting?: TextFormatting;
-  /** Optional inline styles to pass to the canvas wrapper */
   sx?: React.CSSProperties;
 }
 
-/* ─── Constants ──────────────────────────────────────────────── */
+/* ─── bwip-js Options Builder ────────────────────────────── */
 
-/** Estimated total modules for CODE128: ~11 per char + 35 overhead (start/stop/checksum) */
-function estimateModules(textLength: number): number {
-  return textLength * 11 + 40;
+interface BwipOptions {
+  bcid: string;
+  text: string;
+  scale: number;
+  height: number;
+  includetext: boolean;
+  textxalign: string;
+  padding: number;
+  backgroundcolor: string;
+  barcolor: string;
+  textcolor: string;
+  textfont: string;
+  textsize: number;
 }
 
-/** Build a bwip-js compatible font string from TextFormatting */
-function buildFontName(family?: string, weight?: string, style?: string): string {
-  let name = family || 'monospace';
-  if (style === 'italic' && weight === 'bold') name += ' Bold Italic';
-  else if (weight === 'bold') name += ' Bold';
-  else if (style === 'italic') name += ' Italic';
-  return name;
+function buildBwipOptions(
+  format: string,
+  text: string,
+  scale: number,
+  barHeight: number,
+  showLabel: boolean,
+  formatting?: TextFormatting,
+): BwipOptions {
+  const textSizePx = showLabel
+    ? Math.min(formatting?.fontSize || DEFAULT_BARCODE_STYLE.fontSize, Math.floor(barHeight * TEXT_SIZE_RATIO))
+    : 0;
+
+  return {
+    bcid: format.toLowerCase(),
+    text,
+    scale,
+    height: barHeight,
+    includetext: showLabel,
+    textxalign: formatting?.textAlign || DEFAULT_BARCODE_STYLE.textAlign,
+    padding: 0,
+    backgroundcolor: 'ffffff',
+    barcolor: formatting?.color || DEFAULT_BARCODE_STYLE.color,
+    textcolor: formatting?.color || DEFAULT_BARCODE_STYLE.color,
+    textfont: buildFontName(formatting?.fontFamily, formatting?.fontWeight, formatting?.fontStyle),
+    textsize: textSizePx,
+  };
 }
 
-/* ─── Component ──────────────────────────────────────────────── */
+/* ─── Canvas Drawing ─────────────────────────────────────── */
+
+function drawToCanvas(
+  canvas: HTMLCanvasElement,
+  source: HTMLCanvasElement,
+  widthPx: number,
+  heightPx: number,
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || source.width === 0 || source.height === 0) return;
+
+  ctx.clearRect(0, 0, widthPx, heightPx);
+
+  let drawW = source.width;
+  let drawH = source.height;
+  let drawDx = Math.floor((widthPx - source.width) / 2);
+  let drawDy = Math.floor((heightPx - source.height) / 2);
+
+  // Scale down if still overflowing
+  if (source.width > widthPx || source.height > heightPx) {
+    const s = Math.min(widthPx / source.width, heightPx / source.height) * 0.95;
+    drawW = Math.floor(source.width * s);
+    drawH = Math.floor(source.height * s);
+    drawDx = Math.floor((widthPx - drawW) / 2);
+    drawDy = Math.floor((heightPx - drawH) / 2);
+  }
+
+  ctx.drawImage(source, drawDx, drawDy, drawW, drawH);
+}
+
+/* ─── Fallback Renderer ──────────────────────────────────── */
+
+function drawFallback(canvas: HTMLCanvasElement, format: string, widthPx: number, heightPx: number) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  ctx.clearRect(0, 0, widthPx, heightPx);
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillRect(0, 0, widthPx, heightPx);
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = `${Math.min(10, Math.floor(heightPx * 0.15))}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`⚠ ${format}`, widthPx / 2, heightPx / 2);
+}
+
+/* ─── Component ──────────────────────────────────────────── */
 
 export default function BarcodeRenderer({
   value,
-  format = 'CODE128',
+  format = DEFAULT_BARCODE_FORMAT,
   widthPx,
   heightPx,
   formatting,
@@ -52,120 +139,49 @@ export default function BarcodeRenderer({
     const text = value || '';
     if (!canvas || !text || widthPx <= 0 || heightPx <= 0) return;
 
-    const f = formatting;
-    const showLabel = heightPx > 24;
-
-    // Text label dimensions
-    const textSizePx = showLabel
-      ? Math.min(f?.fontSize || 9, Math.floor(heightPx * 0.18))
-      : 0;
-    const approxTextHeight = showLabel ? textSizePx + 5 : 0;
+    const showLabel = heightPx > LABEL_MIN_HEIGHT;
+    const approxTextHeight = showLabel ? Math.min(formatting?.fontSize || 9, Math.floor(heightPx * TEXT_SIZE_RATIO)) + 5 : 0;
     const barAreaHeight = Math.max(16, heightPx - approxTextHeight);
 
-    // Estimate modules and calculate scale to fill the width
     const margin = 6;
     const targetWidth = Math.max(20, widthPx - margin * 2);
-    const approxModules = estimateModules(text.length);
+    const approxModules = estimateModules(text.length, format as BarcodeFormat);
     let scale = Math.max(1, Math.floor(targetWidth / approxModules));
-    let barHeightUnits = Math.max(10, Math.floor(barAreaHeight / scale));
-
-    const fontName = buildFontName(f?.fontFamily, f?.fontWeight, f?.fontStyle);
+    let barHeight = Math.max(10, Math.floor(barAreaHeight / scale));
 
     try {
-      // Set visible canvas size
       canvas.width = widthPx;
       canvas.height = heightPx;
 
-      // First pass: render to a temp canvas to measure actual size
+      // First pass: render to temp canvas
       const temp = document.createElement('canvas');
-      bwipjs.toCanvas(temp, {
-        bcid: format.toLowerCase(),
-        text,
-        scale,
-        height: barHeightUnits,
-        includetext: showLabel,
-        textxalign: f?.textAlign || 'center',
-        padding: 0,
-        backgroundcolor: 'ffffff',
-        barcolor: f?.color || '#1E293B',
-        textcolor: f?.color || '#1E293B',
-        textfont: fontName,
-        textsize: textSizePx,
-      });
+      bwipjs.toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
 
-      // If the barcode overflows the container, reduce scale and retry
-      if ((temp.width > widthPx || temp.height > heightPx) && scale > 1) {
-        // Recalculate using actual rendered dimensions
-        const actualModules = temp.width / scale;
-        scale = Math.max(1, Math.floor((widthPx - margin) / actualModules));
-        barHeightUnits = Math.max(10, Math.floor(barAreaHeight / scale));
-
-        // Re-render with adjusted scale
-        bwipjs.toCanvas(temp, {
-          bcid: format.toLowerCase(),
-          text,
-          scale,
-          height: barHeightUnits,
-          includetext: showLabel,
-          textxalign: f?.textAlign || 'center',
-          padding: 0,
-          backgroundcolor: 'ffffff',
-          barcolor: f?.color || '#1E293B',
-          textcolor: f?.color || '#1E293B',
-          textfont: fontName,
-          textsize: textSizePx,
-        });
-      }
-
-      // Draw the barcode centered on the visible canvas
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.clearRect(0, 0, widthPx, heightPx);
-
-      if (temp.width > 0 && temp.height > 0) {
-        const dx = Math.floor((widthPx - temp.width) / 2);
-        const dy = Math.floor((heightPx - temp.height) / 2);
-        ctx.drawImage(temp, dx, dy);
-
-        // Draw underline if requested
-        if (showLabel && f?.textDecoration === 'underline' && textSizePx >= 4) {
-          const underlineY = dy + temp.height - 2;
-          ctx.beginPath();
-          ctx.strokeStyle = f?.color || '#1E293B';
-          ctx.lineWidth = Math.max(0.5, textSizePx / 12);
-          ctx.moveTo(dx + 4, underlineY);
-          ctx.lineTo(dx + temp.width - 4, underlineY);
-          ctx.stroke();
+      // If overflow, adjust scale and retry
+      if (temp.width > widthPx || temp.height > heightPx) {
+        if (scale > 1) {
+          const actualModules = temp.width / scale;
+          scale = Math.max(1, Math.floor((widthPx - margin) / actualModules));
+          barHeight = Math.max(10, Math.floor(barAreaHeight / scale));
+        } else {
+          const fitRatio = Math.min((widthPx - margin) / temp.width, heightPx / temp.height);
+          barHeight = Math.max(6, Math.floor(barHeight * fitRatio));
         }
+        bwipjs.toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
       }
+
+      drawToCanvas(canvas, temp, widthPx, heightPx);
     } catch {
-      // Fallback: show format name centered in a gray box
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        canvas.width = widthPx;
-        canvas.height = heightPx;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#F1F5F9';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#94A3B8';
-        ctx.font = `${Math.min(10, Math.floor(heightPx * 0.15))}px monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`⚠ ${format}`, canvas.width / 2, canvas.height / 2);
-      }
+      drawFallback(canvas, format, widthPx, heightPx);
     }
   }, [value, format, widthPx, heightPx, formatting]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'block',
-        ...sx,
-      }}
+      width={widthPx}
+      height={heightPx}
+      style={{ width: widthPx, height: heightPx, display: 'block', maxWidth: '100%', ...sx }}
     />
   );
 }

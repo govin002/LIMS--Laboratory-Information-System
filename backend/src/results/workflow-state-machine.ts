@@ -38,144 +38,206 @@ export interface ValidatedTransition {
   trackingFields: Record<string, string | Date>;
 }
 
-// ─── State Machine ───────────────────────────────────────────────
+// ─── Default (full) workflow stages in order ──────────────────────
 
-/**
- * Pure state machine for laboratory test result workflows.
- *
- * Valid lifecycle:
- *   pending ──> entered ──> verified ──> authorized ──> dispatched
- *                                                    (terminal state)
- *
- * Each status can also be updated in-place (stay in the same status).
- */
-export class WorkflowStateMachine {
-  // ── Transition Map ──────────────────────────────────────────
-  // Each entry lists which statuses can be transitioned TO from that status.
-  // A status that can only transition to itself is a terminal state.
-  private static readonly TRANSITIONS: Record<TestResultStatus, TestResultStatus[]> = {
-    [TestResultStatus.PENDING]:    [TestResultStatus.COMPLETED],
-    [TestResultStatus.COMPLETED]:  [TestResultStatus.COMPLETED, TestResultStatus.VERIFIED],
-    [TestResultStatus.VERIFIED]:   [TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED],
-    [TestResultStatus.AUTHORIZED]: [TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED],
-    // DISPATCHED → COMPLETED allows reopening a dispatched report for editing.
-    // After re-entry the result must flow through verify → authorize → dispatch again.
-    [TestResultStatus.DISPATCHED]: [TestResultStatus.DISPATCHED, TestResultStatus.COMPLETED],
-  };
+const ALL_STAGES: TestResultStatus[] = [
+  TestResultStatus.PENDING,
+  TestResultStatus.COMPLETED,
+  TestResultStatus.VERIFIED,
+  TestResultStatus.AUTHORIZED,
+  TestResultStatus.DISPATCHED,
+];
 
-  // ── Retest support ──────────────────────────────────────────
-  /** Statuses from which a retest can be initiated */
-  public static readonly RETESTABLE_STATUSES: TestResultStatus[] = [
-    TestResultStatus.COMPLETED,
-    TestResultStatus.VERIFIED,
-    TestResultStatus.AUTHORIZED,
+/** Build the transition map from an ordered list of active result stages.
+ *  Excludes PENDING and DISPATCHED from the active list since they are
+ *  always present (entry and terminal respectively). */
+function buildTransitions(activeResultStages: TestResultStatus[]): Record<TestResultStatus, TestResultStatus[]> {
+  // Build a filtered chain: PENDING → [active stages] → DISPATCHED
+  const chain: TestResultStatus[] = [
+    TestResultStatus.PENDING,
+    ...activeResultStages.filter(
+      s => s !== TestResultStatus.PENDING && s !== TestResultStatus.DISPATCHED,
+    ),
     TestResultStatus.DISPATCHED,
   ];
 
-  // ── Bill-item sync map ──────────────────────────────────────
-  /** Maps test_result.status to the corresponding bill_items.status */
-  private static readonly BILL_ITEM_MAP: Record<TestResultStatus, string> = {
-    [TestResultStatus.PENDING]:    'pending',
-    [TestResultStatus.COMPLETED]:  'result_entered',
-    [TestResultStatus.VERIFIED]:   'verified',
-    [TestResultStatus.AUTHORIZED]: 'authorized',
-    [TestResultStatus.DISPATCHED]: 'dispatched',
-  };
+  const transitions: Record<TestResultStatus, TestResultStatus[]> = {} as any;
 
-  // ── Tracking-field map ───────────────────────────────────────
-  /** Maps each target status to the database fields that should be written */
-  private static readonly TRACKING_FIELDS: Record<TestResultStatus, StatusTrackingField> = {
-    [TestResultStatus.PENDING]:    { userField: 'performedBy',    timestampField: null },
-    [TestResultStatus.COMPLETED]:  { userField: 'performedBy',    timestampField: null },
-    [TestResultStatus.VERIFIED]:   { userField: 'verifiedBy',     timestampField: 'verifiedAt' },
-    [TestResultStatus.AUTHORIZED]: { userField: 'authorizedBy',   timestampField: 'authorizedAt' },
-    [TestResultStatus.DISPATCHED]: { userField: 'dispatchedBy',   timestampField: 'dispatchedAt' },
-  };
-
-  // ── Permission map ───────────────────────────────────────────
-  /** Maps each status transition to the required RBAC permission */
-  private static readonly REQUIRED_PERMISSION: Record<TestResultStatus, string | null> = {
-    [TestResultStatus.PENDING]:    null,                     // initial state
-    [TestResultStatus.COMPLETED]:  null,                     // results:entry (checked at controller level)
-    [TestResultStatus.VERIFIED]:   'results:verify',
-    [TestResultStatus.AUTHORIZED]: 'results:authorize',
-    [TestResultStatus.DISPATCHED]: 'results:dispatch',
-  };
-
-  // ── Public API ───────────────────────────────────────────────
-
-  /**
-   * Returns whether a transition from → to is valid.
-   */
-  static isValidTransition(from: TestResultStatus, to: TestResultStatus): boolean {
-    return this.TRANSITIONS[from]?.includes(to) ?? false;
+  for (const status of ALL_STAGES) {
+    transitions[status] = [];
   }
 
-  /**
-   * Returns all valid target statuses from the given status.
-   */
-  static getAllowedTransitions(from: TestResultStatus): TestResultStatus[] {
-    return [...(this.TRANSITIONS[from] || [])];
+  // Each stage can transition to itself (in-place save) and to the next stage in chain
+  // EXCEPT PENDING — saving a result as 'pending' makes no sense
+  for (let i = 0; i < chain.length; i++) {
+    const from = chain[i];
+    // Allow staying in the same status (except PENDING — no-op save is meaningless)
+    if (from !== TestResultStatus.PENDING && !transitions[from].includes(from)) {
+      transitions[from].push(from);
+    }
+    // PENDING can only go to the next stage (COMPLETED)
+    if (from === TestResultStatus.PENDING && !transitions[from].includes(chain[i + 1])) {
+      transitions[from].push(chain[i + 1]);
+    }
+    // Allow going to the next stage in the chain (for non-PENDING statuses)
+    if (from !== TestResultStatus.PENDING && i + 1 < chain.length && !transitions[from].includes(chain[i + 1])) {
+      transitions[from].push(chain[i + 1]);
+    }
   }
 
-  /**
-   * Whether the given status is terminal (no further progression possible).
-   */
-  static isTerminal(status: TestResultStatus): boolean {
-    const allowed = this.TRANSITIONS[status];
+  // DISPATCHED → COMPLETED allows reopening a dispatched report for editing.
+  if (!transitions[TestResultStatus.DISPATCHED].includes(TestResultStatus.COMPLETED)) {
+    transitions[TestResultStatus.DISPATCHED].push(TestResultStatus.COMPLETED);
+  }
+
+  // Ensure orphaned statuses (stages removed from config that existing
+  // results may still be in) have at least a way back to COMPLETED so
+  // they can be re-processed through the active workflow. Also include
+  // a self-loop so existing records can be saved in-place.
+  for (const status of ALL_STAGES) {
+    if (!chain.includes(status)) {
+      if (!transitions[status].includes(TestResultStatus.COMPLETED)) {
+        transitions[status].push(TestResultStatus.COMPLETED);
+      }
+      if (!transitions[status].includes(status)) {
+        transitions[status].push(status);
+      }
+    }
+  }
+
+  return transitions;
+}
+
+// ─── Default (full 4-step workflow) transitions ─────────────────
+
+const DEFAULT_TRANSITIONS: Record<TestResultStatus, TestResultStatus[]> = buildTransitions([
+  TestResultStatus.COMPLETED,
+  TestResultStatus.VERIFIED,
+  TestResultStatus.AUTHORIZED,
+  TestResultStatus.DISPATCHED,
+]);
+
+// ─── Tracking & permission maps (always fixed) ──────────────────
+
+/** Maps test_result.status to the corresponding bill_items.status */
+const BILL_ITEM_MAP: Record<TestResultStatus, string> = {
+  [TestResultStatus.PENDING]:    'pending',
+  [TestResultStatus.COMPLETED]:  'result_entered',
+  [TestResultStatus.VERIFIED]:   'verified',
+  [TestResultStatus.AUTHORIZED]: 'authorized',
+  [TestResultStatus.DISPATCHED]: 'dispatched',
+};
+
+/** Maps each target status to the database fields that should be written */
+const TRACKING_FIELDS: Record<TestResultStatus, StatusTrackingField> = {
+  [TestResultStatus.PENDING]:    { userField: 'performedBy',    timestampField: null },
+  [TestResultStatus.COMPLETED]:  { userField: 'performedBy',    timestampField: null },
+  [TestResultStatus.VERIFIED]:   { userField: 'verifiedBy',     timestampField: 'verifiedAt' },
+  [TestResultStatus.AUTHORIZED]: { userField: 'authorizedBy',   timestampField: 'authorizedAt' },
+  [TestResultStatus.DISPATCHED]: { userField: 'dispatchedBy',   timestampField: 'dispatchedAt' },
+};
+
+/** Maps each status transition to the required RBAC permission */
+const REQUIRED_PERMISSION: Record<TestResultStatus, string | null> = {
+  [TestResultStatus.PENDING]:    null,
+  [TestResultStatus.COMPLETED]:  null,
+  [TestResultStatus.VERIFIED]:   'results:verify',
+  [TestResultStatus.AUTHORIZED]: 'results:authorize',
+  [TestResultStatus.DISPATCHED]: 'results:dispatch',
+};
+
+/** Statuses from which a retest can be initiated */
+const RETESTABLE_STATUSES: TestResultStatus[] = [
+  TestResultStatus.COMPLETED,
+  TestResultStatus.VERIFIED,
+  TestResultStatus.AUTHORIZED,
+  TestResultStatus.DISPATCHED,
+];
+
+// ─── State Machine ───────────────────────────────────────────────
+
+/**
+ * State machine for laboratory test result workflows.
+ *
+ * By default, supports the full 4-step workflow:
+ *   pending ──> entered ──> verified ──> authorized ──> dispatched
+ *
+ * When constructed with a list of active stages, transitions are
+ * dynamically computed so that skipped stages (e.g. no 'authorized')
+ * result in a shorter chain:
+ *   pending ──> entered ──> verified ──> dispatched
+ */
+export class WorkflowStateMachine {
+  private readonly transitions: Record<TestResultStatus, TestResultStatus[]>;
+
+  constructor(activeStages?: TestResultStatus[]) {
+    const stages = activeStages && activeStages.length >= 2
+      ? activeStages
+      : [TestResultStatus.COMPLETED, TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED];
+    this.transitions = buildTransitions(stages);
+  }
+
+  // ── Instance methods ──────────────────────────────────────────
+
+  /** Returns whether a transition from → to is valid. */
+  isValidTransition(from: TestResultStatus, to: TestResultStatus): boolean {
+    return this.transitions[from]?.includes(to) ?? false;
+  }
+
+  /** Returns all valid target statuses from the given status. */
+  getAllowedTransitions(from: TestResultStatus): TestResultStatus[] {
+    return [...(this.transitions[from] || [])];
+  }
+
+  /** Whether the given status is terminal (no further progression possible). */
+  isTerminal(status: TestResultStatus): boolean {
+    const allowed = this.transitions[status];
     return allowed?.length === 1 && allowed[0] === status;
   }
 
-  /**
-   * Returns the bill_items.status value that corresponds to the given
-   * test_result.status.
-   */
-  static getBillItemStatus(status: TestResultStatus): string {
-    return this.BILL_ITEM_MAP[status] || 'result_entered';
-  }
-
-  /**
-   * Returns the tracking field definition for a target status.
-   */
-  static getTrackingField(status: TestResultStatus): StatusTrackingField {
-    return this.TRACKING_FIELDS[status];
-  }
-
-  /**
-   * Returns the RBAC permission required to transition INTO the given status.
-   * Returns null if no special permission is needed (entry-level operations).
-   */
-  static getRequiredPermission(status: TestResultStatus): string | null {
-    return this.REQUIRED_PERMISSION[status];
-  }
-
-  /**
-   * Validates a transition and throws if invalid.
-   */
-  static validateTransition(from: TestResultStatus, to: TestResultStatus): void {
+  /** Validates a transition and throws if invalid. */
+  validateTransition(from: TestResultStatus, to: TestResultStatus): void {
     if (!this.isValidTransition(from, to)) {
       const allowed = this.getAllowedTransitions(from);
       throw new BadRequestException(
         `Invalid status transition: "${from}" → "${to}". ` +
-        `Allowed transitions from "${from}": ${allowed.join(', ') || 'none (terminal state)'}`
+        `Allowed transitions from "${from}": ${allowed.join(', ') || 'none (terminal state)'}`,
       );
     }
+  }
+
+  /** Returns a description of all valid flows. */
+  describe(): string {
+    return Object.entries(this.transitions)
+      .map(([from, to]) => `  ${from} → ${to.join(', ')}`)
+      .join('\n');
+  }
+
+  // ── Static helpers (always fixed) ─────────────────────────────
+
+  /** Statuses from which a retest can be initiated */
+  static get RETESTABLE_STATUSES(): TestResultStatus[] {
+    return [...RETESTABLE_STATUSES];
+  }
+
+  /** Returns the bill_items.status value that corresponds to the given test_result.status. */
+  static getBillItemStatus(status: TestResultStatus): string {
+    return BILL_ITEM_MAP[status] || 'result_entered';
+  }
+
+  /** Returns the tracking field definition for a target status. */
+  static getTrackingField(status: TestResultStatus): StatusTrackingField {
+    return TRACKING_FIELDS[status];
+  }
+
+  /** Returns the RBAC permission required to transition INTO the given status. */
+  static getRequiredPermission(status: TestResultStatus): string | null {
+    return REQUIRED_PERMISSION[status];
   }
 
   /**
    * Computes the tracking fields that should be written to the database
    * when transitioning to the given status.
-   *
-   * The user field is always set when a userName is provided.
-   * The timestamp is set only on the **first** entry into a status
-   * (i.e. when the timestamp has no existing value yet).
-   * In-place updates (same status) that only change the user field
-   * are handled separately by the caller and will NOT re-set the timestamp.
-   *
-   * @param targetStatus           The status being transitioned to
-   * @param userName               The user performing the action
-   * @param existingUserValue      Current DB value of the user field (null if new)
-   * @param existingTimestampValue Current DB value of the timestamp field (null if new)
    */
   static computeTrackingFields(
     targetStatus: TestResultStatus,
@@ -184,15 +246,12 @@ export class WorkflowStateMachine {
     existingTimestampValue: Date | string | null | undefined,
   ): Record<string, string | Date> {
     const fields: Record<string, string | Date> = {};
-    const tracking = this.TRACKING_FIELDS[targetStatus];
+    const tracking = TRACKING_FIELDS[targetStatus];
 
-    // Set the user field whenever a name is provided
     if (userName) {
       fields[tracking.userField] = userName;
     }
 
-    // Set the timestamp on the FIRST entry into this status
-    // (not on re-saves or in-place updates)
     if (tracking.timestampField && !existingTimestampValue) {
       fields[tracking.timestampField] = new Date();
     }
@@ -200,10 +259,7 @@ export class WorkflowStateMachine {
     return fields;
   }
 
-  /**
-   * Parses a raw status string into a TestResultStatus enum value.
-   * Returns the default (PENDING) if the string is invalid or missing.
-   */
+  /** Parses a raw status string into a TestResultStatus enum value. */
   static parse(raw: string | undefined | null): TestResultStatus {
     if (!raw) return TestResultStatus.PENDING;
     const normalized = raw.trim().toLowerCase() as TestResultStatus;
@@ -213,11 +269,9 @@ export class WorkflowStateMachine {
   }
 
   /**
-   * Returns a description of all valid flows — useful for documentation/logging.
+   * Creates a default (full 4-step) instance for backward compatibility.
    */
-  static describe(): string {
-    return Object.entries(this.TRANSITIONS)
-      .map(([from, to]) => `  ${from} → ${to.join(', ')}`)
-      .join('\n');
+  static default(): WorkflowStateMachine {
+    return new WorkflowStateMachine();
   }
 }

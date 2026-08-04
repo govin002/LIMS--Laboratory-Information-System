@@ -117,17 +117,16 @@ export class ResultsController {
   }
 
   @Post(':itemId/reopen')
-  @RequirePermissions('results:entry')
   @ApiOperation({
-    summary: 'Re-open a dispatched result for editing',
-    description: 'Re-opens a dispatched test result so parameter values can be re-entered. The result status goes back to "entered" and must pass through verify → authorize → dispatch again. Requires "results:entry" permission.',
+    summary: 'Re-open a dispatched or authorized result for editing',
+    description: 'Re-opens a test result so parameter values can be re-entered. The result status goes back to "entered" and must pass through verify → authorize again. Reopening a dispatched report requires "results:entry"; reopening an authorized report is a supervisor override and requires "results:reopen".',
   })
   @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
   reopen(
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthenticatedUser
   ) {
-    return this.resultsService.reopen(itemId, user.name);
+    return this.resultsService.reopen(itemId, user);
   }
 
   @Post(':itemId/retest')

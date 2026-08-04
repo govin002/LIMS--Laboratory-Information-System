@@ -1,9 +1,9 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { AuditLogsService } from './audit-logs.service';
 import { JwtAuthGuard } from '../rbac/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../rbac/guards/permissions.guard';
 import { RequirePermissions } from '../rbac/decorators';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
 @ApiTags('Audit Logs')
 @ApiBearerAuth('JWT-auth')
@@ -13,12 +13,20 @@ export class AuditLogsController {
   constructor(private readonly auditLogsService: AuditLogsService) {}
 
   @Get()
-  @RequirePermissions('settings:read')
+  @RequirePermissions('audit_logs:read')
   @ApiOperation({
     summary: 'List audit logs',
-    description: 'Returns all system audit trail entries for tracking changes.',
+    description: 'Returns system audit trail entries. Supports pagination.',
   })
-  async findAll() {
-    return this.auditLogsService.findAll();
+  @ApiQuery({ name: 'page', required: false, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, example: 100 })
+  async findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.auditLogsService.findAll(
+      page ? Math.max(1, parseInt(page, 10)) : 1,
+      limit ? Math.min(500, Math.max(1, parseInt(limit, 10))) : 100,
+    );
   }
 }

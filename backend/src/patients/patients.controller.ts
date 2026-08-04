@@ -16,20 +16,7 @@ export class PatientsController {
   })
   @ApiBody({ type: CreatePatientDto })
   async create(@Body() data: CreatePatientDto) {
-    console.log('Creating Patient:', JSON.stringify(data, null, 2));
-    try {
-      const result = await this.patientsService.create(data as any);
-      console.log('Patient created:', result?.id, result?.patientId);
-      return result;
-    } catch (err: any) {
-      console.error('PATIENT CREATE ERROR:', {
-        message: err.message,
-        code: err.code,
-        meta: err.meta,
-        stack: err.stack?.split('\n').slice(0, 5).join('\n'),
-      });
-      throw err;
-    }
+    return this.patientsService.create(data as any);
   }
 
   @Get()
@@ -49,17 +36,19 @@ export class PatientsController {
   @Get('search')
   @ApiOperation({
     summary: 'Search patients',
-    description: 'Search patients by name/mobile/ID, optionally filtered by registration date range.',
+    description: 'Search patients by name, PID, bill number, or lab number — optionally filtered by registration date range.',
   })
-  @ApiQuery({ name: 'q', description: 'Search query (name, mobile, or patient ID)', example: 'John' })
+  @ApiQuery({ name: 'q', description: 'Search query', example: 'John' })
+  @ApiQuery({ name: 'searchBy', description: 'Field to search: pid, name, billNo, labNo (default: all)', required: false, example: 'name' })
   @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
   @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
   search(
     @Query('q') query: string,
+    @Query('searchBy') searchBy?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    return this.patientsService.search(query, startDate, endDate);
+    return this.patientsService.search(query, startDate, endDate, searchBy);
   }
 
   @Get(':id')

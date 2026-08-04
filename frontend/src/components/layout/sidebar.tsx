@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import List from '@mui/material/List';
@@ -10,83 +10,22 @@ import Avatar from '@mui/material/Avatar';
 import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
 import { useTheme } from '@mui/material/styles';
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import DescriptionIcon from '@mui/icons-material/Description';
-import PeopleIcon from '@mui/icons-material/People';
-import ScienceIcon from '@mui/icons-material/Science';
-import AssignmentIcon from '@mui/icons-material/Assignment';
-import BiotechIcon from '@mui/icons-material/Biotech';
-import CancelIcon from '@mui/icons-material/Cancel';
-import SettingsIcon from '@mui/icons-material/Settings';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import LogoutIcon from '@mui/icons-material/Logout';
 import LockResetIcon from '@mui/icons-material/LockReset';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useAuthStore } from '../../stores/auth-store';
+import { navModules } from '../../lib/navigation.tsx';
+import { siteApi } from '../../lib/api-settings';
 import ChangePasswordDialog from '../ChangePasswordDialog';
 import { LogoutConfirmDialog } from '../LogoutConfirmDialog';
 
-// ─── Navigation Modules ───────────────────────────────────────
-
-export interface NavItem {
-  label: string;
-  path: string;
-  icon: React.ReactNode;
-  permission: string;
-}
-
-export interface NavModule {
-  label: string;
-  items: NavItem[];
-}
-
-export const navModules: NavModule[] = [
-  {
-    label: 'Overview',
-    items: [
-      { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon />, permission: 'dashboard:read' },
-    ],
-  },
-  {
-    label: 'Patient Management',
-    items: [
-      { label: 'Registration', path: '/registration', icon: <DescriptionIcon />, permission: 'patients:create' },
-      { label: 'Patient List', path: '/patients', icon: <PeopleIcon />, permission: 'patients:read' },
-    ],
-  },
-  {
-    label: 'Billing',
-    items: [
-      { label: 'Billing', path: '/billing', icon: <ReceiptLongIcon />, permission: 'patients:create' },
-      { label: 'Cancelled Items', path: '/billing/cancelled', icon: <CancelIcon />, permission: 'patients:read' },
-    ],
-  },
-  {
-    label: 'Laboratory',
-    items: [
-      { label: 'Sample Collection', path: '/samples', icon: <ScienceIcon />, permission: 'samples:read' },
-      { label: 'Lab Receive', path: '/receive', icon: <BiotechIcon />, permission: 'samples:read' },
-      { label: 'Results', path: '/results', icon: <AssignmentIcon />, permission: 'results:entry' },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      { label: 'Settings', path: '/settings', icon: <SettingsIcon />, permission: 'settings' },
-    ],
-  },
-];
-
-/** Flat list of all nav items (for QuickSearch and other consumers) */
-export const navItems: NavItem[] = navModules.flatMap((m) => m.items);
-
 interface SidebarProps {
   collapsed: boolean;
-  onToggle: () => void;
   idleProgress?: number;
 }
 
-export function Sidebar({ collapsed, onToggle, idleProgress = 0 }: SidebarProps) {
+export function Sidebar({ collapsed, idleProgress = 0 }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -94,6 +33,24 @@ export function Sidebar({ collapsed, onToggle, idleProgress = 0 }: SidebarProps)
   const isAdmin = user?.roles.includes('Admin');
   const [pwdDialogOpen, setPwdDialogOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+
+  const [helpUrl, setHelpUrl] = useState('');
+  const [showHelp, setShowHelp] = useState(false);
+  const [helpLabel, setHelpLabel] = useState('Help & Docs');
+
+  // Load site settings for Help & Docs configuration
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await siteApi.get();
+        if (data) {
+          setShowHelp(data.show_help_section === 'true' || data.show_help_section === true);
+          setHelpUrl(data.help_docs_url || '');
+          setHelpLabel(data.help_label || 'Help & Docs');
+        }
+      } catch { /* settings not available */ }
+    })();
+  }, []);
 
   const sidebarWidth = collapsed ? 68 : 260;
 
@@ -140,7 +97,7 @@ export function Sidebar({ collapsed, onToggle, idleProgress = 0 }: SidebarProps)
           width: collapsed ? 0 : 'auto',
           transition: 'opacity 0.2s ease, width 0.2s ease',
         }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: theme.palette.text.primary }}>LIMS</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: theme.palette.text.primary }}>LIS</Typography>
           <Typography sx={{ fontSize: '0.75rem', color: theme.palette.text.secondary }}>Lab Management</Typography>
         </Box>
       </Box>
@@ -179,8 +136,54 @@ export function Sidebar({ collapsed, onToggle, idleProgress = 0 }: SidebarProps)
                 gap: 0.25,
                 alignItems: collapsed ? 'center' : 'stretch',
                 px: collapsed ? 0.5 : 0,
+              }}      >
+        {showHelp && helpUrl && (
+          <Tooltip key="help-docs" title={collapsed ? helpLabel : ''} placement="right" arrow>
+            <ListItemButton
+              onClick={() => window.open(helpUrl, '_blank', 'noopener,noreferrer')}
+              sx={{
+                borderRadius: 1.5,
+                mb: 0.25,
+                px: collapsed ? 1.5 : 2,
+                py: 1,
+                minHeight: 40,
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                bgcolor: 'transparent',
+                color: theme.palette.text.secondary,
+                '&:hover': {
+                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.06)' : theme.palette.background.paper,
+                  color: theme.palette.mode === 'dark' ? theme.palette.common.white : '#6366F1',
+                  '& .MuiListItemIcon-root': { color: theme.palette.mode === 'dark' ? theme.palette.text.disabled : '#6366F1' },
+                },
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <ListItemIcon sx={{ 
+                minWidth: collapsed ? 0 : 36,
+                justifyContent: 'center',
+                color: theme.palette.text.secondary,
+                transition: 'color 0.15s ease',
               }}>
-                {visibleItems.map((item) => {
+                <HelpOutlineIcon />
+              </ListItemIcon>
+              <ListItemText 
+                primary={helpLabel}
+                sx={{
+                  opacity: collapsed ? 0 : 1,
+                  width: collapsed ? 0 : 'auto',
+                  overflow: 'hidden',
+                  whiteSpace: 'nowrap',
+                  transition: 'opacity 0.15s ease, width 0.15s ease',
+                  '& .MuiListItemText-primary': {
+                    fontSize: '0.8125rem',
+                    fontWeight: 500,
+                  }
+                }}
+              />
+            </ListItemButton>
+          </Tooltip>
+        )}
+        {visibleItems.map((item) => {
                   const isActive = location.pathname === item.path ||
                     (item.path !== '/' && location.pathname.startsWith(item.path));
 

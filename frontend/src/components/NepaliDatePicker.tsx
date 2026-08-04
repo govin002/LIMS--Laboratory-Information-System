@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Popover from '@mui/material/Popover';
@@ -46,6 +46,12 @@ interface NepaliDatePickerProps {
   required?: boolean;
   /** Use Nepali month names */
   nepaliLanguage?: boolean;
+  /**
+   * Maximum selectable date as BS string (YYYY-MM-DD).
+   * Defaults to today — users cannot pick future dates.
+   * Pass `undefined` to allow any date.
+   */
+  maxDate?: string;
 }
 
 // ─── Helper Functions ─────────────────────────────────────────────
@@ -90,6 +96,7 @@ export default function NepaliDatePicker({
   value, onChange, label, error, helperText,
   fullWidth, size = 'small', placeholder = 'YYYY-MM-DD (BS)',
   disabled, required, nepaliLanguage = false,
+  maxDate,
 }: NepaliDatePickerProps) {
   const theme = useTheme();
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -99,6 +106,15 @@ export default function NepaliDatePicker({
   const parsed = useMemo(() => parseBSDate(value || ''), [value]);
   const todayBS = useMemo(() => NepaliDate.now(), []);
   const todayStr = useMemo(() => todayBS.format('YYYY-MM-DD'), [todayBS]);
+
+  // Resolve max date — default to today so future dates are blocked
+  const maxDateResolved = useMemo(() => {
+    if (maxDate === undefined) {
+      // Default: today (no future dates allowed)
+      return { year: todayBS.getYear(), month: todayBS.getMonth(), day: todayBS.getDate() };
+    }
+    return maxDate ? parseBSDate(maxDate) || null : null;
+  }, [maxDate, todayBS]);
 
   const [viewYear, setViewYear] = useState(parsed?.year || todayBS.getYear());
   const [viewMonth, setViewMonth] = useState(parsed?.month || todayBS.getMonth());
@@ -116,6 +132,16 @@ export default function NepaliDatePicker({
       setSelectedDay(null);
     }
   }, [value, todayBS]);
+
+  /** Check if a BS date is disabled (greater than maxDate) */
+  const isDisabled = useCallback((y: number, m: number, d: number): boolean => {
+    if (!maxDateResolved) return false; // no limit
+    if (y > maxDateResolved.year) return true;
+    if (y < maxDateResolved.year) return false;
+    if (m > maxDateResolved.month) return true;
+    if (m < maxDateResolved.month) return false;
+    return d > maxDateResolved.day;
+  }, [maxDateResolved]);
 
   // Calendar grid data
   const daysInMonth = useMemo(() => getDaysInBSMonth(viewYear, viewMonth), [viewYear, viewMonth]);
@@ -143,10 +169,12 @@ export default function NepaliDatePicker({
   }, [todayBS]);
 
   const handleDayClick = (day: number) => {
+    if (isDisabled(viewYear, viewMonth, day)) return; // don't select future dates
     const bsStr = formatBSDate(viewYear, viewMonth, day);
     setSelectedDay(day);
-    onChange?.(bsStr);
     setOpen(false);
+    // Use setTimeout to ensure popover closes before parent state updates
+    setTimeout(() => onChange?.(bsStr), 10);
   };
 
   const handleToday = () => {
@@ -155,14 +183,14 @@ export default function NepaliDatePicker({
     setViewYear(today.getYear());
     setViewMonth(today.getMonth());
     setSelectedDay(today.getDate());
-    onChange?.(bsStr);
     setOpen(false);
+    setTimeout(() => onChange?.(bsStr), 10);
   };
 
   const handleClear = () => {
     setSelectedDay(null);
-    onChange?.('');
     setOpen(false);
+    setTimeout(() => onChange?.(''), 10);
   };
 
   const isToday = (day: number) => todayStr === formatBSDate(viewYear, viewMonth, day);
@@ -289,6 +317,7 @@ export default function NepaliDatePicker({
             }
             const isSel = isSelected(day);
             const isT = isToday(day);
+            const disabled = isDisabled(viewYear, viewMonth, day);
             const isDark = theme.palette.mode === 'dark';
             return (
               <Box
@@ -296,13 +325,22 @@ export default function NepaliDatePicker({
                 onClick={() => handleDayClick(day)}
                 sx={{
                   height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  borderRadius: 1.5, cursor: 'pointer', userSelect: 'none',
+                  borderRadius: 1.5,
+                  cursor: disabled ? 'not-allowed' : 'pointer',
+                  userSelect: 'none',
                   bgcolor: isSel ? theme.palette.primary.main : isT ? (isDark ? theme.palette.primary.dark : '#EFF4F8') : 'transparent',
-                  color: isSel ? theme.palette.common.white : isT ? (isDark ? theme.palette.text.primary : theme.palette.primary.main) : theme.palette.text.primary,
+                  color: disabled
+                    ? theme.palette.text.disabled
+                    : isSel
+                      ? theme.palette.common.white
+                      : isT
+                        ? (isDark ? theme.palette.text.primary : theme.palette.primary.main)
+                        : theme.palette.text.primary,
                   fontWeight: isSel || isT ? 700 : 400,
                   fontSize: '0.8125rem',
                   transition: 'all 0.1s ease',
-                  '&:hover': { bgcolor: isSel ? theme.palette.primary.dark : theme.palette.action.hover },
+                  opacity: disabled ? 0.35 : 1,
+                  '&:hover': disabled ? {} : { bgcolor: isSel ? theme.palette.primary.dark : theme.palette.action.hover },
                 }}
               >
                 {day}

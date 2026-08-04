@@ -10,7 +10,7 @@ async function bootstrap() {
 
   // Swagger Documentation
   const config = new DocumentBuilder()
-    .setTitle('LIMS Enterprise API')
+    .setTitle('LIS Enterprise API')
     .setDescription('The laboratory information management system API specification.')
     .setVersion('1.0')
     .addBearerAuth(
@@ -83,7 +83,7 @@ async function bootstrap() {
   );
 
   await app.listen(3000);
-  console.log('🚀 LIMS Backend running on http://localhost:3000');
+  console.log('🚀 LIS Backend running on http://localhost:3000');
 }
 
 bootstrap();

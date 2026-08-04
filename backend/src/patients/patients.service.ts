@@ -2,10 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
 @Injectable()
 export class PatientsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private auditLog: AuditLogsService,
+  ) {}
   async generateNextPatientId() {
     const yearPrefix = new Date().getFullYear().toString().slice(-2);
     const latestPatient = await this.prisma.patient.findFirst({
@@ -41,26 +45,39 @@ export class PatientsService {
       if (doctor) refDoctorId = doctor.id;
     }
 
+    // Ensure dobBS is stored if provided
+    if (patientData.dobBS === '') {
+      delete patientData.dobBS;
+    }
+
     let retries = 3;
     while (retries > 0) {
       try {
         if (!patientData.patientId) {
           patientData.patientId = await this.generateNextPatientId();
         }
-        return await this.prisma.patient.upsert({
+        const patient = await this.prisma.patient.upsert({
           where: { patientId: patientData.patientId },
           update: { ...patientData, refDoctorId },
           create: { ...patientData, refDoctorId },
         });
+        // Log activity
+        await this.auditLog.log(
+          data._userId || 'system',
+          data.id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
+          'patient',
+          patient.id,
+          { patientId: patient.patientId, name: `${patient.firstName} ${patient.lastName}` },
+          data._ip,
+        ).catch(() => {});
+        return patient;
       } catch (err: any) {
         // P2002 is Prisma error for unique constraint violation
         if (err.code === 'P2002' && !patientData.id && retries > 1) {
-          console.warn(`Patient ID collision for ${patientData.patientId}, retrying...`);
           patientData.patientId = undefined as any; // Force regeneration
           retries--;
           continue;
         }
-        console.error('Prisma Create/Upsert Error:', err);
         throw err;
       }
     }
@@ -120,7 +137,7 @@ export class PatientsService {
     return patient;
   }
 
-  async search(query: string, startDate?: string, endDate?: string) {
+  async search(query: string, startDate?: string, endDate?: string, searchBy?: string) {
     const where: Prisma.PatientWhereInput = {};
     
     if (startDate || endDate) {
@@ -129,13 +146,62 @@ export class PatientsService {
       if (endDate) where.createdAt.lte = new Date(dayjs(endDate).endOf('day').toISOString());
     }
 
-    if (query) {
-      where.OR = [
-        { firstName: { contains: query, mode: 'insensitive' } },
-        { lastName: { contains: query, mode: 'insensitive' } },
-        { mobile: { contains: query } },
-        { patientId: { contains: query } },
-      ];
+    // No query → apply date filter only
+    if (!query) {
+      return this.prisma.patient.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+    }
+
+    switch (searchBy) {
+      case 'pid':
+        where.patientId = { contains: query, mode: 'insensitive' };
+        break;
+
+      case 'name':
+        where.OR = [
+          { firstName: { contains: query, mode: 'insensitive' } },
+          { lastName: { contains: query, mode: 'insensitive' } },
+        ];
+        break;
+
+      case 'billNo': {
+        // Find bills matching the billNo and return their patients
+        const bills = await this.prisma.bill.findMany({
+          where: { billNo: { contains: query, mode: 'insensitive' } },
+          select: { patientId: true },
+          take: 20,
+        });
+        const patientIds = [...new Set(bills.map(b => b.patientId))];
+        if (patientIds.length === 0) return [];
+        where.id = { in: patientIds };
+        break;
+      }
+
+      case 'labNo': {
+        // Find bills matching the labNo and return their patients
+        const bills = await this.prisma.bill.findMany({
+          where: { labNo: { contains: query, mode: 'insensitive' } },
+          select: { patientId: true },
+          take: 20,
+        });
+        const patientIds = [...new Set(bills.map(b => b.patientId))];
+        if (patientIds.length === 0) return [];
+        where.id = { in: patientIds };
+        break;
+      }
+
+      default:
+        // Fallback: search name, mobile, patientId
+        where.OR = [
+          { firstName: { contains: query, mode: 'insensitive' } },
+          { lastName: { contains: query, mode: 'insensitive' } },
+          { mobile: { contains: query } },
+          { patientId: { contains: query } },
+        ];
+        break;
     }
 
     return this.prisma.patient.findMany({
@@ -148,6 +214,10 @@ export class PatientsService {
   async update(id: string, data: any) {
     // Convert legacy refDoctor string to refDoctorId FK
     const { refDoctor, ...patientData } = data;
+    // Ensure dobBS is stored if provided
+    if (patientData.dobBS === '') {
+      delete patientData.dobBS;
+    }
     let refDoctorId = patientData.refDoctorId || undefined;
     if (refDoctor && !refDoctorId) {
       const doctor = await this.prisma.doctor.findFirst({
@@ -156,9 +226,19 @@ export class PatientsService {
       if (doctor) refDoctorId = doctor.id;
     }
 
-    return this.prisma.patient.update({
+    const patient = await this.prisma.patient.update({
       where: { id },
       data: { ...patientData, refDoctorId },
     });
+    // Log activity
+    await this.auditLog.log(
+      data._userId || 'system',
+      'PATIENT_UPDATED',
+      'patient',
+      patient.id,
+      { patientId: patient.patientId, name: `${patient.firstName} ${patient.lastName}` },
+      data._ip,
+    ).catch(() => {});
+    return patient;
   }
 }

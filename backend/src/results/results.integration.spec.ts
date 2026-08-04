@@ -1,7 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { ResultsService } from './results.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { WorkflowConfigService } from '../workflow-config/workflow-config.service';
+import { PrintSettingsService } from '../print-settings/print-settings.service';
 
 // ═══════════════════════════════════════════════════════════════════
 // ResultsService — Integration Tests (mocked Prisma)
@@ -16,10 +20,28 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('ResultsService — upsert (integration, normalized schema)', () => {
   let service: ResultsService;
   let prisma: any;
+  let mockWorkflow: jest.Mocked<BillWorkflowService>;
 
   let mockTx: any;
   const mockPrismaService = {
     $transaction: jest.fn((callback: (tx: any) => any) => callback(mockTx)),
+    billItem: {
+      findUnique: jest.fn(),
+    },
+    specimen: {
+      findFirst: jest.fn(),
+    },
+  };
+
+  const mockWorkflowConfigService = {
+    getActiveStages: jest.fn().mockResolvedValue(null),
+  };
+
+  const mockPrintSettingsService = {
+    getRules: jest.fn().mockResolvedValue({ minPrintStatus: 'verified', printChangesStatus: true }),
+    assertPrintable: jest.fn().mockResolvedValue(undefined),
+    assertDispatchAllowed: jest.fn().mockResolvedValue(undefined),
+    shouldAutoDispatchOnPrint: jest.fn().mockResolvedValue(true),
   };
 
   /** Helper to cast mock data to `any` */
@@ -33,6 +55,8 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // Default: bill item lookup succeeds for workflow update (runs before transaction)
+    mockPrismaService.billItem.findUnique.mockResolvedValue({ billId: 'bill-uuid' });
     mockTx = {
       specimen: {
         findFirst: jest.fn(),
@@ -82,12 +106,36 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       cultureFindings: [],
     }));
 
+    mockWorkflow = {
+      updateWorkflow: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    const mockAuditLogsService = {
+      log: jest.fn().mockResolvedValue(undefined),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ResultsService,
         {
           provide: PrismaService,
           useValue: mockPrismaService,
+        },
+        {
+          provide: BillWorkflowService,
+          useValue: mockWorkflow,
+        },
+        {
+          provide: AuditLogsService,
+          useValue: mockAuditLogsService,
+        },
+        {
+          provide: WorkflowConfigService,
+          useValue: mockWorkflowConfigService,
+        },
+        {
+          provide: PrintSettingsService,
+          useValue: mockPrintSettingsService,
         },
       ],
     }).compile();
@@ -437,6 +485,94 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
       expect(mockTx.billItem.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reopen (permission-gated supervisor override)', () => {
+    const SUPERVISOR = { name: 'Dr. Supervisor', permissions: ['results:reopen'] } as any;
+    const TECH = { name: 'Lab Technician', permissions: ['results:entry'] } as any;
+    const NOBODY = { name: 'Receptionist', permissions: ['billing:read'] } as any;
+
+    function mockReopenable(status: string) {
+      mockPrismaService.specimen.findFirst.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+        testResults: [mockResult({ id: 'result-1', specimenId: SPECIMEN_ID, status })],
+      });
+      mockTx.testResult.update.mockResolvedValue(mockResult({
+        id: 'result-1',
+        specimenId: SPECIMEN_ID,
+        status: 'completed',
+        performedBy: 'Dr. Supervisor',
+      }));
+    }
+
+    it('should allow a supervisor (results:reopen) to reopen an authorized report', async () => {
+      mockReopenable('authorized');
+
+      await service.reopen(BILL_ITEM_ID, SUPERVISOR);
+
+      expect(mockTx.testResult.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'result-1' },
+          data: expect.objectContaining({ status: 'completed', authorizedBy: null, dispatchedBy: null }),
+        }),
+      );
+      expect(mockTx.billItem.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: BILL_ITEM_ID },
+          data: expect.objectContaining({ status: 'result_entered' }),
+        }),
+      );
+      expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ fromStatus: 'authorized', toStatus: 'completed' }),
+        }),
+      );
+    });
+
+    it('should reject reopening an authorized report without results:reopen', async () => {
+      mockReopenable('authorized');
+
+      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(ForbiddenException);
+      expect(mockTx.testResult.update).not.toHaveBeenCalled();
+    });
+
+    it('should allow reopening a dispatched report with results:entry', async () => {
+      mockReopenable('dispatched');
+
+      await expect(service.reopen(BILL_ITEM_ID, TECH)).resolves.toBeDefined();
+      expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ fromStatus: 'dispatched', toStatus: 'completed' }),
+        }),
+      );
+    });
+
+    it('should allow a supervisor (results:reopen, no results:entry) to reopen a dispatched report', async () => {
+      const DOCTOR = { name: 'Dr. Supervisor', permissions: ['results:reopen'] } as any;
+      mockReopenable('dispatched');
+
+      await expect(service.reopen(BILL_ITEM_ID, DOCTOR)).resolves.toBeDefined();
+      expect(mockTx.testResult.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'completed' }),
+        }),
+      );
+    });
+
+    it('should reject reopening a dispatched report with neither results:entry nor results:reopen', async () => {
+      mockReopenable('dispatched');
+
+      await expect(service.reopen(BILL_ITEM_ID, NOBODY)).rejects.toThrow(ForbiddenException);
+      expect(mockTx.testResult.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject reopening a verified report even for a supervisor', async () => {
+      mockReopenable('verified');
+
+      await expect(service.reopen(BILL_ITEM_ID, SUPERVISOR)).rejects.toThrow(BadRequestException);
+      expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
   });
 
@@ -908,7 +1044,7 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             billItemId: BILL_ITEM_ID,
-            resultId: 'result-1',
+            testResultId: 'result-1',
             fromStatus: null,
             toStatus: 'completed',
             changedBy: PERFORMED_BY,

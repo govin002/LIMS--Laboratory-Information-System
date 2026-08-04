@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -9,6 +10,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 import MenuItem from '@mui/material/MenuItem';
+import Chip from '@mui/material/Chip';
 import Avatar from '@mui/material/Avatar';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
@@ -34,12 +36,13 @@ import PrintIcon from '@mui/icons-material/Print';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 
 // API & Types
-import { getActiveTests, searchPatients, createBill } from '../lib/api';
-import { siteApi, templateApi } from '../lib/api-settings';
-import { formatNPR, getPatientName, formatShortDate } from '../lib/utils';
+import { getActiveTests, searchPatients, createBill, registerBillPrint } from '../lib/api';
+import { siteApi, clientApi } from '../lib/api-settings';
+import { formatNPR, getPatientName } from '../lib/utils';
 import type { LaboratoryTest, Patient, Bill } from '../types';
-import type { TemplateContent } from '../lib/templateTypes';
-import InvoicePreviewRenderer, { DEFAULT_INVOICE_TEMPLATE } from '../components/InvoicePreviewRenderer';
+import { InvoicePreview, InvoiceWidthPicker, InvoicePrintArea, type InvoiceWidthValue } from '../components/InvoiceSummary';
+import NepaliDatePicker from '../components/NepaliDatePicker';
+import NepaliDate from 'nepali-date-converter';
 
 // ─── Inline SVG Icon Components ────────────────────────────────
 
@@ -128,7 +131,7 @@ interface BillItemType {
   serial: number;
 }
 
-// ─── Invoice Preview Dialog Component ──────────────────────────
+// ─── Invoice Preview Dialog Component ─────────────────────────
 
 function InvoicePreviewDialog({
   bill,
@@ -142,101 +145,102 @@ function InvoicePreviewDialog({
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [invoiceConfig, setInvoiceConfig] = useState<Record<string, string> | null>(null);
-  const [invoiceTemplate, setInvoiceTemplate] = useState<TemplateContent>(DEFAULT_INVOICE_TEMPLATE);
+  const [previewWidth, setPreviewWidth] = useState<InvoiceWidthValue>('fit');
+
+  // ── Print / copy tracking ─────────────────────────────────────
+  // Preview always shows "Copy of Original (Preview)" with no print action.
+  // The separate Print button registers a copy on the server (counts even if
+  // the user cancels the print dialog) and prints as "Copy of Original (Copy N)".
+  const [printCopy, setPrintCopy] = useState<number | null>(null);
+  const [printRequested, setPrintRequested] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
-    if (open && bill) {
-      // Load site settings
-      siteApi.get().then(({ data }) => setInvoiceConfig(data)).catch(() => {});
-      // Load invoice template from backend
-      const loadTemplate = async () => {
-        try {
-          const { data: defaultTpl } = await templateApi.getDefault('bill');
-          if (defaultTpl?.content) {
-            const tpl = typeof defaultTpl.content === 'string' ? JSON.parse(defaultTpl.content) : defaultTpl.content;
-            if (tpl?.elements) setInvoiceTemplate(tpl);
-          }
-        } catch {
-          // Fall back to DEFAULT_INVOICE_TEMPLATE (already initial state)
-        }
-      };
-      loadTemplate();
+    // Reset print state whenever a different bill is previewed.
+    setPrintCopy(null);
+    setPrintRequested(false);
+  }, [bill?.id]);
+
+  useEffect(() => {
+    if (!printRequested || printCopy === null) return;
+    // Give React a beat to render the print area with the new copy label.
+    const t = setTimeout(() => {
+      window.print();
+      // Back to preview label after the print dialog closes.
+      setPrintRequested(false);
+      setPrintCopy(null);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [printRequested, printCopy]);
+
+  const handlePrint = async () => {
+    if (!bill || printing) return;
+    setPrinting(true);
+    try {
+      const res = await registerBillPrint(bill.id);
+      const copyNo = Number(res?.copyNo ?? 1);
+      setPrintCopy(copyNo);
+      setPrintRequested(true);
+    } catch {
+      // Offline/network failure — still print, using a local fallback copy number.
+      setPrintCopy((prev) => (prev ?? 0) + 1);
+      setPrintRequested(true);
+    } finally {
+      setPrinting(false);
     }
+  };
+
+  const copyLabel = printCopy !== null
+    ? `Copy of Original (Copy ${printCopy})`
+    : 'Copy of Original (Preview)';
+
+  // Fit-to-screen: measure the available preview area so the A4 sheet can scale down to fit.
+  const previewContentRef = useRef<HTMLDivElement | null>(null);
+  const sheetWrapRef = useRef<HTMLDivElement | null>(null);
+  const [fitBox, setFitBox] = useState<{ width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const content = previewContentRef.current;
+    const wrap = sheetWrapRef.current;
+    if (!content || !wrap || !open) return;
+    const measure = () => {
+      const cRect = content.getBoundingClientRect();
+      const wRect = wrap.getBoundingClientRect();
+      setFitBox({ width: content.clientWidth, height: Math.max(0, cRect.bottom - wRect.top) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(content);
+    ro.observe(wrap);
+    return () => ro.disconnect();
   }, [open, bill]);
 
   if (!bill) return null;
 
-  const patient = bill.patient || {};
-  const patientName = getPatientName(patient);
-  const totalPaid = bill.payments.reduce((sum, p) => sum + Math.abs(p.amount), 0);
-  const balanceDue = Math.max(0, bill.totalAmount - totalPaid);
-
-  const orgName = invoiceConfig?.invoice_org_name || invoiceConfig?.orgName || '';
-  const orgAddress = invoiceConfig?.invoice_org_address || invoiceConfig?.orgAddress || '';
-  const orgPhone = invoiceConfig?.invoice_org_phone || invoiceConfig?.orgPhone || '';
-  const orgEmail = invoiceConfig?.invoice_org_email || invoiceConfig?.orgEmail || '';
-  const footerText = invoiceConfig?.invoice_footer || 'Thank you for your visit. This is a computer-generated invoice.';
-
-  // Build items data as JSON for the table renderer
-  const itemsData = JSON.stringify(
-    bill.items.map((item, idx) => ({
-      sn: idx + 1,
-      hisCode: item.test?.code || '—',
-      description: item.test?.name || 'Unknown Test',
-      itemCode: item.test?.code || '',
-      rate: item.price,
-      qty: 1,
-      amount: item.netAmount,
-    }))
-  );
-
-  // Build invoice data map for the renderer
-  const invoiceData: Record<string, string> = {
-    orgName,
-    orgAddress,
-    orgPhone,
-    orgEmail,
-    invoiceTitle: 'TAX INVOICE / BILL OF SUPPLY',
-    patientName,
-    patientId: patient.patientId || '',
-    ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
-    patientAddress: patient.address || '',
-    contactNo: patient.mobile || '',
-    billNo: bill.billNo || '',
-    billDate: formatShortDate(bill.billedAt),
-    labNo: bill.labNo || '',
-    refDoctor: patient.refDoctor || '',
-    subTotal: formatNPR(bill.subTotal),
-    netAmount: formatNPR(bill.totalAmount),
-    discount: bill.discount > 0 ? formatNPR(bill.discount) : formatNPR(0),
-    totalAmount: formatNPR(bill.totalAmount),
-    paymentMode: bill.payments[0]?.paymentMode || '—',
-    paidAmount: formatNPR(totalPaid),
-    balance: balanceDue > 0 ? formatNPR(balanceDue) : formatNPR(0),
-    paymentStatus: bill.status,
-    footer: footerText,
-    itemsData, // Used by the table element
-  };
+  const patientName = getPatientName(bill.patient || {});
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="md"
-      fullWidth
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        maxWidth="xl"
+        fullWidth
       slotProps={{
         backdrop: { sx: { bgcolor: isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)' } },
       }}
       PaperProps={{
         sx: {
           borderRadius: 2,
-          bgcolor: isDark ? '#1E293B' : '#FFFFFF',
-          overflow: 'visible',
+          bgcolor: '#F1F5F9',
+          overflow: 'hidden',
           maxHeight: '95vh',
+          display: 'flex',
+          flexDirection: 'column',
         },
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, bgcolor: '#FFFFFF', borderBottom: '1px solid', borderColor: 'divider', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>Invoice Preview</Typography>
           <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>
@@ -249,17 +253,33 @@ function InvoicePreviewDialog({
           </IconButton>
         </Box>
       </Box>
-      <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
-        <InvoicePreviewRenderer template={invoiceTemplate} data={invoiceData} />
+      <DialogContent ref={previewContentRef} sx={{ px: 3, py: 2, minHeight: 0, flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <InvoiceWidthPicker value={previewWidth} onChange={setPreviewWidth} />
+          {/* Flex centering keeps the sheet horizontally centered; the scroll container keeps justify-content flex-start so a tall sheet stays reachable from its top. */}
+          <Box ref={sheetWrapRef} sx={{ display: 'flex', justifyContent: 'center' }}>
+            <InvoicePreview bill={bill} config={invoiceConfig} width={previewWidth} fitBox={fitBox} copyLabel={copyLabel} />
+          </Box>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2, borderTop: '1px solid', borderColor: 'divider', pt: 1.5, gap: 1 }}>
+      <DialogActions sx={{ px: 3, pb: 2, bgcolor: '#FFFFFF', borderTop: '1px solid', borderColor: 'divider', pt: 1.5, gap: 1 }}>
+        <Button variant="contained" onClick={handlePrint} disabled={printing}
+          startIcon={printing ? <CircularProgress size={14} sx={{ color: 'white' }} /> : <PrintIcon />}
+          sx={{
+            textTransform: 'none', fontWeight: 700, fontSize: '0.75rem', borderRadius: 1.25,
+            bgcolor: '#0D9488', '&:hover': { bgcolor: '#0F766E' },
+            '&.Mui-disabled': { bgcolor: isDark ? '#475569' : '#94A3B8' },
+          }}>
+          Print
+        </Button>
         <Button variant="outlined" onClick={onClose}
           startIcon={<CloseIcon />}
-          sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}>
+          sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25, ml: 'auto' }}>
           Close
         </Button>
       </DialogActions>
-    </Dialog>
+      </Dialog>
+      {/* Hidden print area — sibling of the dialog (not inside it) so the print CSS hides the dialog portal. */}
+      <InvoicePrintArea bill={bill} config={invoiceConfig} width={previewWidth} copyLabel={copyLabel} />
+    </>
   );
 }
 
@@ -276,6 +296,7 @@ const shakeAnimation = keyframes`
 export function PatientBillingPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+  const location = useLocation();
 
   // ── Data ─────────────────────────────────────────────────────
   const [initialLoading, setInitialLoading] = useState(true);
@@ -315,26 +336,39 @@ export function PatientBillingPage() {
   const [discount, setDiscount] = useState('0');
   const [tenderAmt, setTenderAmt] = useState('');
   const [paymentType, setPaymentType] = useState('CASH');
+  const [clients, setClients] = useState<any[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [returnAmt, setReturnAmt] = useState('');
+  const [billingDate, setBillingDate] = useState('');
 
   // ── Invoice Preview ──────────────────────────────────────────
   const [createdBill, setCreatedBill] = useState<Bill | null>(null);
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
 
-  // ── Load Data ────────────────────────────────────────────────
+  // ── Load Data & Pre-select patient from navigation state ────
 
   useEffect(() => {
     loadData();
+    // Check if a patient was passed from Patient List
+    const patientFromState = (location.state as any)?.patient;
+    if (patientFromState) {
+      selectPatient(patientFromState);
+      // Clear the state so it doesn't re-select on re-render
+      window.history.replaceState({}, document.title);
+    }
   }, []);
 
   const loadData = async () => {
     setInitialLoading(true);
     try {
-      const testsData = await getActiveTests();
+      const [testsData, clientsData] = await Promise.all([
+        getActiveTests(),
+        clientApi.list().catch(() => ({ data: [] })),
+      ]);
       setTests(testsData);
+      setClients(clientsData.data || []);
     } catch (err) {
-      console.error('Failed to load data', err);
+      // silently fail — error will show in existing errorMsg state
     } finally {
       setInitialLoading(false);
     }
@@ -346,6 +380,8 @@ export function PatientBillingPage() {
   const globalDiscValue = parseFloat(discount) || 0;
   const computedTotal = subtotal - globalDiscValue;
   const netPayable = computedTotal;
+  const tenderValue = parseFloat(tenderAmt) || 0;
+  const computedReturnAmt = Math.max(0, tenderValue - netPayable);
 
   // ── Keyboard shortcut (Ctrl+S) ──────────────────────────────
 
@@ -509,12 +545,25 @@ export function PatientBillingPage() {
         ? [{ amount: parseFloat(tenderAmt), paymentMode: paymentType }]
         : [];
 
+      // Convert BS billing date to AD/ISO string for the API
+      let adBilledAt: string | undefined;
+      let billedAtBS: string | undefined;
+      if (billingDate) {
+        const [y, m, d] = billingDate.split('-').map(Number);
+        const nd = new NepaliDate(y, m - 1, d);
+        adBilledAt = nd.toJsDate().toISOString();
+        billedAtBS = billingDate; // Store the original BS date
+      }
+
       const result = await createBill({
         patientId,
+        clientId: selectedClientId || undefined,
         subTotal: subtotal,
         discount: itemDiscounts + globalDiscValue,
         totalAmount: computedTotal,
         status: netPayable <= 0 ? 'PAID' : 'UNPAID',
+        billedAt: adBilledAt,
+        billedAtBS: billedAtBS,
         items: billItems.map((item) => ({
           testId: item.testId,
           price: item.price,
@@ -545,14 +594,15 @@ export function PatientBillingPage() {
     setSelectedPatient(null);
     setPatientSearch('');
     setPatientResults([]);
+    setSelectedClientId('');
     setBillItems([]);
     setQuickTestCode('');
     setQuickTestName('');
     setQuickQty('1');
     setDiscount('0');
     setTenderAmt('');
-    setReturnAmt('');
     setRemarks('');
+    setBillingDate('');
   };
 
   // ── Styles ──────────────────────────────────────────────────
@@ -753,6 +803,52 @@ export function PatientBillingPage() {
         </Box>
 
 
+      </Box>
+
+      {/* ── Client Selector ──────────────────────────────── */}
+      <Box sx={{
+        display: 'flex', alignItems: 'center', gap: 1,
+        px: 0.75, py: 0.5, borderRadius: 1.25,
+        bgcolor: isDark ? '#1E293B' : '#FFFFFF',
+        border: '1px solid', borderColor: theme.palette.divider,
+      }}>
+        <Typography variant="caption" sx={{
+          fontWeight: 600, fontSize: '0.625rem',
+          color: theme.palette.text.secondary, whiteSpace: 'nowrap',
+        }}>
+          Referring Client:
+        </Typography>
+        <TextField
+          select
+          size="small"
+          value={selectedClientId}
+          onChange={(e) => setSelectedClientId(e.target.value)}
+          disabled={!selectedPatient}
+          sx={{
+            minWidth: 200,
+            '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.625rem' },
+          }}
+        >
+          <MenuItem value="">
+            <em style={{ color: '#94A3B8' }}>None (Self / Walk-in)</em>
+          </MenuItem>
+          {clients.filter(c => c.isActive !== false).map((client: any) => (
+            <MenuItem key={client.id} value={client.id}>
+              {client.name} {client.code ? `(${client.code})` : ''}
+            </MenuItem>
+          ))}
+        </TextField>
+        {selectedClientId && (
+          <Chip
+            label={clients.find(c => c.id === selectedClientId)?.name || 'Selected'}
+            size="small"
+            onDelete={() => setSelectedClientId('')}
+            sx={{
+              height: 20, fontSize: '0.55rem', fontWeight: 600,
+              bgcolor: '#0D948810', color: '#0D9488',
+            }}
+          />
+        )}
       </Box>
 
       {/* ═══════════════ INLINE ITEM ENTRY ROW & TABLE ═══════════════ */}
@@ -1040,10 +1136,7 @@ export function PatientBillingPage() {
                 <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
                   Discount :
                 </Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.5 }}>
-                  <TextField size="small" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="0" sx={fieldSx} />
-                  <TextField size="small" placeholder="0" sx={fieldSx} />
-                </Box>
+                <TextField size="small" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="Extra discount (NPR)" sx={{ flex: 1, maxWidth: 200, ...fieldSx }} />
               </Box>
 
               {/* Total Amt */}
@@ -1053,6 +1146,21 @@ export function PatientBillingPage() {
                 </Typography>
                 <TextField size="small" value={formatNPR(computedTotal)} InputProps={{ readOnly: true }}
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.625rem', bgcolor: isDark ? '#0F172A' : '#F8FAFC' } }} />
+              </Box>
+
+              {/* Billing Date (BS) */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
+                  Bill Date :
+                </Typography>
+                <NepaliDatePicker
+                  value={billingDate}
+                  onChange={(bsDate) => setBillingDate(bsDate)}
+                  label=""
+                  placeholder="Select billing date (BS)"
+                  size="small"
+                  disabled={!selectedPatient}
+                />
               </Box>
 
               {/* Net Payable */}
@@ -1065,7 +1173,7 @@ export function PatientBillingPage() {
                 </Typography>
               </Box>
 
-              {/* Tender Amt + Return */}
+              {/* Tender Amt + Return (auto-computed) */}
               <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
                 <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
                   Tender Amt :
@@ -1074,7 +1182,18 @@ export function PatientBillingPage() {
                   <TextField size="small" type="number" value={tenderAmt} onChange={(e) => setTenderAmt(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="0" sx={fieldSx} />
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 500, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>Return Amt:</Typography>
-                    <TextField size="small" type="number" value={returnAmt} onChange={(e) => setReturnAmt(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="0" sx={{ flex: 1, ...fieldSx }} />
+                    <TextField
+                      size="small"
+                      value={tenderAmt ? formatNPR(computedReturnAmt) : '—'}
+                      InputProps={{ readOnly: true }}
+                      sx={{
+                        flex: 1,
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 0.75, fontSize: '0.625rem',
+                          bgcolor: isDark ? '#0F172A' : '#F8FAFC',
+                        },
+                      }}
+                    />
                   </Box>
                 </Box>
               </Box>

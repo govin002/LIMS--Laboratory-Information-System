@@ -101,6 +101,15 @@ body {
     padding: 0 !important;
   }
 
+  /* Direct invoice render (non-dialog print area) — fills the printable width */
+  #invoice-print-area .invoice-print-sheet {
+    width: 100% !important;
+    margin: 0 auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
   /* Ensure MUI inline sx styles (flex, grid) persist on children
      by NOT overriding display on every descendant. Only fix table
      elements which need explicit table-* display values. */
@@ -137,35 +146,55 @@ body {
     margin: 0 auto !important;
   }
 
-  /* Show the report dialog that contains the print area */
-  body > :has(#report-print-area) {
-    display: flex !important;
-    position: fixed !important;
-    inset: 0 !important;
-    overflow: auto !important;
-    background: white !important;
-    z-index: 9999 !important;
+  /* Report sheet inside the hidden print area — plain white paper, no shadow.
+     `> div` is the LetterheadReportPreview root, which sets overflow:hidden
+     inline for its screen rounded corners — neutralise it so multi-page
+     content is never clipped. */
+  #report-print-area .report-print-sheet,
+  #report-print-area .report-print-sheet > div {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
   }
 
-  /* Make MUI dialog containers visible for the report */
+  /* Show the report dialog that contains the print area.
+     IMPORTANT: keep this in NORMAL FLOW (position: static). Chrome does not
+     paginate content inside `position: fixed` boxes — a fixed overlay would
+     clip a long report to a single page. In normal flow the sheet flows onto
+     as many printed pages as it needs (verified with headless-Chrome print
+     tests: fixed → 1 page, static → 4 pages for the same content). */
+  body > :has(#report-print-area) {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  /* Make MUI dialog containers visible for the report. No extra padding:
+     the @page margin already insets every printed page, and container
+     padding would only apply on page 1, creating a cosmetic gap on page 1. */
   body > :has(#report-print-area) .MuiDialog-container {
-    display: flex !important;
-    align-items: flex-start !important;
-    justify-content: center !important;
-    padding: 10mm !important;
+    display: block !important;
+    height: auto !important;
   }
 
   body > :has(#report-print-area) .MuiPaper-root {
     box-shadow: none !important;
     border: none !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     max-width: 100% !important;
     width: auto !important;
+    height: auto !important;
+    max-height: none !important; /* neutralize MUI dialog paper max-height */
     overflow: visible !important;
     background: transparent !important;
   }
 
   body > :has(#report-print-area) .MuiDialogContent-root {
+    display: block !important;
     padding: 0 !important;
     overflow: visible !important;
   }
@@ -173,6 +202,132 @@ body {
   body > :has(#report-print-area) .MuiDialogTitle-root,
   body > :has(#report-print-area) .MuiDialogActions-root {
     display: none !important;
+  }
+
+  /* Repeating report header: the sheet is a real <table>. Its <thead>
+     (letterhead + patient grid) is a table-header-group, which the browser
+     repeats at the top of EVERY printed page; the <tbody> (results +
+     signatures) is the flowing table-row-group. Verified with headless-
+     Chrome print tests (header appears on every page; atomic test groups
+     still move as whole blocks; oversized tables still paginate with no
+     data loss). */
+  #report-print-area .report-sheet-table {
+    display: table !important;
+    width: 100% !important;
+  }
+  #report-print-area .report-sheet-table thead {
+    display: table-header-group !important;
+  }
+  #report-print-area .report-sheet-table tbody {
+    display: table-row-group !important;
+  }
+  #report-print-area .report-sheet-table tr {
+    display: table-row !important;
+  }
+  #report-print-area .report-sheet-table td {
+    display: table-cell !important;
+    vertical-align: top !important;
+  }
+  /* Optional repeating signature block: when the sheet renders a <tfoot>
+     (repeatSignatures mode), it is a table-footer-group, which the browser
+     repeats at the bottom of every printed page — symmetric to the letterhead
+     in the <thead>. Verified with headless-Chrome print tests (signatures on
+     every page, never stranded alone). */
+  #report-print-area .report-sheet-table tfoot {
+    display: table-footer-group !important;
+  }
+  #report-print-area .report-sheet-table tfoot tr {
+    display: table-row !important;
+  }
+  #report-print-area .report-sheet-table tfoot td {
+    display: table-cell !important;
+    vertical-align: top !important;
+  }
+
+  /* Compact header for half-page (A5 landscape) printing. Chrome stops
+     repeating a table header once it is too tall relative to the page
+     (≈125px header on a ≈500px printable A5 page — verified with headless-
+     Chrome tests: 124px repeats, 128px does not). The .half-page class is
+     added to the print sheet when the user picks Half Page, and the
+     letterhead + patient grid are tightened to stay comfortably under that
+     limit so the header repeats on every half page too. */
+  #report-print-area .half-page .report-letterhead-img {
+    max-height: 40px !important;
+  }
+  #report-print-area .half-page .report-letterhead-text {
+    padding: 6px 12px !important;
+  }
+  #report-print-area .half-page .report-letterhead-text img {
+    max-height: 22px !important;
+    margin-bottom: 2px !important;
+  }
+  #report-print-area .half-page .report-letterhead-text p:first-of-type {
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+  }
+  #report-print-area .half-page .report-letterhead-text p:nth-of-type(2) {
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+  }
+  #report-print-area .half-page .report-patient-grid {
+    padding-top: 6px !important;
+  }
+  #report-print-area .half-page .report-patient-grid td {
+    padding: 1px 4px !important;
+    font-size: 9.5px !important;
+  }
+
+  /* Multi-page polish: keep table layout, repeat result-table headers on
+     every page, never tear a result row across a page break, and keep the
+     signature block together on one page. */
+  #report-print-area table,
+  #report-print-area .MuiTable-root {
+    display: table !important;
+  }
+  #report-print-area thead,
+  #report-print-area .MuiTableHead-root {
+    display: table-header-group !important;
+  }
+  #report-print-area tbody,
+  #report-print-area .MuiTableBody-root {
+    display: table-row-group !important;
+  }
+  #report-print-area tr,
+  #report-print-area .MuiTableRow-root {
+    display: table-row !important;
+  }
+  #report-print-area td,
+  #report-print-area th,
+  #report-print-area .MuiTableCell-root {
+    display: table-cell !important;
+  }
+  /* Result-table rows (nested inside the sheet's cells) must never be torn
+     across pages. The sheet's own structural rows are deliberately excluded
+     — a tall structural row with break-inside: avoid would be CLIPPED by
+     Chrome instead of paginated. */
+  #report-print-area td table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  #report-print-area .report-signature-footer {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Atomic test groups: a test (name row + its result table) is never cut
+     across a page break — if it doesn't fit in the remaining space, the whole
+     group moves to the next page. Groups taller than a full page still split
+     (the rules above repeat the header and keep rows intact for that case). */
+  #report-print-area .report-test-group {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Keep the department heading attached to the first test group so a
+     heading is never left stranded alone at the bottom of a page. */
+  #report-print-area .report-dept-heading {
+    page-break-after: avoid;
+    break-after: avoid;
   }
 
   @page {

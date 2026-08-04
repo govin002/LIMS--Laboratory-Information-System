@@ -1,4 +1,4 @@
-import { IsString, IsInt, IsOptional, IsEmail, IsNotEmpty, IsDateString, ValidateIf, Matches } from 'class-validator';
+import { IsString, IsInt, IsOptional, IsEmail, IsNotEmpty, ValidateIf, Matches } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -54,6 +54,11 @@ export class CreatePatientDto {
   @ApiPropertyOptional({ description: 'Date of birth (ISO 8601)', example: '1996-01-15' })
   @IsOptional()
   dob?: Date;
+
+  @ApiPropertyOptional({ description: 'Date of birth in BS (Nepali), YYYY-MM-DD format', example: '2052-10-01' })
+  @IsString()
+  @IsOptional()
+  dobBS?: string;
 
   @ApiPropertyOptional({ description: 'Blood group', example: 'O+' })
   @IsString()

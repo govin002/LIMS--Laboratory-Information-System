@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Troubleshooting — LIMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script defer src="../js/search.js" charset="utf-8"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header"><div class="logo">📋</div><h2>LIMS Docs</h2></div>
+    <nav>
+      <a href="../index.html">🏠 Home</a>
+      <a href="user-manual.html">📖 User Manual</a>
+      <a href="workflows.html">🔄 Workflows</a>
+      <a href="faq.html">❓ FAQ</a>
+      <a href="troubleshooting.html" class="active">🛠️ Troubleshooting</a>
+      <a href="api-docs.html">🔌 API Reference</a>
+      <a href="system-report.html">📊 System Report</a>
+    </nav>
+    <div class="sidebar-footer"><p>LIMS Enterprise v1.0</p></div>
+  </aside>
+
+  <main class="content">
+    <h1>🛠️ Troubleshooting</h1>
+    <p class="subtitle">Common issues, their causes, and step-by-step solutions</p>
+
+    <h2>Login & Authentication Issues</h2>
+
+    <h3>Cannot log in — "Invalid credentials"</h3>
+    <ul>
+      <li><strong>Cause:</strong> Incorrect username or password</li>
+      <li><strong>Solution:</strong> Double-check the username and password. Passwords are case-sensitive. If locked out, contact an administrator to reset your password from <strong>Settings → Staff</strong>.</li>
+    </ul>
+
+    <h3>Session expires too quickly</h3>
+    <ul>
+      <li><strong>Cause:</strong> The idle timeout is configured for a short duration</li>
+      <li><strong>Solution:</strong> An administrator can adjust the idle timeout setting in the system configuration. The default is 15 minutes of inactivity. You'll see a warning dialog before the session expires — click <strong>"Stay Logged In"</strong> to reset the timer.</li>
+    </ul>
+
+    <h3>Cannot log out</h3>
+    <ul>
+      <li><strong>Cause:</strong> Browser caching or network issues</li>
+      <li><strong>Solution:</strong> Use the <strong>Log Out</strong> button in the sidebar (bottom). Alternatively, use the keyboard shortcut <code>Ctrl+Shift+L</code>. If the page doesn't respond, clear browser cookies and navigate to the login page manually.</li>
+    </ul>
+
+    <h2>Patient Registration Issues</h2>
+
+    <h3>Patient ID not generating</h3>
+    <ul>
+      <li><strong>Cause:</strong> Counter table issue or database connection problem</li>
+      <li><strong>Solution:</strong> Check the <strong>Settings → Counters</strong> section to verify the year and counter values. The system uses a <code>YY-XXXXXX</code> format. If the counter is stuck, an admin can manually increment or reset it. If the issue persists, check database connectivity.</li>
+    </ul>
+
+    <h3>Cannot find an existing patient</h3>
+    <ul>
+      <li><strong>Cause:</strong> Search not returning results due to partial match limitations</li>
+      <li><strong>Solution:</strong> Use the <strong>Patient List</strong> page and try different search terms. Search by mobile number is fastest. You can also filter by registration date range. If using the Nepali date picker, ensure the date format is correct (BS calendar).</li>
+    </ul>
+
+    <h2>Billing & Invoicing Issues</h2>
+
+    <h3>Bill number not generating</h3>
+    <ul>
+      <li><strong>Cause:</strong> Bill counter not configured or stuck</li>
+      <li><strong>Solution:</strong> Go to <strong>Settings → Counters</strong>. Check the current bill number counter value. Set it to the next expected number. The bill number format is configurable and auto-increments from the current counter value.</li>
+    </ul>
+
+    <h3>Invoice preview shows incorrect data</h3>
+    <ul>
+      <li><strong>Cause:</strong> Missing or stale branding settings</li>
+      <li><strong>Solution:</strong> Go to <strong>Settings → Branding</strong> and verify the organization name, address, phone, and email. If logo or letterhead images are missing, upload them again. The invoice uses the latest branding settings when generated.</li>
+    </ul>
+
+    <h3>Payment status shows "UNPAID" after payment entered</h3>
+    <ul>
+      <li><strong>Cause:</strong> Payment amount entered as zero or payment not saved properly</li>
+      <li><strong>Solution:</strong> Verify the payment amount is greater than zero. The system sets PAID only if the paid amount is at least the total. Re-enter the payment and ensure the bill is saved successfully. Check for any validation errors in the form.</li>
+    </ul>
+
+    <h2>Sample Collection Issues</h2>
+
+    <h3>Sample not appearing in Sample Collection page</h3>
+    <ul>
+      <li><strong>Cause:</strong> Bill may not be fully paid or status is incorrect</li>
+      <li><strong>Solution:</strong> Verify the bill status is PAID or PARTIAL. Unpaid bills do not appear in the collection queue. Go to <strong>Billing</strong>, find the bill, and complete the payment. Refresh the Sample Collection page after payment.</li>
+    </ul>
+
+    <h3>Barcode scan not working</h3>
+    <ul>
+      <li><strong>Cause:</strong> Barcode reader not properly connected or configured</li>
+      <li><strong>Solution:</strong> Ensure the barcode scanner is connected via USB. Test the scanner in a text editor first. If it works there, the issue may be focus-related — click on the barcode input field before scanning. Alternatively, enter the lab number manually.</li>
+    </ul>
+
+    <h3>"Cannot collect sample — lab number already in use"</h3>
+    <ul>
+      <li><strong>Cause:</strong> Duplicate lab number generated due to race condition</li>
+      <li><strong>Solution:</strong> The system uses atomic counters to prevent duplicates. If this error appears, go to <strong>Settings → Counters</strong>, check the lab number counter, and increment it. Then try collecting again.</li>
+    </ul>
+
+    <h2>Result Entry Issues</h2>
+
+    <h3>Result not saving</h3>
+    <ul>
+      <li><strong>Cause:</strong> Validation error or incomplete required fields</li>
+      <li><strong>Solution:</strong> Check all required parameter fields. Numeric parameters require a valid number. Text parameters may be optional. Look for red validation indicators. Save each section separately — the results form saves parameter values and comments independently.</li>
+    </ul>
+
+    <h3>Abnormal flag not showing for out-of-range values</h3>
+    <ul>
+      <li><strong>Cause:</strong> Reference range not configured for the parameter</li>
+      <li><strong>Solution:</strong> Go to <strong>Settings → Test Catalog</strong>, find the test and parameter. Set the reference range (minimum and maximum values) and select the appropriate unit. The abnormality flag appears when the entered value is outside this range.</li>
+    </ul>
+
+    <h3>Cannot verify or authorize a result</h3>
+    <ul>
+      <li><strong>Cause:</strong> Insufficient user permissions</li>
+      <li><strong>Solution:</strong> Verify and Authorize actions require specific role permissions. Lab Technicians can enter and mark results as Completed. Senior Technicians can Verify. Pathologists or Lab Managers can Authorize. Contact an administrator to update your role permissions in <strong>Settings → RBAC</strong>.</li>
+    </ul>
+
+    <h3>Dispatched report needs correction</h3>
+    <ul>
+      <li><strong>Cause:</strong> Result was dispatched but incorrect value was entered</li>
+      <li><strong>Solution:</strong> Use the <strong>Reopen</strong> button on the dispatched result. This reverts the status to "Completed" so the values can be edited. After correction, re-verify and re-dispatch. Use <strong>Retest</strong> if you need to keep the original result as a historical record.</li>
+    </ul>
+
+    <h2>Email & Report Issues</h2>
+
+    <h3>Email not sending</h3>
+    <ul>
+      <li><strong>Cause:</strong> SMTP configuration incorrect or email service blocking</li>
+      <li><strong>Solution:</strong> Go to <strong>Settings → Email</strong> and verify SMTP settings. Use the <strong>Send Test Email</strong> button to verify connectivity. Common issues: wrong SMTP port (587 for TLS, 465 for SSL), incorrect username/password, or Gmail requiring an App Password instead of the regular password.</li>
+    </ul>
+
+    <h3>Report PDF looks wrong</h3>
+    <ul>
+      <li><strong>Cause:</strong> Missing or incorrectly sized branding images</li>
+      <li><strong>Solution:</strong> Verify logo, letterhead, and watermark images in <strong>Settings → Branding</strong>. Letterhead should be approximately 750×100px for best results. Watermarks should be semi-transparent PNG files. If the letterhead image is too large, it may push content off the page.</li>
+    </ul>
+
+    <h3>Report not generating at all</h3>
+    <ul>
+      <li><strong>Cause:</strong> Backend PDF generation service error</li>
+      <li><strong>Solution:</strong> Check the backend server logs for PDF generation errors. Ensure the backend has the required dependencies (PDFKit). Restart the backend service if necessary. Verify that the report template is properly configured in Settings → Templates.</li>
+    </ul>
+
+    <h2>Performance & System Issues</h2>
+
+    <h3>Application is slow</h3>
+    <ul>
+      <li><strong>Cause:</strong> Large dataset without proper indexing, or server resource constraints</li>
+      <li><strong>Solution:</strong> Check database indexes — run <code>EXPLAIN ANALYZE</code> on slow queries. Ensure indexes exist on frequently searched columns (patient names, mobile numbers, dates). Consider adding a trigram index for faster <code>ILIKE '%search%'</code> queries. Restart the database server if memory is constrained.</li>
+    </ul>
+
+    <h3>Page not loading / blank screen</h3>
+    <ul>
+      <li><strong>Cause:</strong> JavaScript error, network issue, or server down</li>
+      <li><strong>Solution:</strong> Open browser DevTools (F12) and check the Console tab for errors. Check the Network tab for failed API requests. Verify the backend server is running. Clear browser cache and reload. If using a proxy, check the proxy configuration.</li>
+    </ul>
+
+    <h3>Database connection error</h3>
+    <ul>
+      <li><strong>Cause:</strong> Database server down, connection pool exhausted, or wrong credentials</li>
+      <li><strong>Solution:</strong> Verify the PostgreSQL service is running. Check the <code>DATABASE_URL</code> environment variable. Ensure the connection pool size is adequate for concurrent users. Restart the backend service to refresh the connection pool.</li>
+    </ul>
+
+    <div class="alert alert-warning">
+      <strong>⚠️ Still having trouble?</strong> If none of these solutions resolve your issue, check the backend logs for detailed error messages or contact the system administrator with a description of the steps that led to the error.
+    </div>
+
+  </main>
+</body>
+</html>

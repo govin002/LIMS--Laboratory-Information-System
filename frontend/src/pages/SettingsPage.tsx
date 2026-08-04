@@ -21,7 +21,7 @@ import SecurityIcon from '@mui/icons-material/Security';
 import PaletteIcon from '@mui/icons-material/Palette';
 import DescriptionIcon from '@mui/icons-material/Description';
 import HistoryIcon from '@mui/icons-material/History';
-import BadgeIcon from '@mui/icons-material/Badge';
+import CounterIcon from '@mui/icons-material/Exposure';
 
 
 import DeptSettings from './settings/DeptSettings';
@@ -32,9 +32,18 @@ import MetadataSettings from './settings/MetadataSettings';
 import StaffSettings from './settings/StaffSettings';
 import RbacSettings from './settings/RbacSettings';
 import BrandingSettings from './settings/BrandingSettings';
-import TemplateSettings from './settings/TemplateSettings';
 import AuditLogSettings from './settings/AuditLogSettings';
-import SignatureSettings from './settings/SignatureSettings';
+import CommentSettings from './settings/CommentSettings';
+import WorkflowConfigSettings from './settings/WorkflowConfigSettings';
+import ClientSettings from './settings/ClientSettings';
+import ApiIntegrationSettings from './settings/ApiIntegrationSettings';
+import AnalyzerSettings from './settings/AnalyzerSettings';
+import AnalyzerMappingSettings from './settings/AnalyzerMappingSettings';
+import AnalyteCodeSettings from './settings/AnalyteCodeSettings';
+import MonitoringExportsSettings from './settings/MonitoringExportsSettings';
+import EmailSettings from './settings/EmailSettings';
+import CounterSettings from './settings/CounterSettings';
+import PrintSettingsPanel from './settings/PrintSettingsPanel';
 
 interface SettingsTab {
   label: string;
@@ -54,10 +63,23 @@ const tabs: SettingsTab[] = [
   { label: 'Staff',          description: 'Add and manage system users',                    icon: <GroupIcon />,        tab: 'staff',         component: <StaffSettings />,       avatarBg: '#1E3A5F' },
   { label: 'Roles & Permissions', description: 'Define roles and assign access permissions', icon: <SecurityIcon />,    tab: 'rbac',          component: <RbacSettings />,        avatarBg: '#0D9488' },
   { label: 'Branding',       description: 'Upload lab logo, letterhead, and login images',   icon: <PaletteIcon />,     tab: 'branding',      component: <BrandingSettings />,    avatarBg: '#2E5A8A' },
-  { label: 'Templates',      description: 'Design report, bill, and sticker templates',      icon: <DescriptionIcon />, tab: 'templates',     component: <TemplateSettings />,    avatarBg: '#0F766E' },
-  { label: 'Signatures',     description: 'Configure department signatories for reports',    icon: <BadgeIcon />,       tab: 'signatures',    component: <SignatureSettings />,   avatarBg: '#0D9488' },
   { label: 'Audit Logs',     description: 'View system activity and user actions',           icon: <HistoryIcon />,     tab: 'audit',         component: <AuditLogSettings />,    avatarBg: '#475569' },
+  { label: 'Comments',       description: 'Manage reusable test result comments',             icon: <DescriptionIcon />, tab: 'comments',     component: <CommentSettings />,     avatarBg: '#0D9488' },
+  { label: 'Lab Workflow',   description: 'Configure workflow stages and role permissions',    icon: <TuneIcon />,       tab: 'workflow',     component: <WorkflowConfigSettings />, avatarBg: '#1E3A5F' },
+  { label: 'Clients',        description: 'Manage referring organizations and clinics',        icon: <BusinessIcon />,   tab: 'clients',      component: <ClientSettings />,      avatarBg: '#0F766E' },
+  { label: 'Analyte Codes',   description: 'Manage lab analyte codes separately from test parameters', icon: <TuneIcon />,       tab: 'analyte-codes',    component: <AnalyteCodeSettings />,    avatarBg: '#7C3AED' },
+  { label: 'Analyte Mappings', description: 'Map external analyzer codes to internal analyte codes',   icon: <LinkIcon />,       tab: 'analyte-mappings', component: <AnalyzerMappingSettings />, avatarBg: '#0D9488' },
+  { label: 'Analyzers',       description: 'Register lab analyzers and instruments',                  icon: <ScienceIcon />,    tab: 'analyzers',        component: <AnalyzerSettings />,    avatarBg: '#0D9488' },
+  { label: 'Dashboard Exports', description: 'Export departmental monitoring reports as CSV',     icon: <HistoryIcon />,    tab: 'monitoring-exports', component: <MonitoringExportsSettings />, avatarBg: '#0891B2' },
+  { label: 'API Integration', description: 'Connect to external analyzers and LIS systems',     icon: <TuneIcon />,       tab: 'api-integration', component: <ApiIntegrationSettings />, avatarBg: '#2E5A8A' },
+  { label: 'Email', description: 'Configure SMTP for sending lab reports via email',        icon: <EmailIcon />,      tab: 'email-settings', component: <EmailSettings />, avatarBg: '#2563EB' },
+  { label: 'Counters',      description: 'Manage bill and lab number counters',                   icon: <CounterIcon />,   tab: 'counters',      component: <CounterSettings />,    avatarBg: '#0D9488' },
+  { label: 'Print Settings', description: 'Configure report columns, colors, and signature visibility', icon: <DescriptionIcon />, tab: 'print-settings', component: <PrintSettingsPanel />, avatarBg: '#004080' },
 ];
+
+// Add missing EmailIcon import
+import EmailIcon from '@mui/icons-material/Email';
+import LinkIcon from '@mui/icons-material/Link';
 
 interface GroupMeta {
   title: string;
@@ -67,10 +89,11 @@ interface GroupMeta {
 }
 
 const groupMetas: GroupMeta[] = [
-  { title: 'Lab Setup',           icon: <ScienceIcon />,     avatarBg: '#1E3A5F', keys: ['departments', 'tests', 'packages', 'doctors', 'metadata'] },
-  { title: 'Users & Access',      icon: <GroupIcon />,       avatarBg: '#0D9488', keys: ['staff', 'rbac'] },
-  { title: 'Appearance & Output', icon: <PaletteIcon />,     avatarBg: '#2E5A8A', keys: ['branding', 'templates', 'signatures'] },
-  { title: 'Monitoring',          icon: <HistoryIcon />,     avatarBg: '#475569', keys: ['audit'] },
+  { title: 'Lab Setup',           icon: <ScienceIcon />,     avatarBg: '#1E3A5F', keys: ['departments', 'tests', 'packages', 'doctors', 'metadata', 'comments'] },
+  { title: 'Users & Access',      icon: <GroupIcon />,       avatarBg: '#0D9488', keys: ['staff', 'rbac', 'workflow', 'clients'] },
+  { title: 'Appearance & Output', icon: <PaletteIcon />,     avatarBg: '#2E5A8A', keys: ['branding', 'signatures', 'email-settings', 'print-settings'] },
+  { title: 'LIS Integration',     icon: <TuneIcon />,       avatarBg: '#7C3AED', keys: ['analyte-codes', 'analyte-mappings', 'analyzers', 'api-integration'] },
+  { title: 'Monitoring',          icon: <HistoryIcon />,     avatarBg: '#475569', keys: ['audit', 'monitoring-exports', 'email-settings'] },
 ];
 
 export default function SettingsPage() {

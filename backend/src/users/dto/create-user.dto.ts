@@ -14,7 +14,7 @@ export class CreateUserDto {
   @MaxLength(50)
   username: string;
 
-  @ApiProperty({ description: 'Email address', maxLength: 100, example: 'admin@lims.com' })
+  @ApiProperty({ description: 'Email address', maxLength: 100, example: 'admin@lis.local' })
   @IsEmail()
   @IsNotEmpty()
   @MaxLength(100)

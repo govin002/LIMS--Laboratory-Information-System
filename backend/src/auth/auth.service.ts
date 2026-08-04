@@ -61,7 +61,32 @@ import {
         throw new UnauthorizedException('Invalid or expired refresh token');
       }
     }
+
+    /**
+     * Safe version of refresh that returns null instead of throwing.
+     * Used by /auth/refresh to always return 200.
+     */
+    async safeRefresh(refreshToken: string) {
+      try {
+        return await this.refresh(refreshToken);
+      } catch {
+        return null;
+      }
+    }
   
+    /**
+     * Validate an access token without throwing — returns user or null.
+     * Used by /auth/me to always return 200 instead of 401.
+     */
+    async validateToken(accessToken: string) {
+      try {
+        const payload = this.jwtService.verify(accessToken) as { sub: string; email: string };
+        return this.getProfile(payload.sub);
+      } catch {
+        return null;
+      }
+    }
+
     /**
      * Return user profile from a validated user ID (called from /auth/me).
      */
