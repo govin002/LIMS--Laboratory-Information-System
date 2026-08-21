@@ -29,7 +29,6 @@ async function bootstrap() {
     .addTag('Test Packages', 'Test package/panel management')
     .addTag('Results', 'Test result entry, verification & authorization')
     .addTag('Departments', 'Department management')
-    .addTag('Doctors', 'Referring doctor management')
     .addTag('Users', 'User account management')
     .addTag('RBAC', 'Role-based access control (roles & permissions)')
     .addTag('Dashboard', 'Dashboard statistics & analytics')

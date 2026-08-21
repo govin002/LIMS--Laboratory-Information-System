@@ -10,20 +10,27 @@ import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useTheme } from '@mui/material/styles';
 import Avatar from '@mui/material/Avatar';
-import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
+import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useAuthStore } from '../stores/auth-store';
 import { getLoginImages } from '../lib/api';
+import { API_BASE, useLabBranding } from '../lib/branding';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+interface LoginImage {
+  id: string;
+  filename: string;
+  title?: string | null;
+  subtitle?: string | null;
+}
 
 export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loginImages, setLoginImages] = useState<any[]>([]);
+  const [loginImages, setLoginImages] = useState<LoginImage[]>([]);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const { labName, logoUrl, setLogoUrl } = useLabBranding();
   const theme = useTheme();
   const { login, isLoading, error, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
@@ -38,13 +45,15 @@ export function LoginPage() {
   // Fetch login images from public API
   useEffect(() => {
     getLoginImages()
-      .then((data: any) => {
+      .then((data) => {
         if (Array.isArray(data)) setLoginImages(data);
       })
       .catch(() => {
         // Silently fail — the panel will show default content
       });
   }, []);
+
+
 
   // Auto-rotate through login images every 5 seconds
   useEffect(() => {
@@ -73,13 +82,39 @@ export function LoginPage() {
       {/* Left - Login Form */}
       <Box sx={{ width: { xs: '100%', sm: '50%' }, display: 'flex', flexDirection: 'column', justifyContent: 'center', px: { xs: 4, lg: 8 } }}>
         <Box sx={{ maxWidth: 400, mx: 'auto', width: '100%' }}>
-          {/* Logo */}
+          {/* Logo — dynamic lab branding (name + uploaded logo) */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 5 }}>
-            <Avatar sx={{ bgcolor: '#1E3A5F', width: 48, height: 48, borderRadius: 2, boxShadow: '0 4px 14px rgba(30,58,95,0.3)' }}>
-              <LocalHospitalIcon />
-            </Avatar>
-            <Box>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '1.5rem' }}>LIS</Typography>
+            {logoUrl ? (
+              <Box sx={{
+                width: 48,
+                height: 48,
+                borderRadius: 2,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: theme.palette.background.paper,
+                border: '1px solid',
+                borderColor: theme.palette.divider,
+                boxShadow: '0 4px 14px rgba(59,130,246,0.15)',
+                flexShrink: 0,
+              }}>
+                <img
+                  src={logoUrl}
+                  alt="Lab logo"
+                  onError={() => setLogoUrl('')}
+                  style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                />
+              </Box>
+            ) : (
+              <Avatar sx={{ bgcolor: '#3B82F6', width: 48, height: 48, borderRadius: 2, boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>
+                <MedicalServicesIcon />
+              </Avatar>
+            )}
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '1.5rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {labName || 'LIS'}
+              </Typography>
               <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>Laboratory Information System</Typography>
             </Box>
           </Box>
@@ -143,7 +178,7 @@ export function LoginPage() {
         width: '50%',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #1E3A5F, #0F2440, #0F172A)',
+        background: 'linear-gradient(135deg, #1D4ED8 0%, #3B82F6 60%, #60A5FA 100%)',
         position: 'relative',
         overflow: 'hidden',
       }}>
@@ -208,11 +243,30 @@ export function LoginPage() {
           ) : (
             /* ── Default fallback when no images from API ── */
             <>
-              <Avatar sx={{ width: 96, height: 96, bgcolor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', mx: 'auto', mb: 4, borderRadius: 3 }}>
-                <LocalHospitalIcon sx={{ fontSize: 48 }} />
-              </Avatar>
+              {logoUrl ? (
+                <Box sx={{
+                  width: 96,
+                  height: 96,
+                  bgcolor: 'rgba(255,255,255,0.12)',
+                  backdropFilter: 'blur(8px)',
+                  mx: 'auto',
+                  mb: 4,
+                  borderRadius: 3,
+                  p: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1px solid rgba(255,255,255,0.15)',
+                }}>
+                  <img src={logoUrl} alt="Lab logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                </Box>
+              ) : (
+                <Avatar sx={{ width: 96, height: 96, bgcolor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', mx: 'auto', mb: 4, borderRadius: 3 }}>
+                  <MedicalServicesIcon sx={{ fontSize: 48 }} />
+                </Avatar>
+              )}
               <Typography variant="h3" sx={{ color: 'white', fontWeight: 700, mb: 2 }}>
-                Complete Lab Management
+                {labName || 'Complete Lab Management'}
               </Typography>
               <Typography sx={{ color: '#5EEAD4', fontSize: '1.1rem' }}>
                 Patient registration, billing, sample tracking, result entry, and reporting — all in one place.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, Fragment } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, Fragment, type ReactNode } from 'react';
 import { useResizableColumns } from '../hooks/useResizableColumns';
 import { ResizableColumnHeaders } from '../components/ResizableColumnHeaders';
 
@@ -41,11 +41,12 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useTheme } from '@mui/material/styles';
 
 // Icons
-import SearchIcon from '@mui/icons-material/Search';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import VisibilityIcon from '@mui/icons-material/Visibility';
+import PreviewIcon from '@mui/icons-material/Preview';
 import EditNoteIcon from '@mui/icons-material/EditNote';
-import VerifiedIcon from '@mui/icons-material/Verified';
+import EditIcon from '@mui/icons-material/Edit';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import ApprovalIcon from '@mui/icons-material/Approval';
 import CancelIcon from '@mui/icons-material/Cancel';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import EmailIcon from '@mui/icons-material/Email';
@@ -58,26 +59,32 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import PrintIcon from '@mui/icons-material/Print';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import FilterListOffIcon from '@mui/icons-material/FilterListOff';
+import PersonSearchIcon from '@mui/icons-material/PersonSearch';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import TrafficIcon from '@mui/icons-material/Traffic';
+import CategoryIcon from '@mui/icons-material/Category';
 import AddIcon from '@mui/icons-material/Add';
 import ScienceIcon from '@mui/icons-material/Science';
 import SaveIcon from '@mui/icons-material/Save';
-import ReplayIcon from '@mui/icons-material/Replay';
+import SendIcon from '@mui/icons-material/Send';
+import LockOpenIcon from '@mui/icons-material/LockOpen';
 
 // API & Utils
 import {
   getBills, getDepartments, getBill, upsertResult, getResultHistory, cancelBillItem, downloadPdfReport, reopenResult, registerReportPrint,
 } from '../lib/api';
-import { methodApi, unitApi, organismApi, antibioticApi, siteApi, emailApi } from '../lib/api-settings';
+import { methodApi, unitApi, organismApi, antibioticApi, siteApi, emailApi, clientApi, workflowConfigApi } from '../lib/api-settings';
 import { useAuthStore } from '../stores/auth-store';
-import { formatShortDate, bsToAdDate, getPatientName } from '../lib/utils';
+import { formatShortDate, bsToAdDate, adToBsDate, getPatientName } from '../lib/utils';
 import { loadPrintSettings, buildReportData as buildPdfReportData } from '../lib/reportDataMapper';
 import StatusHistoryTimeline from '../components/StatusHistoryTimeline';
 import LetterheadReportPreview from '../components/LetterheadReportPreview';
 import { A4_WIDTH, A4_HEIGHT, HALF_HEIGHT } from '../components/InvoiceSummary';
-import { buildLetterheadPreviewData, fitsOnHalfPage, type LetterheadReportData } from '../lib/letterheadPreview';
+import { buildLetterheadPreviewData, fitsOnHalfPage, resolveSignatories, type LetterheadReportData } from '../lib/letterheadPreview';
 import type { Bill, BillItem, Department, TestParameter } from '../types';
 import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject, isParameterVisibleForSex } from '../lib/reportHelpers';
-import { canTransitionTo } from '../../../shared/workflow';
+import { canTransitionToStatus, canAdvanceToStatus } from '../../../shared/workflow';
 
 // ─── NepaliDatePicker ────────────────────────────────────────────
 import NepaliDatePicker from '../components/NepaliDatePicker';
@@ -101,15 +108,57 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
   completed: { label: 'Findings Entered', color: '#166534', bg: '#F0FDF4', dot: '#22C55E' },
   verified: { label: 'Verified', color: '#0F766E', bg: '#F0FDFA', dot: '#14B8A6' },
   authorized: { label: 'Authorized', color: '#6D28D9', bg: '#F5F3FF', dot: '#8B5CF6' },
-  dispatched: { label: 'Dispatched', color: '#1E3A5F', bg: '#F1F5F9', dot: '#64748B' },
+  dispatched: { label: 'Dispatched', color: '#2563EB', bg: '#EFF6FF', dot: '#3B82F6' },
   cancelled: { label: 'Cancelled', color: '#7C3AED', bg: '#F5F3FF', dot: '#8B5CF6' },
 };
 
+/** Status dot color for the filter strip ('findings_entered' maps to the result_entered color) */
+function getStatusDot(value: string): string {
+  return (STATUS_CONFIG[value] || (value === 'findings_entered' ? STATUS_CONFIG.result_entered : undefined))?.dot || '#94A3B8';
+}
+
+/** A labeled, icon-headed segment of the filter panel. Highlights when its filters are active. */
+function FilterZone({ icon, label, active = false, right, children, minWidth = 300, flex = 1 }: {
+  icon: ReactNode;
+  label: string;
+  active?: boolean;
+  right?: ReactNode;
+  children: ReactNode;
+  minWidth?: number;
+  flex?: number;
+}) {
+  const theme = useTheme();
+  return (
+    <Box sx={{
+      flex,
+      minWidth: { xs: '100%', lg: minWidth },
+      border: '1px solid',
+      borderColor: active ? theme.palette.primary.main + '66' : (theme.palette.mode === 'dark' ? 'rgba(148,163,184,0.18)' : '#E2E8F0'),
+      borderRadius: 1.25,
+      bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
+      p: 0.5,
+      transition: 'border-color 0.15s ease',
+    }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, mb: 0.35 }}>
+        {icon}
+        <Typography sx={{
+          fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+          color: active ? theme.palette.primary.main : theme.palette.text.secondary,
+        }}>{label}</Typography>
+        <Box sx={{ flex: 1 }} />
+        {right}
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
 const PRIMARY_ACTIONS = [
-  { key: 'preview', label: 'Preview', icon: <VisibilityIcon sx={{ fontSize: 18 }} />, color: '#0F766E', permission: undefined },
-  { key: 'edit', label: 'Edit', icon: <EditNoteIcon sx={{ fontSize: 18 }} />, color: '#2563EB', permission: 'results:entry' },
-  { key: 'verify', label: 'Verify', icon: <VerifiedIcon sx={{ fontSize: 18 }} />, color: '#16A34A', permission: 'results:verify' },
-  { key: 'authorize', label: 'Authorize', icon: <VerifiedIcon sx={{ fontSize: 18 }} />, color: '#7C3AED', permission: 'results:authorize' },
+  { key: 'preview', label: 'Preview', icon: <PreviewIcon sx={{ fontSize: 18 }} />, color: '#0F766E', permission: undefined },
+  { key: 'edit', label: 'Edit', icon: <EditIcon sx={{ fontSize: 18 }} />, color: '#2563EB', permission: 'results:entry' },
+  { key: 'verify', label: 'Verify', icon: <TaskAltIcon sx={{ fontSize: 18 }} />, color: '#16A34A', permission: 'results:verify' },
+  { key: 'authorize', label: 'Authorize', icon: <ApprovalIcon sx={{ fontSize: 18 }} />, color: '#7C3AED', permission: 'results:authorize' },
+  { key: 'dispatch', label: 'Dispatch', icon: <SendIcon sx={{ fontSize: 18 }} />, color: '#DC2626', permission: 'results:dispatch' },
 ];
 
 const SECONDARY_ACTIONS = [
@@ -120,10 +169,10 @@ const SECONDARY_ACTIONS = [
   { key: 'email', label: 'Email', icon: <EmailIcon sx={{ fontSize: 18 }} />, color: '#2563EB', permission: 'reports:read' },
   { key: 'sms', label: 'SMS', icon: <SmsIcon sx={{ fontSize: 18 }} />, color: '#7C3AED', permission: 'reports:read' },
   { key: 'detail', label: 'Service Detail', icon: <InfoIcon sx={{ fontSize: 18 }} />, color: '#6B7280', permission: undefined },
-  { key: 'reopen', label: 'Reopen', icon: <ReplayIcon sx={{ fontSize: 18 }} />, color: '#D97706', permission: 'results:reopen' },
+  { key: 'reopen', label: 'Reopen', icon: <LockOpenIcon sx={{ fontSize: 18 }} />, color: '#D97706', permission: 'results:reopen' },
 ];
 
-type DialogType = 'preview' | 'save_pdf' | 'print' | 'edit' | 'cancel' | 'special_cancel' | 'service_detail' | 'confirm_verify' | 'email_report' | null;
+type DialogType = 'preview' | 'save_pdf' | 'print' | 'edit' | 'cancel' | 'special_cancel' | 'service_detail' | 'confirm_verify' | 'confirm_dispatch' | 'email_report' | null;
 
 // ─── Helper Functions ───────────────────────────────────────────
 
@@ -179,6 +228,7 @@ function getInputType(param: TestParameter): string {
 
 interface PatientRow {
   id: string;
+  rowKey: string;
   serial: number;
   patientId: string;
   name: string;
@@ -187,6 +237,7 @@ interface PatientRow {
   labNo: string;
   billNo: string;
   billedAt: string;
+  clientId: string | null;
   items: BillItem[];
 }
 
@@ -209,6 +260,12 @@ export default function ResultVerificationPage() {
   const [selectedDepts, setSelectedDepts] = useState<string[]>([]);
   const [textSearch, setTextSearch] = useState('');
   const [searchByLabNo, setSearchByLabNo] = useState(false);
+  const [clients, setClients] = useState<any[]>([]);
+  const [clientFilter, setClientFilter] = useState('');
+  // Workflow stage config from Settings → Lab Workflow. Drives which workflow
+  // buttons (Enter/Verify/Authorize/Dispatch) show on this page so it works in
+  // parallel with the configured workflow (skipped stages hide their buttons).
+  const [workflowStages, setWorkflowStages] = useState<Record<string, any>>({});
 
   // Date range
   const todayBS = useMemo(() => {
@@ -217,11 +274,17 @@ export default function ResultVerificationPage() {
   }, []);
   const [fromDate, setFromDate] = useState(todayBS);
   const [toDate, setToDate] = useState(todayBS);
-  const [searchByDate, setSearchByDate] = useState(false);
-  const [includeDays, setIncludeDays] = useState('');
+  // "Days back" quick-range: 0 = today only, 1 = yesterday→today, 2 = 2 days back→today, ...
+  const [daysBack, setDaysBack] = useState('0');
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Tracks the selected patient across async reloads so the date reload can keep
+  // the selected patient's bills merged in (instead of wiping the working panel).
+  const selectedPatientIdRef = useRef<string | null>(null);
 
   // ── Selection ─────────────────────────────────────────────────
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  // Highlights the exact bill row that was clicked (a patient can span several rows)
+  const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
   const [selectedTests, setSelectedTests] = useState<Set<string>>(new Set());
 
   // ── Dialog State ──────────────────────────────────────────────
@@ -242,6 +305,58 @@ export default function ResultVerificationPage() {
   // ── Batch Edit State (useRef to avoid stale closures) ─────
   const batchQueueRef = useRef<string[]>([]);
   const batchIndexRef = useRef(0);
+
+  // ── Keyboard Navigation for Result Entry ────────────────────
+  // Refs map: paramId → HTMLInputElement for focus management
+  const inputRefsMap = useRef<Map<string, HTMLInputElement>>(new Map());
+
+  /** Register an input element for keyboard navigation */
+  const registerInput = useCallback((paramId: string, el: HTMLInputElement | null) => {
+    if (el) inputRefsMap.current.set(paramId, el);
+    else inputRefsMap.current.delete(paramId);
+  }, []);
+
+  /** Move focus to the next or previous non-heading parameter input */
+  const moveFocus = useCallback((currentParamId: string, direction: 'next' | 'prev') => {
+    // Get the current item's visible params to determine order
+    const item = dialogItem;
+    if (!item) return;
+    const allParams = item.test?.parameters || [];
+    const patientSex = (dialogBill?.patient as any)?.sex || '';
+    const visibleParams = allParams.filter((p: any) =>
+      p.isHeading || isParameterVisibleForSex(p.gender, patientSex)
+    );
+    // Find current index (only non-heading params have inputs)
+    const inputParams = visibleParams.filter((p: any) => !p.isHeading);
+    const currentIdx = inputParams.findIndex((p: any) => p.id === currentParamId);
+    if (currentIdx === -1) return;
+    const targetIdx = direction === 'next' ? currentIdx + 1 : currentIdx - 1;
+    if (targetIdx < 0 || targetIdx >= inputParams.length) return;
+    const targetParam = inputParams[targetIdx];
+    const targetEl = inputRefsMap.current.get(targetParam.id);
+    if (targetEl) {
+      targetEl.focus();
+      targetEl.select();
+    }
+  }, [dialogItem, dialogBill]);
+
+  /** Shared onKeyDown handler for result input fields */
+  const handleResultKeyDown = useCallback((e: React.KeyboardEvent<any>, paramId: string) => {
+    if (e.key === 'Enter' || e.key === '/') {
+      e.preventDefault();
+      moveFocus(paramId, 'next');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveFocus(paramId, 'next');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveFocus(paramId, 'prev');
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      // Allow natural Tab behavior (default browser behavior)
+    } else if (e.key === 'Tab' && e.shiftKey) {
+      // Allow natural Shift+Tab behavior
+    }
+  }, [moveFocus]);
 
   // ── Methods (for resolving method names) ─────────────────────
   const [methods, setMethods] = useState<Record<string, string>>({});
@@ -272,7 +387,33 @@ export default function ResultVerificationPage() {
       (data || []).forEach((m: any) => { if (m.id) map[m.id] = { id: m.id, name: m.name, code: m.code || '' }; });
       setAntibiotics(map);
     }).catch(() => { });
+    clientApi.list().then(({ data }) => setClients(data || [])).catch(() => { });
+    workflowConfigApi.getStages().then(({ data }) => setWorkflowStages(data || {})).catch(() => { });
   }, []);
+
+  /** Active workflow stages (same rule as Settings → Lab Workflow): a stage is
+      active when at least one assigned role is required. Falls back to the full
+      4-step workflow when nothing is configured or the API hasn't loaded yet. */
+  const activeStages = useMemo(() => {
+    const stageKeys = ['entry', 'verification', 'authorization', 'dispatch'];
+    const active = stageKeys.filter(k => (workflowStages[k]?.roles || []).some((r: any) => r.isRequired));
+    return active.length > 0 ? active : stageKeys;
+  }, [workflowStages]);
+
+  /** Whether a result can move to the target status under the active workflow
+      stages (shared/workflow.ts — mirrors the backend state machine so skipped
+      stages shorten the chain this page follows). */
+  const canTransition = useCallback(
+    (from: string | undefined, to: string) => canTransitionToStatus(from, to, activeStages),
+    [activeStages],
+  );
+
+  /** Whether the NEXT step after the current status is the target — decides
+      which advance button (Verify / Authorize / Dispatch) to show. */
+  const canAdvanceTo = useCallback(
+    (from: string | undefined, to: string) => canAdvanceToStatus(from, to, activeStages),
+    [activeStages],
+  );
 
   // ── Culture Findings State ─────────────────────────────────
   const [cultureFindings, setCultureFindings] = useState<any[]>([]);
@@ -288,15 +429,36 @@ export default function ResultVerificationPage() {
     test: true, result: true, unit: true, refRange: true, method: true, flag: true, remarks: true,
   });
 
-  /** Load a small feed of recent bills for the initial patient list */
-  const loadRecentBills = async () => {
+  /** Load bills within the selected billed-date range (defaults to today) */
+  const loadRecentBills = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getBills(1, 20, true);
-      setBills(data);
+      const fromAd = bsToAdDate(fromDate);
+      const toAd = bsToAdDate(toDate);
+      const data = await getBills(1, 200, true, undefined, fromAd, toAd);
+      const billArray: Bill[] = Array.isArray(data) ? data : (data?.data as Bill[]) || [];
+      setBills(prev => {
+        // Keep the selected patient's already-loaded bills merged in so the
+        // working panel survives a date-range change (mirrors loadPatientBills).
+        const pid = selectedPatientIdRef.current;
+        if (pid) {
+          return [
+            ...prev.filter(b => b.patient.id === pid),
+            ...billArray.filter(b => b.patient.id !== pid),
+          ];
+        }
+        return billArray;
+      });
     } catch { /* silent */ }
     finally { setLoading(false); }
-  };
+  }, [fromDate, toDate]);
+
+  // Debounced reload when the date range changes (same as Sample Collection)
+  useEffect(() => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => { loadRecentBills(); }, 350);
+    return () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); };
+  }, [loadRecentBills]);
 
   /** Load a specific patient's bills when clicking a patient row */
   const loadPatientBills = useCallback(async (patientId: string) => {
@@ -326,11 +488,11 @@ export default function ResultVerificationPage() {
     } else {
       await loadRecentBills();
     }
-  }, [selectedPatientId, loadPatientBills]);
+  }, [selectedPatientId, loadPatientBills, loadRecentBills]);
 
   // ── Load Data ──────────────────────────────────────────────────
   useEffect(() => {
-    Promise.all([loadRecentBills(), loadDepartments()]);
+    loadDepartments();
   }, []);
 
   // ── Column Resize State ─────────────────────────────────────
@@ -367,11 +529,12 @@ export default function ResultVerificationPage() {
       for (const item of bill.items) {
         if (item.status === 'pending' || item.status === 'cancelled') continue;
         const patient = bill.patient;
-        const key = patient.id;
+        // One row per unique bill number, so each bill keeps its own tests
+        const key = `${patient.id}|${bill.billNo}`;
         if (!map.has(key)) {
           serial++;
           map.set(key, {
-            id: key, serial,
+            id: patient.id, rowKey: key, serial,
             patientId: patient.patientId,
             name: `${patient.title || ''} ${patient.firstName} ${patient.lastName}`.trim(),
             mobile: patient.mobile,
@@ -379,6 +542,7 @@ export default function ResultVerificationPage() {
             labNo: bill.labNo || '-',
             billNo: bill.billNo,
             billedAt: bill.billedAt,
+            clientId: (patient as any).clientId || null,
             items: [item],
           });
         } else {
@@ -398,6 +562,9 @@ export default function ResultVerificationPage() {
     if (billNoSearch) {
       const q = billNoSearch.toLowerCase();
       result = result.filter(p => p.billNo.toLowerCase().includes(q));
+    }
+    if (clientFilter) {
+      result = result.filter(p => p.clientId === clientFilter);
     }
     if (statusFilter !== 'all') {
       result = result.filter(p =>
@@ -421,7 +588,8 @@ export default function ResultVerificationPage() {
         (searchByLabNo && p.labNo.toLowerCase().includes(q))
       );
     }
-    if (searchByDate && fromDate && toDate) {
+    // Date range is always applied and defaults to today (same as Sample Collection)
+    if (fromDate && toDate) {
       const fromAd = bsToAdDate(fromDate);
       const toAd = bsToAdDate(toDate);
       if (fromAd && toAd) {
@@ -431,31 +599,26 @@ export default function ResultVerificationPage() {
         result = result.filter(p => { const d = new Date(p.billedAt); return d >= from && d <= to; });
       }
     }
-    if (includeDays) {
-      const days = parseInt(includeDays);
-      if (!isNaN(days) && days > 0) {
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - days);
-        result = result.filter(p => new Date(p.billedAt) >= cutoff);
-      }
-    }
     return result;
-  }, [patientRows, patientSearch, billNoSearch, statusFilter, selectedDepts, textSearch, searchByLabNo, searchByDate, fromDate, toDate, includeDays]);
+  }, [patientRows, patientSearch, billNoSearch, clientFilter, statusFilter, selectedDepts, textSearch, searchByLabNo, fromDate, toDate]);
 
   const testSpecs = useMemo(() => {
     if (!selectedPatientId) return [];
-    const patient = filteredPatients.find(p => p.id === selectedPatientId);
-    if (!patient) return [];
-    return patient.items.map((item) => ({
+    // The left list is one row per bill, so a selected patient can span several
+    // rows — aggregate their items so the tests panel keeps showing all bills,
+    // each spec labelled with its own bill number.
+    const rows = filteredPatients.filter(p => p.id === selectedPatientId);
+    if (rows.length === 0) return [];
+    return rows.flatMap((row) => row.items.map((item) => ({
       id: `${item.id}-spec`,
       billItemId: item.id,
-      patientId: patient.patientId,
-      testDate: formatShortDate(item.collectedAt || patient.billedAt),
-      billNo: patient.billNo,
+      patientId: row.patientId,
+      testDate: formatShortDate(item.collectedAt || row.billedAt),
+      billNo: row.billNo,
       testTime: item.collectedAt
         ? new Date(item.collectedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-        : formatShortDate(patient.billedAt),
-      sampleNo: patient.labNo,
+        : formatShortDate(row.billedAt),
+      sampleNo: row.labNo,
       testName: item.test?.name || 'Unknown Test',
       identificationNo: item.test?.department || '-',
       collectedBy: item.collectedBy || '-',
@@ -463,20 +626,30 @@ export default function ResultVerificationPage() {
       verifiedBy: item.specimen?.testResults?.[0]?.verifiedBy || '-',
       status: item.status,
       selected: selectedTests.has(item.id),
-    }));
+    })));
   }, [selectedPatientId, filteredPatients, selectedTests]);
 
   // ── Selection Handlers ─────────────────────────────────────────
 
-  const handleSelectPatient = useCallback((patientId: string) => {
-    const isToggle = selectedPatientId === patientId;
-    setSelectedPatientId(prev => prev === patientId ? null : patientId);
-    setSelectedTests(new Set());
-    // Fetch that patient's bills via dedicated API route
-    if (!isToggle) {
+  const handleSelectPatient = useCallback((patientId: string, rowKey: string) => {
+    // Clicking the same bill row again deselects; clicking another bill row of
+    // the same patient keeps the patient selected and just moves the highlight.
+    if (selectedPatientId === patientId && selectedRowKey === rowKey) {
+      setSelectedPatientId(null);
+      setSelectedRowKey(null);
+      selectedPatientIdRef.current = null;
+      setSelectedTests(new Set());
+      return;
+    }
+    setSelectedRowKey(rowKey);
+    if (selectedPatientId !== patientId) {
+      setSelectedPatientId(patientId);
+      selectedPatientIdRef.current = patientId;
+      setSelectedTests(new Set());
+      // Fetch that patient's bills via dedicated API route
       loadPatientBills(patientId);
     }
-  }, [selectedPatientId, loadPatientBills]);
+  }, [selectedPatientId, selectedRowKey, loadPatientBills]);
 
   const handleToggleTest = useCallback((billItemId: string) => {
     setSelectedTests(prev => {
@@ -491,24 +664,54 @@ export default function ResultVerificationPage() {
     setSelectedTests(new Set(checked ? testSpecs.map(t => t.billItemId) : []));
   }, [testSpecs]);
 
-  const handleDeptToggle = useCallback((deptName: string) => {
-    setSelectedDepts(prev => prev.includes(deptName) ? prev.filter(d => d !== deptName) : [...prev, deptName]);
-  }, []);
-
   const handleClearFilters = useCallback(() => {
     setPatientSearch('');
     setBillNoSearch('');
+    setClientFilter('');
     setStatusFilter('all');
     setSelectedDepts([]);
     setTextSearch('');
     setSearchByLabNo(false);
-    setSearchByDate(false);
     setFromDate(todayBS);
     setToDate(todayBS);
-    setIncludeDays('');
+    setDaysBack('0');
   }, [todayBS]);
 
-  const hasActiveFilters = patientSearch || billNoSearch || statusFilter !== 'all' || selectedDepts.length > 0 || textSearch || searchByLabNo || searchByDate || includeDays;
+  // "N days back → today": updates the From/To BS pickers (which drive the reload).
+  const handleDaysBackChange = useCallback((value: string) => {
+    setDaysBack(value);
+    const n = parseInt(value, 10);
+    if (isNaN(n) || n < 0) return;
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - n);
+    setFromDate(adToBsDate(start) || todayBS);
+    setToDate(adToBsDate(end) || todayBS);
+  }, [todayBS]);
+
+  const handleDeptToggle = useCallback((deptName: string) => {
+    setSelectedDepts(prev => prev.includes(deptName) ? prev.filter(d => d !== deptName) : [...prev, deptName]);
+  }, []);
+
+  const handleDeptSelectAll = useCallback(() => {
+    setSelectedDepts(departments.map(d => d.name));
+  }, [departments]);
+
+  const handleDeptClear = useCallback(() => {
+    setSelectedDepts([]);
+  }, []);
+
+  // Date range is always applied and defaults to today — highlighted only once widened
+  const dateFilterActive = fromDate !== todayBS || toDate !== todayBS;
+
+  const hasActiveFilters = patientSearch || billNoSearch || clientFilter || statusFilter !== 'all' || selectedDepts.length > 0 || textSearch || searchByLabNo || dateFilterActive;
+
+  // Count of active filters (drives the "Filters (N)" label — same signal as the clear-filters icon)
+  const activeFilterCount = [patientSearch, billNoSearch, clientFilter, textSearch, searchByLabNo, statusFilter !== 'all', selectedDepts.length > 0, dateFilterActive].filter(Boolean).length;
+
+  // Per-zone active states (highlight a zone's border/label when its filters are in use)
+  const searchZoneActive = Boolean(patientSearch || billNoSearch || clientFilter || textSearch || searchByLabNo);
+  const dateZoneActive = dateFilterActive;
 
 
   // ── Dialog Helpers ─────────────────────────────────────────────
@@ -830,8 +1033,9 @@ export default function ResultVerificationPage() {
             siteSettings = ss || {};
           } catch { /* no settings configured */ }
 
-          // Department signatories removed — report PDFs render without signature blocks
-          const deptSignatures: any[] = [];
+          // Resolve signature staff from Print Settings → Signatures (assigned users)
+          // Falls back to auto-pick by designation keywords when no positions are assigned.
+          const deptSignatures: any[] = await resolveSignatories(5);
 
           // Build combined results if multiple tests are selected
           if (selectedTests.size > 1) {
@@ -1252,7 +1456,7 @@ export default function ResultVerificationPage() {
         if (!fullItem) { failCount++; continue; }
         // Defense in depth: skip items that can no longer be verified
         // (e.g. already authorized) so one item can't fail the whole batch.
-        if (!canTransitionTo(fullItem.status, 'verified')) { failCount++; continue; }
+        if (!canTransition(fullItem.status, 'verified')) { failCount++; continue; }
 
         const params = fullItem.test?.parameters || [];
         const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
@@ -1284,7 +1488,61 @@ export default function ResultVerificationPage() {
     if (successCount > 0) setSuccessMsg(`${successCount} test(s) verified successfully${failCount > 0 ? ` (${failCount} failed)` : ''}`);
     if (failCount > 0 && successCount === 0) setError(`Failed to verify ${failCount} test(s)`);
     setSelectedTests(new Set());
-  }, [selectedTests, bills, user]);
+  }, [selectedTests, bills, user, canTransition]);
+
+  const handleDispatch = useCallback(async () => {
+    const selectedIds = Array.from(selectedTests);
+    if (selectedIds.length === 0) {
+      setError('Please select tests to dispatch');
+      return;
+    }
+
+    setActionLoading(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const id of selectedIds) {
+      try {
+        const bill = bills.find(b => b.items.some(i => i.id === id));
+        if (!bill) { failCount++; continue; }
+        const billDetail = await getBill(bill.id);
+        const fullItem = billDetail.items.find((i: any) => i.id === id);
+        if (!fullItem) { failCount++; continue; }
+        // Defense in depth: skip items that can no longer be dispatched
+        // (e.g. still verifying) so one item can't fail the whole batch.
+        if (!canTransition(fullItem.status, 'dispatched')) { failCount++; continue; }
+
+        const params = fullItem.test?.parameters || [];
+        const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+        const results = params
+          .filter((p: TestParameter) => !p.isHeading)
+          .map((p: TestParameter) => {
+            const existingPr = prs.find((pr: any) => pr.parameterId === p.id);
+            return {
+              parameterId: p.id,
+              value: existingPr?.value || '',
+              isAbnormal: false,
+              remarks: existingPr?.remarks || null,
+            };
+          });
+
+        await upsertResult(id, {
+          status: 'dispatched',
+          results,
+          performedBy: user?.name || 'System',
+        });
+        successCount++;
+      } catch {
+        failCount++;
+      }
+    }
+
+    await refreshAfterSave();
+    setActionLoading(false);
+    if (successCount > 0) setSuccessMsg(`${successCount} test(s) dispatched successfully${failCount > 0 ? ` (${failCount} failed)` : ''}`);
+    if (failCount > 0 && successCount === 0) setError(`Failed to dispatch ${failCount} test(s)`);
+    setSelectedTests(new Set());
+  }, [selectedTests, bills, user, refreshAfterSave, canTransition]);
 
   const handleCancelTest = useCallback(async () => {
     if (!dialogItem || !cancelReason.trim()) return;
@@ -1329,7 +1587,7 @@ export default function ResultVerificationPage() {
         // Skip items that cannot move to the target status (e.g. a DISPATCHED
         // report cannot be re-authorized) — save the rest instead of failing
         // the whole batch. The backend enforces this too.
-        const eligible = editItems.filter(item => canTransitionTo(item.status, targetStatus));
+        const eligible = editItems.filter(item => canTransition(item.status, targetStatus));
         const skippedCount = editItems.length - eligible.length;
         if (eligible.length === 0) {
           setActionLoading(false);
@@ -1413,19 +1671,19 @@ export default function ResultVerificationPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [editItems, editValues, editRemarks, editCultureFindings, dialogItem, resultValues, resultRemarks, cultureFindings, user, refreshAfterSave, closeDialog]);
+  }, [editItems, editValues, editRemarks, editCultureFindings, dialogItem, resultValues, resultRemarks, cultureFindings, user, refreshAfterSave, closeDialog, canTransition]);
 
   // ── Action Button Dispatcher ──────────────────────────────────
 
   const handleActionButton = useCallback(async (key: string) => {
     // Require at least one selected test for most actions
-    if (['preview', 'edit', 'verify', 'authorize', 'cancel', 'detail', 'pdf', 'special_cancel', 'email', 'sms', 'print', 'reopen'].includes(key) && selectedTests.size === 0) {
+    if (['preview', 'edit', 'verify', 'authorize', 'dispatch', 'cancel', 'detail', 'pdf', 'special_cancel', 'email', 'sms', 'print', 'reopen'].includes(key) && selectedTests.size === 0) {
       setError('Please select at least one test from the table');
       return;
     }
 
     // For multi-select batch actions, all selected tests must have the same status
-    if (selectedTests.size > 1 && ['preview', 'edit', 'verify', 'authorize', 'reopen'].includes(key)) {
+    if (selectedTests.size > 1 && ['preview', 'edit', 'verify', 'authorize', 'dispatch', 'reopen'].includes(key)) {
       const selectedStatuses = new Set<string>();
       for (const bill of bills) {
         for (const item of bill.items) {
@@ -1454,7 +1712,7 @@ export default function ResultVerificationPage() {
         let blockedStatuses: string[] = [];
         for (const bill of bills) {
           for (const item of bill.items) {
-            if (selectedTests.has(item.id) && !canTransitionTo(item.status, 'verified')) {
+            if (selectedTests.has(item.id) && !canTransition(item.status, 'verified')) {
               blockedStatuses.push(item.status);
             }
           }
@@ -1481,7 +1739,7 @@ export default function ResultVerificationPage() {
         let blockedStatuses: string[] = [];
         for (const bill of bills) {
           for (const item of bill.items) {
-            if (selectedTests.has(item.id) && !canTransitionTo(item.status, 'authorized')) {
+            if (selectedTests.has(item.id) && !canTransition(item.status, 'authorized')) {
               blockedStatuses.push(item.status);
             }
           }
@@ -1494,6 +1752,27 @@ export default function ResultVerificationPage() {
           return;
         }
         await openDialog('edit');
+        break;
+      }
+      case 'dispatch': {
+        // Only authorized results can be dispatched (already-dispatched reports
+        // may be re-dispatched). A report below authorization cannot jump ahead.
+        const blockedStatuses: string[] = [];
+        for (const bill of bills) {
+          for (const item of bill.items) {
+            if (selectedTests.has(item.id) && !canTransition(item.status, 'dispatched')) {
+              blockedStatuses.push(item.status);
+            }
+          }
+        }
+        if (blockedStatuses.length > 0) {
+          const labels = Array.from(new Set(blockedStatuses))
+            .map(s => STATUS_CONFIG[s]?.label || s)
+            .join(', ');
+          setError(`Cannot dispatch: one or more selected tests are not eligible ("${labels}"). Only authorized results can be dispatched.`);
+          return;
+        }
+        setDialogType('confirm_dispatch');
         break;
       }
       case 'pdf':
@@ -1585,14 +1864,14 @@ export default function ResultVerificationPage() {
         setSuccessMsg('📱 SMS functionality coming soon');
         break;
       case 'reopen': {
-        // Supervisor override: only authorized or dispatched reports can be reopened.
+        // Supervisor override: only verified, authorized or dispatched reports can be reopened.
         let blockedStatuses: string[] = [];
         let ids: string[] = [];
         for (const bill of bills) {
           for (const item of bill.items) {
             if (selectedTests.has(item.id)) {
               ids.push(item.id);
-              if (!['authorized', 'dispatched'].includes(item.status)) {
+              if (!['verified', 'authorized', 'dispatched'].includes(item.status)) {
                 blockedStatuses.push(item.status);
               }
             }
@@ -1602,7 +1881,7 @@ export default function ResultVerificationPage() {
           const labels = Array.from(new Set(blockedStatuses))
             .map(s => STATUS_CONFIG[s]?.label || s)
             .join(', ');
-          setError(`Cannot reopen: one or more selected tests are not eligible ("${labels}"). Only authorized or dispatched reports can be reopened for editing.`);
+          setError(`Cannot reopen: one or more selected tests are not eligible ("${labels}"). Only verified, authorized or dispatched reports can be reopened for editing.`);
           return;
         }
         if (ids.length === 0) return;
@@ -1626,7 +1905,7 @@ export default function ResultVerificationPage() {
       default:
         break;
     }
-  }, [selectedTests, openDialog, bills, refreshAfterSave]);
+  }, [selectedTests, openDialog, bills, refreshAfterSave, canTransition]);
 
   // ── Status Color Helper ────────────────────────────────────────
 
@@ -1644,11 +1923,6 @@ export default function ResultVerificationPage() {
   };
 
   // ── Styles ─────────────────────────────────────────────────────
-
-  const sectionTitleSx = {
-    fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase' as const,
-    letterSpacing: '0.06em', color: theme.palette.text.secondary, mb: 0.5,
-  };
 
   const actionBtnSx = (color: string) => ({
     textTransform: 'none' as const, fontWeight: 600, fontSize: '0.625rem',
@@ -1697,144 +1971,233 @@ export default function ResultVerificationPage() {
   // ── Render ─────────────────────────────────────────────────────
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-
-      {/* ═══════════════════ MAIN LAYOUT ══════════════════════ */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '175px 1fr' }, gap: 1, flex: 1, minHeight: 0 }}>
-
-        {/* ── LEFT PANEL ───────────────────────────────────── */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, overflow: 'auto' }}>
-          {/* Search & Status */}
-          <Card sx={{ borderRadius: 1.5 }} variant="outlined">
-            <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 } }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography sx={{ ...sectionTitleSx, mb: 0 }}>Search & Filter</Typography>
-                {hasActiveFilters && (
-                  <Tooltip title="Clear all filters">
-                    <FilterListOffIcon
-                      onClick={handleClearFilters}
-                      sx={{
-                        fontSize: 13, cursor: 'pointer',
-                        color: theme.palette.primary.main,
-                        '&:hover': { color: theme.palette.primary.dark },
-                        transition: 'color 0.15s ease',
-                      }}
-                    />
-                  </Tooltip>
-                )}
-              </Box>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>      {/* ═══════════════════ FILTER PANEL ══════════════════════ */}
+      <Card variant="outlined" sx={{ borderRadius: 1.5, flexShrink: 0, overflow: 'hidden' }}>
+        <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 }, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          {/* Row 1 — Search | Date */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'stretch' }}>
+            {/* ── SEARCH ZONE ── */}
+            <FilterZone
+              icon={<PersonSearchIcon sx={{ fontSize: 13, color: theme.palette.primary.main }} />}
+              label="Search"
+              active={searchZoneActive}
+              minWidth={460}
+              flex={1.6}
+            >
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
                 <TextField size="small" placeholder="Patient..." value={patientSearch}
                   onChange={(e) => setPatientSearch(e.target.value)}
-                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 13, color: theme.palette.text.disabled }} /></InputAdornment> } }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><PersonSearchIcon sx={{ fontSize: 14, color: theme.palette.text.disabled }} /></InputAdornment> } }}
+                  sx={{ flex: '1 1 150px', minWidth: 140, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
+
                 <TextField size="small" placeholder="Bill No..." value={billNoSearch}
                   onChange={(e) => setBillNoSearch(e.target.value)}
-                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 13, color: theme.palette.text.disabled }} /></InputAdornment> } }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><ReceiptLongIcon sx={{ fontSize: 14, color: theme.palette.text.disabled }} /></InputAdornment> } }}
+                  sx={{ flex: '1 1 130px', minWidth: 120, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
+
+                <FormControl size="small" sx={{ flex: '1 1 160px', minWidth: 150, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }}>
+                  <Select
+                    value={clientFilter}
+                    onChange={(e) => setClientFilter(e.target.value as string)}
+                    displayEmpty
+                    renderValue={(v) => v
+                      ? clients.find((c) => c.id === v)?.name || ''
+                      : <Typography component="span" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>All Clients</Typography>}
+                  >
+                    <MenuItem value=""><em>All Clients</em></MenuItem>
+                    {clients.filter((c) => c.isActive !== false).map((c) => (
+                      <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <TextField size="small" placeholder="Search tests..." value={textSearch}
+                  onChange={(e) => setTextSearch(e.target.value)}
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><ScienceIcon sx={{ fontSize: 14, color: theme.palette.text.disabled }} /></InputAdornment> } }}
+                  sx={{ flex: '1 1 150px', minWidth: 140, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
+
+                <FormControlLabel
+                  label={<Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 500 }}>Lab No</Typography>}
+                  control={<Checkbox size="small" checked={searchByLabNo} onChange={(e) => setSearchByLabNo(e.target.checked)} sx={{ '&.Mui-checked': { color: theme.palette.primary.main }, p: 0.1 }} />}
+                  sx={{ m: 0 }} />
               </Box>
-            </CardContent>
-          </Card>
+            </FilterZone>
 
-          {/* Text Search */}
-          <Card sx={{ borderRadius: 1.5 }} variant="outlined">
-            <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 } }}>
-              <Typography sx={{ ...sectionTitleSx, mb: 0.25 }}>Text Search</Typography>
-              <TextField size="small" placeholder="Search..." value={textSearch}
-                onChange={(e) => setTextSearch(e.target.value)} fullWidth
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
-              <FormControlLabel label="By Lab No"
-                control={<Checkbox size="small" checked={searchByLabNo} onChange={(e) => setSearchByLabNo(e.target.checked)} sx={{ '&.Mui-checked': { color: theme.palette.primary.main }, p: 0.25 }} />}
-                sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.625rem' }, mt: 0, ml: 0 }} />
-            </CardContent>
-          </Card>
+            {/* ── DATE ZONE ── */}
+            <FilterZone
+              icon={<CalendarMonthIcon sx={{ fontSize: 13, color: theme.palette.primary.main }} />}
+              label="Date Range"
+              active={dateZoneActive}
+              minWidth={400}
+              flex={1}
+            >
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, flex: '1 1 170px', minWidth: 155 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem', whiteSpace: 'nowrap' }}>From</Typography>
+                  <Box sx={{ flex: 1, minWidth: 130 }}><NepaliDatePicker value={fromDate} onChange={setFromDate} size="small" fullWidth /></Box>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, flex: '1 1 170px', minWidth: 155 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem', whiteSpace: 'nowrap' }}>To</Typography>
+                  <Box sx={{ flex: 1, minWidth: 130 }}><NepaliDatePicker value={toDate} onChange={setToDate} size="small" fullWidth /></Box>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem', whiteSpace: 'nowrap' }}>Days back</Typography>
+                  <TextField
+                    type="number" size="small" value={daysBack}
+                    onChange={(e) => handleDaysBackChange(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
+                    onFocus={(e) => e.target.select()}
+                    slotProps={{ htmlInput: { min: 0, max: 365, style: { textAlign: 'center' } } }}
+                    sx={{
+                      width: 84,
+                      flexShrink: 0,
+                      '& .MuiOutlinedInput-root': { borderRadius: 1.25, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' },
+                      '& input[type="number"]::-webkit-outer-spin-button, & input[type="number"]::-webkit-inner-spin-button': { WebkitAppearance: 'none', margin: 0 },
+                      '& input[type="number"]': { MozAppearance: 'textfield' },
+                    }}
+                  />
+                </Box>
+              </Box>
+            </FilterZone>
+          </Box>
 
-          {/* Status Filters */}
-          <Card sx={{ borderRadius: 1.5 }} variant="outlined">
-            <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 } }}>
-              <Typography sx={{ ...sectionTitleSx, mb: 0.25 }}>Status</Typography>
-              <FormControl component="fieldset" size="small">
-                <RadioGroup value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ gap: 0 }}>
+          {/* Row 2 — Status | Departments */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'stretch' }}>
+            {/* ── STATUS ZONE ── */}
+            <FilterZone
+              icon={<TrafficIcon sx={{ fontSize: 13, color: theme.palette.primary.main }} />}
+              label="Status"
+              active={statusFilter !== 'all'}
+              minWidth={340}
+              flex={1.1}
+            >
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.05, alignItems: 'center' }}>
+                <RadioGroup
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  sx={{ display: 'contents' }}
+                >
                   {STATUS_FILTERS.map((sf) => (
-                    <FormControlLabel key={sf.value} value={sf.value} label={sf.label}
-                      control={<Radio size="small" sx={{ py: 0, '&.Mui-checked': { color: theme.palette.primary.main } }} />}
-                      sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.6875rem', fontWeight: statusFilter === sf.value ? 600 : 400 } }} />
+                    <FormControlLabel
+                      key={sf.value}
+                      value={sf.value}
+                      label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                        <Box sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: getStatusDot(sf.value), flexShrink: 0 }} />
+                        {sf.label}
+                      </Box>}
+                      control={<Radio size="small" sx={{ p: 0, '&.Mui-checked': { color: theme.palette.primary.main } }} />}
+                      sx={{ m: 0, mr: 0.15, '& .MuiFormControlLabel-label': { fontSize: '0.625rem', fontWeight: statusFilter === sf.value ? 600 : 400 } }}
+                    />
                   ))}
                 </RadioGroup>
-              </FormControl>
-            </CardContent>
-          </Card>
-
-          {/* Departments */}
-          <Card variant="outlined" sx={{ borderRadius: 1.5, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 }, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-              <Typography sx={{ ...sectionTitleSx, mb: 0.25 }}>Departments</Typography>
-              <Box sx={{ overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                {departments.length === 0 ? (
-                  <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', textAlign: 'center', py: 1 }}>No departments</Typography>
-                ) : departments.map((dept) => (
-                  <FormControlLabel key={dept.id} label={dept.name}
-                    control={<Checkbox size="small" checked={selectedDepts.includes(dept.name)} onChange={() => handleDeptToggle(dept.name)} sx={{ py: 0, '&.Mui-checked': { color: theme.palette.primary.main } }} />}
-                    sx={{ width: '100%', '& .MuiFormControlLabel-label': { fontSize: '0.6875rem' } }} />
-                ))}
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
+            </FilterZone>
 
-        {/* ── RIGHT PANEL ──────────────────────────────────── */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
-
-          {/* ── Date Range & Actions (merged) ─────────────── */}
-          <Box sx={{
-            display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center',
-            p: 1, borderRadius: 2,
-            bgcolor: isDark ? 'rgba(30,58,95,0.12)' : '#F0F4F8',
-            border: '1px solid', borderColor: isDark ? 'rgba(30,58,95,0.3)' : '#E2E8F0',
-          }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem' }}>From</Typography>
-              <Box sx={{ width: 95 }}><NepaliDatePicker value={fromDate} onChange={setFromDate} size="small" /></Box>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem' }}>To</Typography>
-              <Box sx={{ width: 95 }}><NepaliDatePicker value={toDate} onChange={setToDate} size="small" /></Box>
-            </Box>
-            <FormControlLabel label={<Typography variant="caption" sx={{ fontSize: '0.625rem', fontWeight: 500 }}>Date</Typography>}
-              control={<Checkbox size="small" checked={searchByDate} onChange={(e) => setSearchByDate(e.target.checked)} sx={{ '&.Mui-checked': { color: theme.palette.primary.main }, p: 0.25 }} />} sx={{ mr: 0 }} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem' }}>&gt;</Typography>
-              <TextField type="number" size="small" value={includeDays} onChange={(e) => setIncludeDays(e.target.value)} onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }} placeholder="0"
-                sx={{ width: 50, '& .MuiOutlinedInput-root': { borderRadius: 1.5, fontSize: '0.6875rem', bgcolor: isDark ? theme.palette.background.default : '#FFFFFF' } }} />
-              <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.625rem' }}>days</Typography>
-            </Box>
-            <Button variant="outlined" size="small" onClick={refreshAfterSave} sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 1, py: 0.25 }}><RefreshIcon sx={{ fontSize: 14 }} /></Button>
-            <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
-            {/* Primary Actions Row: Preview, Edit, Verify, Authorize, Dispatch */}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-              {PRIMARY_ACTIONS
-                .filter(btn => !btn.permission || user?.permissions?.includes(btn.permission))
-                .map((btn) => (
-                  <Tooltip key={btn.key} title={btn.label}>
-                    <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
-                      sx={actionBtnSx(btn.color)}>{btn.label}</Button>
-                  </Tooltip>
-                ))}
-            </Box>
-            <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
-            {/* Secondary Actions Row: Print, Cancel, PDF, Email, SMS, Detail, Special Cancel */}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-              {SECONDARY_ACTIONS
-                .filter(btn => !btn.permission || user?.permissions?.includes(btn.permission))
-                .map((btn) => (
-                  <Tooltip key={btn.key} title={btn.label}>
-                    <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
-                      sx={actionBtnSx(btn.color)}>{btn.label}</Button>
-                  </Tooltip>
-                ))}
-            </Box>
-
+            {/* ── DEPARTMENTS ZONE ── */}
+            <FilterZone
+              icon={<CategoryIcon sx={{ fontSize: 13, color: theme.palette.primary.main }} />}
+              label="Departments"
+              active={selectedDepts.length > 0}
+              minWidth={320}
+              flex={1.4}
+              right={departments.length > 0 ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                  {selectedDepts.length > 0 && (
+                    <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.5625rem', fontWeight: 600, mr: 0.5 }}>
+                      {selectedDepts.length}/{departments.length}
+                    </Typography>
+                  )}
+                  <Button size="small" onClick={handleDeptSelectAll} sx={{ fontSize: '0.5625rem', textTransform: 'none', fontWeight: 600, minWidth: 0, px: 0.5, color: theme.palette.primary.main }}>All</Button>
+                  <Button size="small" onClick={handleDeptClear} sx={{ fontSize: '0.5625rem', textTransform: 'none', fontWeight: 600, minWidth: 0, px: 0.5, color: theme.palette.text.secondary }}>Clear</Button>
+                </Box>
+              ) : undefined}
+            >
+              {departments.length === 0 ? (
+                <Typography variant="caption" sx={{ color: theme.palette.text.disabled }}>No departments configured</Typography>
+              ) : (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.05, alignItems: 'center', maxHeight: 88, overflowY: 'auto' }}>
+                  {departments.map((dept) => (
+                    <FormControlLabel
+                      key={dept.id}
+                      label={dept.name}
+                      control={<Checkbox size="small" checked={selectedDepts.includes(dept.name)} onChange={() => handleDeptToggle(dept.name)} sx={{ p: 0, '&.Mui-checked': { color: theme.palette.primary.main } }} />}
+                      sx={{ m: 0, mr: 0.1, '& .MuiFormControlLabel-label': { fontSize: '0.625rem' } }}
+                    />
+                  ))}
+                </Box>
+              )}
+            </FilterZone>
           </Box>
+        </CardContent>
+      </Card>
+
+      {/* ═══════════════════ ACTIONS BAR ════════════════════════ */}
+      <Box sx={{
+        display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center',
+        p: 1, borderRadius: 2,
+        bgcolor: isDark ? 'rgba(30,58,95,0.12)' : '#F0F4F8',
+        border: '1px solid', borderColor: isDark ? 'rgba(30,58,95,0.3)' : '#E2E8F0',
+      }}>
+        <Button variant="outlined" size="small" onClick={refreshAfterSave} sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 1, py: 0.25 }}><RefreshIcon sx={{ fontSize: 14 }} /></Button>
+
+        {/* Active-filter count + clear-all — stay on the left next to Refresh */}
+        {activeFilterCount > 0 && (
+          <Chip label={`${activeFilterCount} active`} size="small"
+            sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, bgcolor: theme.palette.primary.main + '15', color: theme.palette.primary.main }} />
+        )}
+        {hasActiveFilters && (
+          <Tooltip title="Clear all filters">
+            <IconButton size="small" onClick={handleClearFilters} sx={{ color: theme.palette.primary.main, '&:hover': { bgcolor: theme.palette.primary.main + '15' } }}>
+              <FilterListOffIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {/* Push the action buttons to the right side of the bar */}
+        <Box sx={{ flex: 1 }} />
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
+        {/* Primary Actions Row: Preview, Edit, Verify, Authorize — right-aligned */}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
+          {PRIMARY_ACTIONS
+            .filter(btn => {
+              if (btn.permission && !user?.permissions?.includes(btn.permission)) return false;
+              // Workflow-config gating — hide buttons whose stage is disabled in
+              // Settings → Lab Workflow so this page works in parallel with it.
+              const stageGate: Record<string, string> = { edit: 'entry', verify: 'verification', authorize: 'authorization', dispatch: 'dispatch' };
+              const stage = stageGate[btn.key];
+              return !stage || activeStages.includes(stage);
+            })
+            .map((btn) => (
+              <Tooltip key={btn.key} title={btn.label}>
+                <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
+                  sx={actionBtnSx(btn.color)}>{btn.label}</Button>
+              </Tooltip>
+            ))}
+        </Box>
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
+        {/* Secondary Actions Row: Print, Cancel, PDF, Email, SMS, Detail, Special Cancel — right-aligned */}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
+          {SECONDARY_ACTIONS
+            .filter(btn => {
+              if (!btn.permission) return true;
+              // Reopen is also available to the controller override role
+              if (btn.key === 'reopen') {
+                return user?.permissions?.includes('results:reopen') || user?.permissions?.includes('results:edit_locked');
+              }
+              return user?.permissions?.includes(btn.permission);
+            })
+            .map((btn) => (
+              <Tooltip key={btn.key} title={btn.label}>
+                <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
+                  sx={actionBtnSx(btn.color)}>{btn.label}</Button>
+              </Tooltip>
+            ))}
+        </Box>
+      </Box>
+
+      {/* ═══════════════════ MAIN CONTENT ══════════════════════ */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minHeight: 0 }}>
 
           {/* ── Split Tables ───────────────────────────────── */}
           {loading ? (
@@ -1849,7 +2212,7 @@ export default function ResultVerificationPage() {
               {/* Patient List Table */}
               <Card variant="outlined" sx={{ borderRadius: 1.5, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                 <Box sx={{ px: 1, py: 0.5, borderBottom: '1px solid', borderColor: theme.palette.divider, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, color: theme.palette.text.primary }}>Patients</Typography>
+                  <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, color: theme.palette.text.primary }}>Patients / Bills</Typography>
                   <Chip label={`${filteredPatients.length}`} size="small"
                     sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, bgcolor: theme.palette.primary.main + '15', color: theme.palette.primary.main }} />
                 </Box>
@@ -1860,20 +2223,26 @@ export default function ResultVerificationPage() {
                         <TableCell sx={thSx}>#</TableCell>
                         <TableCell sx={thSx}>ID</TableCell>
                         <TableCell sx={thSx}>Name</TableCell>
+                        <TableCell sx={thSx}>Bill No</TableCell>
+                        <TableCell sx={thSx}>Lab No</TableCell>
                         <TableCell sx={thSx}>Mobile</TableCell>
                         <TableCell sx={thSx}>Age/Sex</TableCell>
-                        <TableCell sx={thSx}>Lab No</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {filteredPatients.length === 0 ? (
-                        <TableRow><TableCell colSpan={6} sx={{ textAlign: 'center', py: 4 }}>
+                        <TableRow><TableCell colSpan={7} sx={{ textAlign: 'center', py: 4 }}>
                           <Typography variant="body2" sx={{ color: theme.palette.text.disabled }}>No patients match your filters</Typography>
+                          {!hasActiveFilters && (
+                            <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', mt: 0.5 }}>
+                              No results for this date range — try widening it via the Days back field
+                            </Typography>
+                          )}
                         </TableCell></TableRow>
                       ) : filteredPatients.map((patient, idx) => {
-                        const isSel = selectedPatientId === patient.id;
+                        const isSel = selectedRowKey === patient.rowKey;
                         return (
-                          <TableRow key={patient.id} hover onClick={() => handleSelectPatient(patient.id)}
+                          <TableRow key={patient.rowKey} hover onClick={() => handleSelectPatient(patient.id, patient.rowKey)}
                             sx={{
                               cursor: 'pointer',
                               bgcolor: isSel ? (isDark ? 'rgba(30,58,95,0.3)' : theme.palette.primary.main + '12') : idx % 2 === 1 ? (isDark ? 'rgba(255,255,255,0.02)' : '#FAFBFC') : 'transparent',
@@ -1890,13 +2259,16 @@ export default function ResultVerificationPage() {
                               <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: theme.palette.text.primary }}>{patient.name}</Typography>
                             </TableCell>
                             <TableCell sx={tdSx}>
+                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: theme.palette.text.secondary }}>{patient.billNo}</Typography>
+                            </TableCell>
+                            <TableCell sx={tdSx}>
+                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#34D399' : '#0F766E' }}>{patient.labNo}</Typography>
+                            </TableCell>
+                            <TableCell sx={tdSx}>
                               <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.secondary }}>{patient.mobile}</Typography>
                             </TableCell>
                             <TableCell sx={tdSx}>
                               <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.secondary }}>{patient.ageSex}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#34D399' : '#0F766E' }}>{patient.labNo}</Typography>
                             </TableCell>
                           </TableRow>
                         );
@@ -1993,7 +2365,6 @@ export default function ResultVerificationPage() {
               </Card>
             </Box>
           )}
-        </Box>
       </Box>
 
       {/* ═══════════════════ DIALOGS ══════════════════════════ */}
@@ -2165,7 +2536,17 @@ export default function ResultVerificationPage() {
 
       {/* ── Edit Dialog (Editable ParameterGrid) — ALL items at once ── */}
       <Dialog open={dialogType === 'edit'} onClose={() => { if (!actionLoading) closeDialog(); }} maxWidth={false} fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 2.5, m: 1, width: 'calc(100vw - 16px)', height: 'calc(100vh - 16px)', overflow: 'hidden' } } }}>
+        onKeyDown={(e) => {
+          // Ctrl+Enter → save and close
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            if (actionLoading) return;
+            const s = dialogItem?.status || 'collected';
+            const target = ['collected', 'pending'].includes(s) ? 'completed' : s;
+            handleSaveResult(target);
+          }
+        }}
+        slotProps={{ paper: { sx: { borderRadius: 0, m: 0, width: '100vw', maxWidth: '100vw', height: '100vh', maxHeight: '100vh', overflow: 'hidden' } } }}>
         {dialogBill && (
           <>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 1.5, borderBottom: '1px solid', borderColor: theme.palette.divider, flexShrink: 0 }}>
@@ -2304,15 +2685,21 @@ export default function ResultVerificationPage() {
                                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: isDark ? theme.palette.background.default : 'white', fontSize: '0.8125rem' } }}
                                       renderInput={(params) =>
                                         <TextField {...params} placeholder="Select or type..."
+                                          onKeyDown={(e) => handleResultKeyDown(e, param.id)}
+                                          inputRef={(el) => registerInput(param.id, el)}
                                           sx={{ '& .MuiOutlinedInput-root': { '& fieldset': { borderColor } } }} />
                                       } />
                                   ) : inputType === 'textarea' ? (
-                                    <TextField size="small" value={value} onChange={(e) => (editItems.length > 0 ? handleEditValueChange(item.id, param.id, e.target.value) : handleValueChange(param.id, e.target.value))}
+                                    <TextField size="small" value={value} onChange={(e) => handleValueChange(param.id, e.target.value)}
+                                      onKeyDown={(e) => handleResultKeyDown(e as any, param.id)}
+                                      inputRef={(el) => registerInput(param.id, el)}
                                       fullWidth multiline minRows={1} maxRows={3} placeholder="Enter..."
                                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: isDark ? theme.palette.background.default : 'white', fontSize: '0.8125rem', '& fieldset': { borderColor } } }} />
                                   ) : (
                                     <TextField size="small" type={inputType === 'number' ? 'number' : 'text'} value={value}
-                                      onChange={(e) => (editItems.length > 0 ? handleEditValueChange(item.id, param.id, e.target.value) : handleValueChange(param.id, e.target.value))}
+                                      onChange={(e) => handleValueChange(param.id, e.target.value)}
+                                      onKeyDown={(e) => handleResultKeyDown(e, param.id)}
+                                      inputRef={(el) => registerInput(param.id, el)}
                                       fullWidth placeholder={inputType === 'number' ? '0.0' : 'Enter...'}
                                       helperText={
                                         param.referenceRange
@@ -2328,7 +2715,14 @@ export default function ResultVerificationPage() {
                                           fontWeight: isAbnormal ? 700 : 400,
                                         },
                                       }}
-                                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: isDark ? theme.palette.background.default : 'white', fontSize: '0.8125rem', '& fieldset': { borderColor } } }}
+                                      sx={{
+                                        '& .MuiOutlinedInput-root': {
+                                          borderRadius: 1.5, bgcolor: isDark ? theme.palette.background.default : 'white', fontSize: '0.8125rem', '& fieldset': { borderColor },
+                                          /* Hide the native up/down spinner arrows on numeric result fields */
+                                          '& input[type="number"]::-webkit-outer-spin-button, & input[type="number"]::-webkit-inner-spin-button': { WebkitAppearance: 'none', margin: 0 },
+                                          '& input[type="number"]': { MozAppearance: 'textfield' },
+                                        },
+                                      }}
                                       slotProps={{
                                         input: {
                                           sx: { fontWeight: isCritical ? 800 : isAbnormal ? 700 : 400, color: isCritical ? '#991B1B' : isAbnormal ? '#92400E' : 'inherit', pr: 0.5 },
@@ -2528,33 +2922,55 @@ export default function ResultVerificationPage() {
             <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid', borderColor: theme.palette.divider, justifyContent: 'space-between' }}>
               <Button size="small" onClick={closeDialog} disabled={actionLoading} sx={{ color: theme.palette.text.secondary, textTransform: 'none', fontSize: '0.75rem' }}>Cancel</Button>
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                {/* Always-visible Save button — advances from 'collected' to 'completed' so Verify appears next */}
-                <Button size="small" variant="outlined"
-                  startIcon={actionLoading ? <CircularProgress size={12} /> : <SaveIcon sx={{ fontSize: 14 }} />}
-                  onClick={() => {
-                    const s = dialogItem?.status || 'collected';
-                    // If not yet entered, save advances to 'completed' so workflow continues
-                    const target = ['collected', 'pending'].includes(s) ? 'completed' : s;
-                    handleSaveResult(target);
-                  }} disabled={actionLoading}
-                  sx={{
-                    textTransform: 'none', fontWeight: 600, borderRadius: 1.5, px: 1.5, fontSize: '0.75rem',
-                    borderColor: theme.palette.divider, color: theme.palette.text.secondary,
-                    '&:hover': { borderColor: theme.palette.text.primary, bgcolor: 'rgba(0,0,0,0.03)' },
-                  }}>
-                  Save
-                </Button>
+                {/* Save works while the report is at the entry stage, or — with the
+                    "results:edit_locked" (controller) permission — for locked reports
+                    (verified/authorized/dispatched), which are saved in place. */}
+                {(() => {
+                  const items = editItems.length > 0 ? editItems : (dialogItem ? [dialogItem] : []);
+                  const entryStages = ['collected', 'pending', 'result_entered', 'completed'];
+                  const lockedStages = ['verified', 'authorized', 'dispatched'];
+                  const allEntry = items.length > 0 && items.every(it => entryStages.includes(it.status));
+                  // Controller override: edit a locked report in place (all items at the same locked status)
+                  const canEditLocked = user?.permissions?.includes('results:edit_locked') || false;
+                  const allLockedSame = items.length > 0 && lockedStages.includes(items[0].status) && items.every(it => it.status === items[0].status);
+                  return allEntry || (canEditLocked && allLockedSame);
+                })() ? (
+                  <Tooltip title="Ctrl+Enter" arrow placement="bottom">
+                    <Button size="small" variant="outlined"
+                      startIcon={actionLoading ? <CircularProgress size={12} /> : <SaveIcon sx={{ fontSize: 14 }} />}
+                      onClick={() => {
+                        const s = dialogItem?.status || 'collected';
+                        const target = ['collected', 'pending'].includes(s) ? 'completed' : s;
+                        handleSaveResult(target);
+                      }} disabled={actionLoading}
+                      sx={{
+                        textTransform: 'none', fontWeight: 600, borderRadius: 1.5, px: 1.5, fontSize: '0.75rem',
+                        borderColor: theme.palette.divider, color: theme.palette.text.secondary,
+                        '&:hover': { borderColor: theme.palette.text.primary, bgcolor: 'rgba(0,0,0,0.03)' },
+                      }}>
+                      Save
+                    </Button>
+                  </Tooltip>
+                ) : (
+                  <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.625rem', mr: 0.5 }}>
+                    Locked after verification — use Reopen to edit
+                  </Typography>
+                )}
                 {(() => {
                   const cs = dialogItem?.status || 'collected';
+                  const stageActive = (k: string) => activeStages.includes(k);
                   const actions = [
                     // 'Enter' only when status is 'collected' (not yet entered)
-                    { label: 'Enter', status: 'completed', variant: 'contained' as const, color: theme.palette.primary.main, show: cs === 'collected' && user?.permissions?.includes('results:entry') },
-                    // 'Verify' only after results have been entered
-                    { label: 'Verify', status: 'verified', variant: 'outlined' as const, color: '#0F766E', show: ['result_entered', 'completed'].includes(cs) && user?.permissions?.includes('results:verify') },
-                    // 'Authorize' only after verified
-                    { label: 'Authorize', status: 'authorized', variant: 'outlined' as const, color: '#7C3AED', show: cs === 'verified' && user?.permissions?.includes('results:authorize') },
-                    // 'Reopen' — supervisor override for authorized reports; entry or reopen role can reopen dispatched
-                    { label: 'Reopen', status: 'reopen', variant: 'outlined' as const, color: '#D97706', show: (cs === 'authorized' && user?.permissions?.includes('results:reopen')) || (cs === 'dispatched' && (user?.permissions?.includes('results:entry') || user?.permissions?.includes('results:reopen'))) },
+                    { label: 'Enter', status: 'completed', variant: 'contained' as const, color: theme.palette.primary.main, show: cs === 'collected' && user?.permissions?.includes('results:entry') && stageActive('entry') },
+                    // 'Verify' only after results have been entered (and Verification is enabled in the workflow)
+                    // 'Verify' only when verification is the next step (skipped stages shorten the chain)
+                    { label: 'Verify', status: 'verified', variant: 'outlined' as const, color: '#0F766E', show: canAdvanceTo(cs, 'verified') && user?.permissions?.includes('results:verify') && stageActive('verification') },
+                    // 'Authorize' only when authorization is the next step (works even without verification)
+                    { label: 'Authorize', status: 'authorized', variant: 'outlined' as const, color: '#7C3AED', show: canAdvanceTo(cs, 'authorized') && user?.permissions?.includes('results:authorize') && stageActive('authorization') },
+                    // 'Dispatch' — finalize the report (next step, or re-dispatch of an already-dispatched report)
+                    { label: 'Dispatch', status: 'dispatched', variant: 'outlined' as const, color: '#DC2626', show: (canAdvanceTo(cs, 'dispatched') || cs === 'dispatched') && user?.permissions?.includes('results:dispatch') && stageActive('dispatch') },
+                    // 'Reopen' — supervisor override for verified/authorized reports; entry, reopen or edit_locked role can reopen dispatched
+                    { label: 'Reopen', status: 'reopen', variant: 'outlined' as const, color: '#D97706', show: (['verified', 'authorized'].includes(cs) && (user?.permissions?.includes('results:reopen') || user?.permissions?.includes('results:edit_locked'))) || (cs === 'dispatched' && (user?.permissions?.includes('results:entry') || user?.permissions?.includes('results:reopen') || user?.permissions?.includes('results:edit_locked'))) },
                   ];
                   return actions.filter(a => a.show).map(action => action.status === 'reopen' ? (
                     <Button key="reopen" variant="outlined" size="small"
@@ -2603,6 +3019,25 @@ export default function ResultVerificationPage() {
         </DialogActions>
       </Dialog>
 
+      {/* ── Dispatch Confirmation Dialog ──────────────────── */}
+      <Dialog open={dialogType === 'confirm_dispatch'} onClose={() => setDialogType(null)} maxWidth="xs"
+        slotProps={{ paper: { sx: { borderRadius: 3 } } }}>
+        <DialogTitle sx={{ fontWeight: 700, color: theme.palette.text.primary }}>Confirm Dispatch</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
+            Are you sure you want to dispatch <strong>{selectedTests.size}</strong> selected test(s)?
+            The report will be finalized and handed over to the patient.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDialogType(null)} sx={{ color: theme.palette.text.secondary, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}>Cancel</Button>
+          <Button onClick={async () => { setDialogType(null); await handleDispatch(); }} variant="contained"
+            sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', bgcolor: '#DC2626', '&:hover': { bgcolor: '#B91C1C' } }}>
+            {actionLoading ? <CircularProgress size={14} sx={{ mr: 0.5, color: 'white' }} /> : null}Dispatch
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* ── Cancel / Special Cancel Dialog ────────────────── */}
       <Dialog open={dialogType === 'cancel' || dialogType === 'special_cancel'} onClose={() => { if (!actionLoading) closeDialog(); }} maxWidth="sm" fullWidth
         slotProps={{ paper: { sx: { borderRadius: 3 } } }}>
@@ -2627,7 +3062,7 @@ export default function ResultVerificationPage() {
 
               <TextField label="Refund Amount (NPR)" type="number" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
                 size="small" fullWidth placeholder="0 (no refund)"
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }} />
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 }, '& input[type="number"]::-webkit-outer-spin-button, & input[type="number"]::-webkit-inner-spin-button': { WebkitAppearance: 'none', margin: 0 }, '& input[type="number"]': { MozAppearance: 'textfield' } }} />
             </Box>
           )}
         </DialogContent>

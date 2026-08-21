@@ -28,7 +28,6 @@ import {
   testApi,
   paramApi,
   packageApi,
-  doctorApi,
   unitApi,
   methodApi,
   sourceApi,
@@ -146,20 +145,6 @@ describe('packageApi', () => {
     mockedApi.patch.mockResolvedValue({ data: {} });
     await packageApi.update('pkg-1', { name: 'Updated' });
     expect(mockedApi.patch).toHaveBeenCalledWith('/test-packages/pkg-1', { name: 'Updated' });
-  });
-});
-
-describe('doctorApi', () => {
-  it('list calls GET /doctors', async () => {
-    mockedApi.get.mockResolvedValue({ data: [] });
-    await doctorApi.list();
-    expect(mockedApi.get).toHaveBeenCalledWith('/doctors');
-  });
-
-  it('create calls POST /doctors', async () => {
-    mockedApi.post.mockResolvedValue({ data: {} });
-    await doctorApi.create({ name: 'Dr. Test' });
-    expect(mockedApi.post).toHaveBeenCalledWith('/doctors', { name: 'Dr. Test' });
   });
 });
 

@@ -143,16 +143,21 @@ export async function changePasswordApi(currentPassword: string, newPassword: st
 
 // ─── Patients API ────────────────────────────────────────────
 
-export async function getPatients(page = 1, limit = 100) {
-  const { data } = await api.get('/patients', { params: { page, limit } });
+export async function getPatients(page = 1, limit = 100, startDate?: string, endDate?: string, clientId?: string) {
+  const params: any = { page, limit };
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  if (clientId) params.clientId = clientId;
+  const { data } = await api.get('/patients', { params });
   return data;
 }
 
-export async function searchPatients(query: string, searchBy?: string, startDate?: string, endDate?: string) {
+export async function searchPatients(query: string, searchBy?: string, startDate?: string, endDate?: string, clientId?: string) {
   const params: any = { q: query };
   if (searchBy) params.searchBy = searchBy;
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
+  if (clientId) params.clientId = clientId;
   const { data } = await api.get('/patients/search', { params });
   return data;
 }
@@ -169,13 +174,6 @@ export async function createPatient(payload: any) {
 
 export async function updatePatient(id: string, payload: any) {
   const { data } = await api.patch(`/patients/${id}`, payload);
-  return data;
-}
-
-// ─── Doctors API ─────────────────────────────────────────────
-
-export async function getDoctors() {
-  const { data } = await api.get('/doctors');
   return data;
 }
 
@@ -212,9 +210,12 @@ export async function getTestPackages() {
 
 // ─── Bills API ───────────────────────────────────────────────
 
-export async function getBills(page = 1, limit = 50, light = true, patientId?: string) {
+export async function getBills(page = 1, limit = 50, light = true, patientId?: string, startDate?: string, endDate?: string, clientId?: string) {
   const params: any = { page, limit, light };
   if (patientId) params.patientId = patientId;
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  if (clientId) params.clientId = clientId;
   const { data } = await api.get('/bills', { params });
   return data;
 }

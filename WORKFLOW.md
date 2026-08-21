@@ -88,6 +88,13 @@ The system uses a hierarchical permission model:
 User → Roles (many-to-many) → Permissions (many-to-many)
 ```
 
+The **Superadmin** role is the superior system role and holds **every**
+permission. It is allocated to the `admin` user by default (see
+`backend/prisma/seed.ts`). To add it to an existing installation without
+re-running the full seed, run `npm run seed:superadmin` in `backend/` — a
+non-destructive script that only creates the role, grants all permissions,
+and assigns it to the admin user.
+
 **Core permissions:**
 
 | Permission | Description |
@@ -96,6 +103,7 @@ User → Roles (many-to-many) → Permissions (many-to-many)
 | `results:verify` | Verify entered results (step 2) |
 | `results:authorize` | Authorize verified results (step 3) |
 | `results:dispatch` | Dispatch authorized results (step 4) |
+| `results:edit_locked` | Edit locked (verified/authorized/dispatched) reports directly (controller override) |
 | `results:cancel` | Cancel test items |
 | `tests:read` | View test catalog |
 | `tests:create` | Create tests/parameters |
@@ -562,10 +570,24 @@ flowchart TD
 
 ### 10.2 Reopen (Correction)
 
-From `dispatched` status, a result can be reopened:
+Once a result is **verified, authorized, or dispatched**, direct editing (the Save
+button) is disabled — the report must be reopened first:
 - `POST /results/:itemId/reopen` — Reopens for editing
 - Result goes back to `completed` status
 - Must flow through verify → authorize → dispatch again
+
+Permission gates:
+- **Verified / Authorized** → supervisor override, requires `results:reopen`
+- **Dispatched** → `results:entry` or `results:reopen`
+
+**Controller override (`results:edit_locked`):** a role holding this permission
+(e.g. a lab controller) can edit a locked report **directly** — the Save button is
+re-enabled for verified/authorized/dispatched reports and the report is saved in
+place at the same status (verification/authorization/dispatch stamps are kept).
+It also unlocks the Reopen button. The override never grants a forward workflow
+transition or a fresh verify/authorize/dispatch — those still require the
+corresponding stage permission (`results:verify` / `results:authorize` /
+`results:dispatch`), and `results:entry` is still required to open the editor.
 
 ---
 
@@ -623,7 +645,6 @@ TestResult ──→ ResultStatusHistory
 | `/patients` | `PatientListPage` | — |
 | `/collection` | `SampleCollectionPage` | — |
 | `/results` | `ResultVerificationPage` | `results:entry` |
-| `/results/entry` | `LaboratoryResultEntry` | `results:entry` |
 | `/settings` | `SettingsPage` | `settings:read` |
 | `/cancelled` | `CancelledItemsPage` | — |
 

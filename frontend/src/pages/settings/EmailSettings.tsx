@@ -142,7 +142,7 @@ export default function EmailSettings() {
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-        <Box sx={{ width: 36, height: 36, borderRadius: 1.5, bgcolor: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+        <Box sx={{ width: 36, height: 36, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563EB' }}>
           <EmailIcon sx={{ fontSize: 18 }} />
         </Box>
         <Box>

@@ -33,11 +33,17 @@ const PERMISSION_MATRIX = [
   { resource: 'audit_logs', actions: ['read', 'export'] },
   {
     resource: 'results',
-    actions: ['entry', 'verify', 'authorize', 'dispatch', 'reopen'],
+    actions: ['entry', 'verify', 'authorize', 'dispatch', 'reopen', 'edit_locked'],
   },
 ];
 
 const SYSTEM_ROLES = [
+  {
+    name: 'Superadmin',
+    description: 'Superior role — full system access (all permissions)',
+    isSystem: true,
+    grantAll: true,
+  },
   {
     name: 'Admin',
     description: 'Full system access',
@@ -1923,25 +1929,39 @@ async function main() {
     console.log(`  ✓ Role "${roleData.name}"`);
   }
 
+  const superadminRole = await prisma.role.findUnique({ where: { name: 'Superadmin' } });
   const adminRole = await prisma.role.findUnique({ where: { name: 'Admin' } });
-  const adminUser = await (prisma.user as any).upsert({
-    where: { email: 'admin@lis.local' },
-    create: {
-      name: 'System Administrator',
-      username: 'admin',
-      email: 'admin@lis.local',
-      password: await bcrypt.hash('Admin@123', 10),
-    },
-    update: {},
-  });
-  if (adminRole) {
-    await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: adminUser.id, roleId: adminRole.id } },
-      create: { userId: adminUser.id, roleId: adminRole.id },
+
+  // Find-or-create the admin user. Prefer an existing user with username
+  // 'admin' so re-seeding never creates a duplicate; fall back to the
+  // default email for fresh installs.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- seed script mirrors existing `as any` upsert below
+  let adminUser: any = await prisma.user.findUnique({ where: { username: 'admin' } });
+  if (!adminUser) {
+    adminUser = await (prisma.user as any).upsert({
+      where: { email: 'admin@lis.local' },
+      create: {
+        name: 'System Administrator',
+        username: 'admin',
+        email: 'admin@lis.local',
+        password: await bcrypt.hash('Admin@123', 10),
+      },
       update: {},
     });
   }
-  console.log(`  ✓ Admin: admin@lis.local / Admin@123\n`);
+
+  // The superior Superadmin role (all permissions) is allocated to the admin
+  // user by default, alongside the Admin role for backward compatibility.
+  for (const role of [superadminRole, adminRole]) {
+    if (role) {
+      await prisma.userRole.upsert({
+        where: { userId_roleId: { userId: adminUser.id, roleId: role.id } },
+        create: { userId: adminUser.id, roleId: role.id },
+        update: {},
+      });
+    }
+  }
+  console.log(`  ✓ Admin: ${adminUser.username} / Admin@123 (roles: Superadmin, Admin)\n`);
 
   // ── Step 2: Master Data ──
   console.log('━━━ Master Data ─────');
@@ -1964,33 +1984,61 @@ async function main() {
 
   const methods: { id: string; code: string | null; name: string }[] = [];
   for (const m of METHODS) {
-    const method = await prisma.testMethod.upsert({
-      where: { name: m.name },
-      create: m,
-      update: {},
-    });
+    // Upsert by code first (more stable unique key), fall back to name
+    let method;
+    if (m.code) {
+      method = await prisma.testMethod.upsert({
+        where: { code: m.code },
+        create: m,
+        update: {},
+      });
+    } else {
+      method = await prisma.testMethod.upsert({
+        where: { name: m.name },
+        create: m,
+        update: {},
+      });
+    }
     methods.push(method);
   }
   console.log(`  ✓ ${methods.length} methods`);
 
   const sources: { id: string; code: string | null; name: string }[] = [];
   for (const s of SOURCES) {
-    const source = await prisma.testSource.upsert({
-      where: { name: s.name },
-      create: s,
-      update: {},
-    });
+    let source;
+    if (s.code) {
+      source = await prisma.testSource.upsert({
+        where: { code: s.code },
+        create: s,
+        update: {},
+      });
+    } else {
+      source = await prisma.testSource.upsert({
+        where: { name: s.name },
+        create: s,
+        update: {},
+      });
+    }
     sources.push(source);
   }
   console.log(`  ✓ ${sources.length} sources`);
 
   const units: { id: string; code: string | null; name: string }[] = [];
   for (const u of UNITS) {
-    const unit = await prisma.testUnit.upsert({
-      where: { name: u.name },
-      create: u,
-      update: {},
-    });
+    let unit;
+    if (u.code) {
+      unit = await prisma.testUnit.upsert({
+        where: { code: u.code },
+        create: u,
+        update: {},
+      });
+    } else {
+      unit = await prisma.testUnit.upsert({
+        where: { name: u.name },
+        create: u,
+        update: {},
+      });
+    }
     units.push(unit);
   }
   console.log(`  ✓ ${units.length} units`);
@@ -2007,17 +2055,20 @@ async function main() {
   console.log(`  ✓ ${orgs.length} organisms`);
 
   const abs: { id: string; name: string }[] = [];
+  const usedCodes = new Set<string>();
   for (const a of ANTIBIOTICS) {
+    // Generate a unique code: strip non-letters, take first 4, dedup with suffix
+    let baseCode = a.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || a.slice(0, 4).toUpperCase();
+    let code = baseCode;
+    let suffix = 1;
+    while (usedCodes.has(code)) {
+      code = baseCode.slice(0, 3) + String(suffix);
+      suffix++;
+    }
+    usedCodes.add(code);
     const ab = await prisma.testAntibiotic.upsert({
       where: { name: a },
-      create: {
-        code:
-          a
-            .replace(/[^A-Z]/g, '')
-            .slice(0, 4)
-            .toUpperCase() || a.slice(0, 4).toUpperCase(),
-        name: a,
-      },
+      create: { code, name: a },
       update: {},
     });
     abs.push(ab);
@@ -2220,7 +2271,7 @@ async function main() {
   console.log('  ✓ 4 workflow stages configured: Entry → Verification → Authorization → Dispatch\n');
 
   console.log('✅ Seed completed successfully!');
-  console.log('   Admin login: admin@lis.local / Admin@123');
+  console.log(`   Admin login: ${adminUser.username} / Admin@123`);
 }
 
 main()

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { CameraCaptureDialog } from '../components/CameraCaptureDialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -13,6 +14,7 @@ import Avatar from '@mui/material/Avatar';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useTheme } from '@mui/material/styles';
 import { createPatient } from '../lib/api';
+import { clientApi } from '../lib/api-settings';
 import NepaliDatePicker from '../components/NepaliDatePicker';
 
 // ─── Icons (inline SVG wrappers for icons not in MUI) ────────
@@ -72,9 +74,18 @@ export function PatientRegistrationPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  // ── Referring Client ────────────────────────────────────────
+  const [clients, setClients] = useState<any[]>([]);
+  const [clientId, setClientId] = useState('');
+
+  useEffect(() => {
+    clientApi.list().then((res) => setClients(res.data || [])).catch(() => {});
+  }, []);
+
   // ── Photo ────────────────────────────────────────────────────
   const [photoPreview, setPhotoPreview] = useState<string>('');
   const [photoBase64, setPhotoBase64] = useState<string>('');
+  const [cameraOpen, setCameraOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoPreviewRef = useRef<string>(''); // tracks blob URL for cleanup
 
@@ -92,6 +103,13 @@ export function PatientRegistrationPage() {
       setPhotoBase64(reader.result as string);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleCameraCapture = (base64Data: string) => {
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    photoPreviewRef.current = '';
+    setPhotoPreview(base64Data);
+    setPhotoBase64(base64Data);
   };
 
   // ── Auto-calc DOB from age ──────────────────────────────────
@@ -116,6 +134,7 @@ export function PatientRegistrationPage() {
       address: '', mobile: '', email: '', maritalStatus: '',
       permanentAddress: '',
     });
+    setClientId('');
     if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
     photoPreviewRef.current = '';
     setPhotoPreview('');
@@ -146,7 +165,7 @@ export function PatientRegistrationPage() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await createPatient({
+      await      createPatient({
         title: form.title,
         firstName: form.firstName,
         middleName: form.middleName || undefined,
@@ -159,6 +178,7 @@ export function PatientRegistrationPage() {
         dobBS: form.dobBS || undefined,
         email: form.email || undefined,
         address: form.address || undefined,
+        clientId: clientId || undefined,
         photo: photoBase64 || undefined,
       });
       setSuccessMsg(`Patient ${form.firstName} ${form.lastName} registered successfully!`);
@@ -261,12 +281,11 @@ export function PatientRegistrationPage() {
               <Typography variant="caption" sx={{ fontSize: '0.625rem', color: theme.palette.text.disabled }}>
                 {photoPreview ? 'Change' : 'Photo'}
               </Typography>
-              {/* Hidden file input — camera capture & gallery upload */}
+              {/* Hidden file input — gallery upload only */}
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp,.gif"
-                capture="environment"
                 style={{ display: 'none' }}
                 onChange={handlePhotoChange}
               />
@@ -276,6 +295,20 @@ export function PatientRegistrationPage() {
               >
                 JPG &#x2022; PNG &#x2022; WEBP &#x2022; GIF
               </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => setCameraOpen(true)}
+                sx={{
+                  textTransform: 'none',
+                  fontSize: '0.625rem',
+                  py: 0,
+                  minWidth: 'auto',
+                  mt: 0.5,
+                }}
+              >
+                Open Camera
+              </Button>
             </Box>
 
             {/* Fields */}
@@ -468,6 +501,27 @@ export function PatientRegistrationPage() {
                   <MenuItem value="Widowed">Widowed</MenuItem>
                 </TextField>
               </Box>
+
+              {/* Row 6: Referring Client */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 1 }}>
+                <TextField
+                  select
+                  size="small"
+                  label="Referring Client"
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  sx={fieldSx}
+                >
+                  <MenuItem value="">
+                    <em>None (Self / Walk-in)</em>
+                  </MenuItem>
+                  {clients.filter((c: any) => c.isActive !== false).map((c: any) => (
+                    <MenuItem key={c.id} value={c.id}>
+                      {c.name} {c.code ? `(${c.code})` : ''}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Box>
             </Box>
           </Box>
         </CardContent>
@@ -501,6 +555,13 @@ export function PatientRegistrationPage() {
           {submitting ? 'Saving...' : 'Register Patient'}
         </Button>
       </Box>
+
+      {/* ═══════════════════ Camera Dialog ════════════════════════ */}
+      <CameraCaptureDialog
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={handleCameraCapture}
+      />
 
       {/* ═══════════════════ NOTIFICATIONS ════════════════════════ */}
       <Snackbar

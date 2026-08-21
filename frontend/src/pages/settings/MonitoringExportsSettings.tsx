@@ -142,11 +142,6 @@ export default function MonitoringExportsSettings() {
     }
   }, []);
 
-  const sectionTitle = (text: string) => (
-    <Typography sx={{ fontWeight: 700, fontSize: '0.75rem', textTransform: 'uppercase', color: theme.palette.text.secondary, mt: 2, mb: 0.75 }}>
-      {text}
-    </Typography>
-  );
 
   return (
     <Box>
@@ -195,25 +190,22 @@ export default function MonitoringExportsSettings() {
           </Box>
 
           <Box sx={{ mt: 1.5, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-            {presets.map((preset) => {
-              const { start, end } = preset.getRange();
-              return (
-                <Chip
-                  key={preset.label}
-                  label={preset.label}
-                  size="small"
-                  variant="outlined"
-                  sx={{
-                    fontSize: '0.6rem',
-                    height: 18,
-                    borderColor: 'transparent',
-                    bgcolor: `${preset.color}12`,
-                    color: preset.color,
-                    fontWeight: 600,
-                  }}
-                />
-              );
-            })}
+            {presets.map((preset) => (
+              <Chip
+                key={preset.label}
+                label={preset.label}
+                size="small"
+                variant="outlined"
+                sx={{
+                  fontSize: '0.6rem',
+                  height: 18,
+                  borderColor: 'transparent',
+                  bgcolor: `${preset.color}12`,
+                  color: preset.color,
+                  fontWeight: 600,
+                }}
+              />
+            ))}
           </Box>
         </CardContent>
       </Card>

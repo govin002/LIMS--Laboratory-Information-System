@@ -9,7 +9,6 @@ import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
 import { counterApi } from '../../lib/api-settings';
 

@@ -208,6 +208,8 @@ model Patient {
   source       String    @default("In-house")
   refDoctorId  String?
   refDoctorRef Doctor?   @relation(fields: [refDoctorId], references: [id])
+  clientId     String?
+  client       Client?   @relation(fields: [clientId], references: [id])
   photo        String?
   diagnosis    String?
   dobBS        String?  // BS date as YYYY-MM-DD
@@ -695,7 +697,8 @@ model Client {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  bills Bill[]
+  bills    Bill[]
+  patients Patient[]
 
   @@index([name])
   @@index([isActive])

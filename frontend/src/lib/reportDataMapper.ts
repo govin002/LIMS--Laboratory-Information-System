@@ -50,10 +50,31 @@ export interface PrintSettings {
     regNo: string;
     active: boolean;
     position: SignaturePosition;
+    /** Staff user ID assigned to this position (links to users table) */
+    userId?: string;
+    /** When true, a report warning is shown if this position has no assigned staff */
+    required?: boolean;
+    /** Per-position signature image override (base64 data URL). When set, takes precedence over the staff profile image. */
+    signatureImage?: string;
   }>;
   showHeaderBorder?: boolean;
   reportTitle?: string;
   minPrintStatus?: 'result_entered' | 'verified' | 'authorized';
+  /**
+   * Sticker / label layout settings for sample collection barcodes.
+   * All sizes are in mm, font sizes in pt.
+   */
+  sticker?: {
+    widthMm?: number;       // default 50.8 (2 in)
+    heightMm?: number;      // default 25.4 (1 in)
+    paddingMm?: number;     // default 1.5
+    gapMm?: number;         // default 0.5
+    patientNamePt?: number; // default 6
+    labLinePt?: number;     // default 5
+    detailLinePt?: number;  // default 4.5
+    barcodeWidthPx?: number;// default 160
+    barcodeHeightPx?: number;// default 30
+  };
   /**
    * Client-side cache format marker. Never sent to the server — it exists so
    * `loadPrintSettings()` can detect stale (pre-server-backed) caches and
@@ -65,11 +86,11 @@ export interface PrintSettings {
 /* ─── Default Signatures ─────────────────────────────────── */
 
 const DEFAULT_SIGNATURES: NonNullable<PrintSettings['signatures']> = [
-  { id: 'pos-left', label: 'Left', role: '', regNo: '', active: true, position: 'left' },
-  { id: 'pos-center-left', label: 'Center Left', role: '', regNo: '', active: true, position: 'center-left' },
-  { id: 'pos-center', label: 'Center', role: '', regNo: '', active: true, position: 'center' },
-  { id: 'pos-center-right', label: 'Center Right', role: '', regNo: '', active: true, position: 'center-right' },
-  { id: 'pos-right', label: 'Right', role: '', regNo: '', active: true, position: 'right' },
+  { id: 'pos-left', label: 'Left', role: '', regNo: '', active: true, position: 'left', userId: '', required: false, signatureImage: '' },
+  { id: 'pos-center-left', label: 'Center Left', role: '', regNo: '', active: true, position: 'center-left', userId: '', required: false, signatureImage: '' },
+  { id: 'pos-center', label: 'Center', role: '', regNo: '', active: true, position: 'center', userId: '', required: false, signatureImage: '' },
+  { id: 'pos-center-right', label: 'Center Right', role: '', regNo: '', active: true, position: 'center-right', userId: '', required: false, signatureImage: '' },
+  { id: 'pos-right', label: 'Right', role: '', regNo: '', active: true, position: 'right', userId: '', required: false, signatureImage: '' },
 ];
 
 /* ─── Default Print Settings ─────────────────────────────── */
@@ -94,6 +115,17 @@ export function getDefaultPrintSettings(): PrintSettings {
     showHeaderBorder: true,
     reportTitle: 'PATHOLOGY REPORT',
     minPrintStatus: 'verified',
+    sticker: {
+      widthMm: 50.8,
+      heightMm: 25.4,
+      paddingMm: 1.5,
+      gapMm: 0.5,
+      patientNamePt: 6,
+      labLinePt: 5,
+      detailLinePt: 4.5,
+      barcodeWidthPx: 160,
+      barcodeHeightPx: 30,
+    },
   };
 }
 
@@ -129,6 +161,26 @@ export function loadPrintSettings(): PrintSettings {
     }
   } catch { /* ignore */ }
   return getDefaultPrintSettings();
+}
+
+/**
+ * Return sticker layout settings, filling in any missing fields from defaults.
+ */
+export function getStickerSettings() {
+  const print = loadPrintSettings();
+  const s = print.sticker || {};
+  const d = getDefaultPrintSettings().sticker!;
+  return {
+    widthMm: s.widthMm ?? d.widthMm!,
+    heightMm: s.heightMm ?? d.heightMm!,
+    paddingMm: s.paddingMm ?? d.paddingMm!,
+    gapMm: s.gapMm ?? d.gapMm!,
+    patientNamePt: s.patientNamePt ?? d.patientNamePt!,
+    labLinePt: s.labLinePt ?? d.labLinePt!,
+    detailLinePt: s.detailLinePt ?? d.detailLinePt!,
+    barcodeWidthPx: s.barcodeWidthPx ?? d.barcodeWidthPx!,
+    barcodeHeightPx: s.barcodeHeightPx ?? d.barcodeHeightPx!,
+  };
 }
 
 /**
@@ -249,6 +301,7 @@ export interface BuiltReportData {
     position?: SignaturePosition;
     designation?: string;
     roleLabel?: string;
+    required?: boolean;
   }>;
   tests: Array<{
     name: string;
@@ -382,3 +435,42 @@ export async function buildReportData(
     footerNote: extra?.footerNote,
   };
 }
+
+/* ─── Signature Validation ──────────────────────────────── */
+
+/** Result of checking whether required signature positions are filled. */
+export interface SignatureValidationResult {
+  /** True when every active+required position has a userId assigned. */
+  valid: boolean;
+  /** Human-readable list of missing required position labels. */
+  missingPositions: string[];
+}
+
+/**
+ * Check whether every *required* signature position in the print settings has
+ * a staff user assigned. Positions that are inactive or not marked required
+ * are ignored.
+ *
+ * @param settings  The current print settings (loaded via loadPrintSettings / loadPrintSettingsFromServer)
+ * @returns         Validation result with missing position labels
+ */
+export function validateRequiredSignatures(settings: PrintSettings): SignatureValidationResult {
+  const requiredSlots = (settings.signatures || []).filter(s => s.required && s.active);
+  const missing = requiredSlots.filter(s => !s.userId);
+  return {
+    valid: missing.length === 0,
+    missingPositions: missing.map(s => {
+      const pos = POSITIONS_MAP[s.position] || s.position;
+      return `${pos} (assigned: ${s.label || 'empty'})`;
+    }),
+  };
+}
+
+/** Human-readable map for signature positions. */
+const POSITIONS_MAP: Record<SignaturePosition, string> = {
+  'left': 'Left',
+  'center-left': 'Center Left',
+  'center': 'Center',
+  'center-right': 'Center Right',
+  'right': 'Right',
+};

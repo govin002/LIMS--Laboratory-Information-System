@@ -15,14 +15,12 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import CircularProgress from '@mui/material/CircularProgress';
-import Tooltip from '@mui/material/Tooltip';
 import ScienceIcon from '@mui/icons-material/Science';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import PeopleIcon from '@mui/icons-material/People';
 import BiotechIcon from '@mui/icons-material/Biotech';
-import DescriptionIcon from '@mui/icons-material/Description';
 import BusinessIcon from '@mui/icons-material/Business';
-import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
+import MedicalInformationIcon from '@mui/icons-material/MedicalInformation';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PrecisionManufacturingIcon from '@mui/icons-material/PrecisionManufacturing';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
@@ -102,7 +100,7 @@ export default function MonitoringPage() {
     { label: 'Culture Report', icon: <BiotechIcon sx={{ fontSize: 16 }} /> },
     { label: 'Analyzer Stats', icon: <PrecisionManufacturingIcon sx={{ fontSize: 16 }} /> },
     { label: 'Dept Collection', icon: <BusinessIcon sx={{ fontSize: 16 }} /> },
-    { label: 'Diagnosis Analysis', icon: <LocalHospitalIcon sx={{ fontSize: 16 }} /> },
+    { label: 'Diagnosis Analysis', icon: <MedicalInformationIcon sx={{ fontSize: 16 }} /> },
   ];
 
   const d = data as any;

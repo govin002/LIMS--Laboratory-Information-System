@@ -30,6 +30,8 @@ export interface Patient {
   agent: string;
   source: string;
   refDoctorId: string | null;
+  clientId: string | null;
+  client?: { id: string; name: string; code: string } | null;
   photo: string | null;
   createdAt: string;
   updatedAt: string;
@@ -51,17 +53,8 @@ export interface CreatePatientPayload {
   agent?: string;
   source?: string;
   refDoctorId?: string;
+  clientId?: string;
   photo?: string;
-}
-
-export interface Doctor {
-  id: string;
-  name: string;
-  specialization: string | null;
-  mobile: string | null;
-  email: string | null;
-  address: string | null;
-  isActive: boolean;
 }
 
 export interface LaboratoryTest {

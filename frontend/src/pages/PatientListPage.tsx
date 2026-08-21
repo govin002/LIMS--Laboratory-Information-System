@@ -48,7 +48,7 @@ import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import NepaliDatePicker from '../components/NepaliDatePicker';
 import { getPatients, searchPatients, getBills, getBill, getPatient, registerBillPrint } from '../lib/api';
-import { siteApi } from '../lib/api-settings';
+import { siteApi, clientApi } from '../lib/api-settings';
 import { formatShortDate, getPatientName, getInitials, bsToAdDate, adToBsDate } from '../lib/utils';
 import type { Patient, Bill } from '../types';
 import { InvoicePreview, InvoiceWidthPicker, InvoicePrintArea, type InvoiceWidthValue } from '../components/InvoiceSummary';
@@ -265,8 +265,18 @@ export function PatientListPage() {
   // Search & filters
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'name' | 'pid' | 'billNo' | 'labNo'>('name');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  // Default view = patients registered today (reception workflow).
+  // There is intentionally NO "Clear all" button: the list always opens on
+  // today's patients, and users widen the view by changing the date range
+  // (the picker has a Today shortcut). This guarantees an unbounded
+  // "all patients" query can never be fired by mistake.
+  const todayBS = useMemo(() => adToBsDate(new Date()) || '', []);
+  const [startDate, setStartDate] = useState(todayBS);
+  const [endDate, setEndDate] = useState(todayBS);
+  const [clients, setClients] = useState<any[]>([]);
+  const [clientFilter, setClientFilter] = useState('');
+  // "Days back" quick-range: 0 = today only, 1 = yesterday→today, 2 = 2 days back→today, ...
+  const [daysBack, setDaysBack] = useState('0');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Pagination
@@ -304,6 +314,11 @@ export function PatientListPage() {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
+  }, []);
+
+  // Load referring clients for the client filter
+  useEffect(() => {
+    clientApi.list().then((res) => setClients(res.data || [])).catch(() => {});
   }, []);
 
   // Bill preview
@@ -385,7 +400,8 @@ export function PatientListPage() {
   const totalPages = Math.max(1, Math.ceil(pagination.total / PAGE_SIZE));
   const startRecord = (pagination.page - 1) * PAGE_SIZE + 1;
   const endRecord = Math.min(pagination.page * PAGE_SIZE, pagination.total);
-  const hasActiveFilters = !!searchQuery.trim() || !!startDate || !!endDate;
+  const hasQuery = !!searchQuery.trim();
+  const hasActiveFilters = hasQuery || !!startDate || !!endDate || !!clientFilter;
 
   // ── Sorted Patients ──────────────────────────────────────────────
 
@@ -401,11 +417,11 @@ export function PatientListPage() {
 
   // ── Data Loading ──────────────────────────────────────────────────
 
-  const loadPatients = useCallback(async (page = 1) => {
+  const loadPatients = useCallback(async (page = 1, filters?: { start?: string; end?: string; clientId?: string }) => {
     try {
       setLoading(true);
       setPagination((prev) => ({ ...prev, loading: true }));
-      const data = await getPatients(page, PAGE_SIZE);
+      const data = await getPatients(page, PAGE_SIZE, filters?.start, filters?.end, filters?.clientId);
       const patientArray = Array.isArray(data) ? data : data?.patients || data?.data || [];
       setPatients(patientArray);
       // Extract total count from pagination metadata if available, else estimate
@@ -420,15 +436,15 @@ export function PatientListPage() {
     }
   }, []);
 
-  const handleSearch = useCallback(async (query: string, from: string, to: string, by?: string) => {
+  const handleSearch = useCallback(async (query: string, from: string, to: string, by?: string, clientId?: string) => {
     const trimmedQuery = query.trim();
-    if (!trimmedQuery && !from && !to) {
+    if (!trimmedQuery && !from && !to && !clientId) {
       await loadPatients(1);
       return;
     }
     try {
       setLoading(true);
-      const data = await searchPatients(trimmedQuery, by, bsToAdDate(from), bsToAdDate(to));
+      const data = await searchPatients(trimmedQuery, by, bsToAdDate(from), bsToAdDate(to), clientId);
       const patientArray = Array.isArray(data) ? data : data?.patients || data?.data || [];
       setPatients(patientArray);
       setPagination({ page: 1, total: patientArray.length, loading: false });
@@ -440,49 +456,56 @@ export function PatientListPage() {
     }
   }, [loadPatients]);
 
-  // ── Debounced Search ───────────────────────────────────────
+  // ── Days Back Quick-Range ─────────────────────────────────
+  // "N days back → today": updates the From/To BS pickers (which drive
+  // the debounced load). Invalid/negative input is ignored.
+  const handleDaysBackChange = useCallback((value: string) => {
+    setDaysBack(value);
+    const n = parseInt(value, 10);
+    if (isNaN(n) || n < 0) return;
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - n);
+    setStartDate(adToBsDate(start) || '');
+    setEndDate(adToBsDate(end) || '');
+  }, []);
+
+  // ── Debounced Load ─────────────────────────────────────────
+  // A text query → search endpoint. Otherwise → paginated list endpoint
+  // with the registration date range (defaults to today).
 
   useEffect(() => {
     if (searchTimerRef.current) {
       clearTimeout(searchTimerRef.current);
     }
     searchTimerRef.current = setTimeout(() => {
-      handleSearch(searchQuery, startDate, endDate, filterMode);
+      const clientId = clientFilter || undefined;
+      if (searchQuery.trim()) {
+        handleSearch(searchQuery, startDate, endDate, filterMode, clientId);
+      } else {
+        loadPatients(1, { start: bsToAdDate(startDate), end: bsToAdDate(endDate), clientId });
+      }
     }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
-  }, [searchQuery, startDate, endDate, filterMode, handleSearch]);
-
-  // Initial load
-  useEffect(() => {
-    loadPatients(1);
-  }, [loadPatients]);
+  }, [searchQuery, startDate, endDate, filterMode, clientFilter, handleSearch, loadPatients]);
 
   // ── Pagination Handlers ───────────────────────────────────────
 
   const goToPage = useCallback(
     (page: number) => {
       if (page < 1 || page > totalPages || page === pagination.page) return;
-      if (hasActiveFilters) {
-        handleSearch(searchQuery, startDate, endDate, filterMode);
+      const clientId = clientFilter || undefined;
+      if (searchQuery.trim()) {
+        handleSearch(searchQuery, startDate, endDate, filterMode, clientId);
       } else {
-        loadPatients(page);
+        loadPatients(page, { start: bsToAdDate(startDate), end: bsToAdDate(endDate), clientId });
       }
     },
-    [totalPages, pagination.page, hasActiveFilters, searchQuery, startDate, endDate, filterMode, handleSearch, loadPatients],
+    [totalPages, pagination.page, searchQuery, startDate, endDate, filterMode, clientFilter, handleSearch, loadPatients],
   );
-
-  // ── Clear Filters ─────────────────────────────────────────────
-
-  const clearFilters = useCallback(() => {
-    setSearchQuery('');
-    setFilterMode('name');
-    setStartDate('');
-    setEndDate('');
-    loadPatients(1);
-  }, [loadPatients]);
 
   // ── Bill Handlers ─────────────────────────────────────────────
 
@@ -676,21 +699,9 @@ export function PatientListPage() {
             </Typography>
             <Typography variant="body2" sx={{ color: theme.palette.text.disabled, mt: 0.5, maxWidth: 360, mx: 'auto' }}>
               {hasActiveFilters
-                ? 'Try adjusting your search filters or clearing them to see all patients'
+                ? 'Try changing the date range or search filters — pick a day to see its patients'
                 : 'Register a new patient to get started'}
             </Typography>
-            <Box sx={{ mt: 2, display: 'flex', gap: 1, justifyContent: 'center' }}>
-              {hasActiveFilters && (
-                <Button
-                  variant="outlined"
-                  size="small"
-                  onClick={clearFilters}
-                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1.5 }}
-                >
-                  Clear Filters
-                </Button>
-              )}
-            </Box>
           </CardContent>
         </Card>
       );
@@ -764,6 +775,7 @@ export function PatientListPage() {
                   <TableCell sx={thSx}>Age/Sex</TableCell>
                   <TableCell sx={thSx}>Mobile</TableCell>
                   <TableCell sx={thSx}>Blood</TableCell>
+                  <TableCell sx={thSx}>Client</TableCell>
                   <TableCell sx={thSx}>Registered</TableCell>
                   <TableCell sx={{ ...thSx, pr: 2.5, textAlign: 'right', width: 160 }}>Actions</TableCell>
                 </TableRow>
@@ -875,6 +887,29 @@ export function PatientListPage() {
                         }}
                       />
                     </TableCell>
+                    <TableCell sx={tdSx}>
+                      {p.client?.name ? (
+                        <Chip
+                          label={p.client.name}
+                          size="small"
+                          variant="outlined"
+                          title={p.client.name}
+                          sx={{
+                            borderRadius: 1,
+                            fontWeight: 600,
+                            fontSize: '0.625rem',
+                            height: 22,
+                            maxWidth: 140,
+                            borderColor: 'rgba(15,118,110,0.35)',
+                            color: isDark ? '#5EEAD4' : '#0F766E',
+                            bgcolor: isDark ? 'rgba(15,118,110,0.15)' : '#F0FDFA',
+                            '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
+                          }}
+                        />
+                      ) : (
+                        <Typography variant="body2" sx={{ color: theme.palette.text.disabled }}>—</Typography>
+                      )}
+                    </TableCell>
                     <TableCell sx={{ ...tdSx }}>
                       <Box>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '0.8125rem', lineHeight: 1.2 }}>
@@ -934,7 +969,7 @@ export function PatientListPage() {
         </Card>
 
         {/* ── Pagination Controls ───────────────────────────── */}
-        {hasActiveFilters ? (
+        {hasQuery ? (
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, px: 0.5 }}>
             <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontWeight: 500, fontSize: '0.6875rem' }}>
               Found {sortedPatients.length} {sortedPatients.length === 1 ? 'record' : 'records'}
@@ -1063,7 +1098,14 @@ export function PatientListPage() {
         <Button
           variant="outlined"
           size="small"
-          onClick={() => loadPatients(pagination.page)}
+          onClick={() => {
+            const clientId = clientFilter || undefined;
+            if (searchQuery.trim()) {
+              handleSearch(searchQuery, startDate, endDate, filterMode, clientId);
+            } else {
+              loadPatients(pagination.page, { start: bsToAdDate(startDate), end: bsToAdDate(endDate), clientId });
+            }
+          }}
           startIcon={<RefreshIcon sx={{ fontSize: 15 }} />}
           disabled={loading}
           sx={{
@@ -1151,35 +1193,82 @@ export function PatientListPage() {
             },
           }}
         />
-        <NepaliDatePicker
-          label="From (BS)"
-          value={startDate}
-          onChange={setStartDate}
+        <FormControl
           size="small"
-          sx={{ minWidth: 140, '& .MuiOutlinedInput-root': { fontSize: '0.75rem' } }}
-        />
-        <NepaliDatePicker
-          label="To (BS)"
-          value={endDate}
-          onChange={setEndDate}
-          size="small"
-          sx={{ minWidth: 140, '& .MuiOutlinedInput-root': { fontSize: '0.75rem' } }}
-        />
-        {hasActiveFilters && (
-          <Button
-            variant="text"
-            color="error"
-            size="small"
-            onClick={clearFilters}
-            startIcon={<CloseIcon sx={{ fontSize: 15 }} />}
-            sx={{
-              textTransform: 'none', fontWeight: 600, fontSize: '0.75rem',
-              borderRadius: 1.5, px: 1.25, whiteSpace: 'nowrap',
-            }}
+          sx={{
+            minWidth: 160,
+            '& .MuiOutlinedInput-root': {
+              bgcolor: isDark ? 'rgba(15, 23, 42, 0.6)' : theme.palette.background.default,
+              borderRadius: 1.5,
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              '& fieldset': { borderColor: theme.palette.divider },
+              '&:hover fieldset': { borderColor: theme.palette.text.disabled },
+              '&.Mui-focused fieldset': { borderColor: theme.palette.primary.main },
+            },
+          }}
+        >
+          <Select
+            value={clientFilter}
+            onChange={(e) => setClientFilter(e.target.value as string)}
+            displayEmpty
+            renderValue={(v) => v
+              ? clients.find((c: any) => c.id === v)?.name || ''
+              : <Typography component="span" sx={{ color: theme.palette.text.disabled, fontSize: '0.75rem' }}>All Clients</Typography>}
           >
-            Clear
-          </Button>
-        )}
+            <MenuItem value=""><em>All Clients</em></MenuItem>
+            {clients.filter((c: any) => c.isActive !== false).map((c: any) => (
+              <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <TextField
+          size="small"
+          type="number"
+          label="Days"
+          value={daysBack}
+          onChange={(e) => handleDaysBackChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
+          // Select-all on focus so typing a new number replaces the default "0"
+          // instead of appending to it.
+          onFocus={(e) => e.target.select()}
+          slotProps={{ htmlInput: { min: 0, max: 365, style: { textAlign: 'center' } } }}
+          sx={{
+            width: 92,
+            '& .MuiOutlinedInput-root': {
+              bgcolor: isDark ? 'rgba(15, 23, 42, 0.6)' : theme.palette.background.default,
+              borderRadius: 1.5,
+              fontSize: '0.75rem',
+              '& fieldset': { borderColor: theme.palette.divider },
+              '&:hover fieldset': { borderColor: theme.palette.text.disabled },
+              '&.Mui-focused fieldset': { borderColor: theme.palette.primary.main },
+            },
+            /* Hide the native up/down spinner arrows on the number input */
+            '& input[type="number"]::-webkit-outer-spin-button, & input[type="number"]::-webkit-inner-spin-button': {
+              WebkitAppearance: 'none',
+              margin: 0,
+            },
+            '& input[type="number"]': {
+              MozAppearance: 'textfield',
+            },
+          }}
+        />
+        <Box sx={{ minWidth: 140 }}>
+          <NepaliDatePicker
+            label="From (BS)"
+            value={startDate}
+            onChange={(d) => { setDaysBack(''); setStartDate(d); }}
+            size="small"
+          />
+        </Box>
+        <Box sx={{ minWidth: 140 }}>
+          <NepaliDatePicker
+            label="To (BS)"
+            value={endDate}
+            onChange={(d) => { setDaysBack(''); setEndDate(d); }}
+            size="small"
+          />
+        </Box>
         <Typography
           variant="caption"
           sx={{ color: theme.palette.text.disabled, ml: 'auto', fontWeight: 500, whiteSpace: 'nowrap', fontSize: '0.6875rem' }}
@@ -1230,7 +1319,7 @@ export function PatientListPage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                bgcolor: isDark ? 'rgba(30, 58, 95, 0.4)' : '#EFF4F8',
+                bgcolor: isDark ? 'rgba(30, 58, 95, 0.4)' : '#EFF6FF',
                 color: theme.palette.primary.main,
               }}
             >
@@ -1448,7 +1537,7 @@ export function PatientListPage() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    bgcolor: isDark ? 'rgba(30, 58, 95, 0.4)' : '#EFF4F8',
+                    bgcolor: isDark ? 'rgba(30, 58, 95, 0.4)' : '#EFF6FF',
                     color: theme.palette.primary.main,
                   }}
                 >

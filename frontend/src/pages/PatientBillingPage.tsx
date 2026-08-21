@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -9,14 +9,11 @@ import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
-import MenuItem from '@mui/material/MenuItem';
-import Chip from '@mui/material/Chip';
 import Avatar from '@mui/material/Avatar';
+import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import DialogTitle from '@mui/material/DialogTitle';
-
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
@@ -27,6 +24,8 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useTheme } from '@mui/material/styles';
 import { keyframes } from '@emotion/react';
 
@@ -34,10 +33,11 @@ import { keyframes } from '@emotion/react';
 import CloseIcon from '@mui/icons-material/Close';
 import PrintIcon from '@mui/icons-material/Print';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import CancelIcon from '@mui/icons-material/Cancel';
+import SearchIcon from '@mui/icons-material/Search';
 
 // API & Types
 import { getActiveTests, searchPatients, createBill, registerBillPrint } from '../lib/api';
-import { siteApi, clientApi } from '../lib/api-settings';
 import { formatNPR, getPatientName } from '../lib/utils';
 import type { LaboratoryTest, Patient, Bill } from '../types';
 import { InvoicePreview, InvoiceWidthPicker, InvoicePrintArea, type InvoiceWidthValue } from '../components/InvoiceSummary';
@@ -79,7 +79,7 @@ function UserIcon({ sx }: { sx?: any }) {
 function BoxOpenIcon({ sx }: { sx?: any }) {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', ...sx }}>
-      <svg width="3em" height="3em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
         <path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" />
       </svg>
@@ -97,21 +97,12 @@ function PlusCircleIcon({ sx }: { sx?: any }) {
   );
 }
 
-function CheckSquareIcon({ sx }: { sx?: any }) {
+function TrashIcon({ sx }: { sx?: any }) {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', ...sx }}>
       <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </svg>
-    </Box>
-  );
-}
-
-function ChevronDownIcon({ sx }: { sx?: any }) {
-  return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', ...sx }}>
-      <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="6 9 12 15 18 9" />
+        <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
       </svg>
     </Box>
   );
@@ -144,7 +135,7 @@ function InvoicePreviewDialog({
 }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const [invoiceConfig, setInvoiceConfig] = useState<Record<string, string> | null>(null);
+  const [invoiceConfig] = useState<Record<string, string> | null>(null);
   const [previewWidth, setPreviewWidth] = useState<InvoiceWidthValue>('fit');
 
   // ── Print / copy tracking ─────────────────────────────────────
@@ -226,56 +217,53 @@ function InvoicePreviewDialog({
         onClose={onClose}
         maxWidth="xl"
         fullWidth
-      slotProps={{
-        backdrop: { sx: { bgcolor: isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)' } },
-      }}
-      PaperProps={{
-        sx: {
-          borderRadius: 2,
-          bgcolor: '#F1F5F9',
-          overflow: 'hidden',
-          maxHeight: '95vh',
-          display: 'flex',
-          flexDirection: 'column',
-        },
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, bgcolor: '#FFFFFF', borderBottom: '1px solid', borderColor: 'divider', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>Invoice Preview</Typography>
-          <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>
-            {bill.billNo} · {patientName}
-          </Typography>
+        slotProps={{
+          backdrop: { sx: { bgcolor: isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)' } },
+        }}
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            bgcolor: '#F1F5F9',
+            overflow: 'hidden',
+            maxHeight: '95vh',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, bgcolor: '#FFFFFF', borderBottom: '1px solid', borderColor: 'divider', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>Invoice Preview</Typography>
+            <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>
+              {bill.billNo} · {patientName}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <IconButton size="small" onClick={onClose} sx={{ color: theme.palette.text.secondary }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 0.5 }}>
-          <IconButton size="small" onClick={onClose} sx={{ color: theme.palette.text.secondary }}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      </Box>
-      <DialogContent ref={previewContentRef} sx={{ px: 3, py: 2, minHeight: 0, flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <DialogContent ref={previewContentRef} sx={{ px: 3, py: 2, minHeight: 0, flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <InvoiceWidthPicker value={previewWidth} onChange={setPreviewWidth} />
           {/* Flex centering keeps the sheet horizontally centered; the scroll container keeps justify-content flex-start so a tall sheet stays reachable from its top. */}
           <Box ref={sheetWrapRef} sx={{ display: 'flex', justifyContent: 'center' }}>
             <InvoicePreview bill={bill} config={invoiceConfig} width={previewWidth} fitBox={fitBox} copyLabel={copyLabel} />
           </Box>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2, bgcolor: '#FFFFFF', borderTop: '1px solid', borderColor: 'divider', pt: 1.5, gap: 1 }}>
-        <Button variant="contained" onClick={handlePrint} disabled={printing}
-          startIcon={printing ? <CircularProgress size={14} sx={{ color: 'white' }} /> : <PrintIcon />}
-          sx={{
-            textTransform: 'none', fontWeight: 700, fontSize: '0.75rem', borderRadius: 1.25,
-            bgcolor: '#0D9488', '&:hover': { bgcolor: '#0F766E' },
-            '&.Mui-disabled': { bgcolor: isDark ? '#475569' : '#94A3B8' },
-          }}>
-          Print
-        </Button>
-        <Button variant="outlined" onClick={onClose}
-          startIcon={<CloseIcon />}
-          sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25, ml: 'auto' }}>
-          Close
-        </Button>
-      </DialogActions>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, bgcolor: '#FFFFFF', borderTop: '1px solid', borderColor: 'divider', pt: 1.5, gap: 1 }}>
+          <Button variant="contained" onClick={handlePrint} disabled={printing}
+            startIcon={printing ? <CircularProgress size={14} sx={{ color: 'white' }} /> : <PrintIcon />}
+            color="primary"
+            sx={{ textTransform: 'none', fontWeight: 700, fontSize: '0.75rem', borderRadius: 1.25 }}>
+            Print
+          </Button>
+          <Button variant="outlined" onClick={onClose}
+            startIcon={<CloseIcon />}
+            sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25, ml: 'auto' }}>
+            Close
+          </Button>
+        </DialogActions>
       </Dialog>
       {/* Hidden print area — sibling of the dialog (not inside it) so the print CSS hides the dialog portal. */}
       <InvoicePrintArea bill={bill} config={invoiceConfig} width={previewWidth} copyLabel={copyLabel} />
@@ -291,12 +279,63 @@ const shakeAnimation = keyframes`
   20%, 40%, 60%, 80% { transform: translateX(5px); }
 `;
 
+// ─── Small Presentational Helpers ────────────────────────────
+
+function SectionHeader({ icon, title, action }: { icon: React.ReactNode; title: string; action?: React.ReactNode }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  return (
+    <Box sx={{
+      display: 'flex', alignItems: 'center', gap: 1.25,
+      px: 2, py: 1.4,
+      borderBottom: '1px solid', borderColor: 'divider',
+      bgcolor: isDark ? '#0F172A' : '#F8FAFC',
+      borderTopLeftRadius: 12, borderTopRightRadius: 12,
+    }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', color: '#3B82F6' }}>
+        {icon}
+      </Box>
+      <Typography sx={{ fontWeight: 700, fontSize: '0.8125rem', color: theme.palette.text.primary }}>{title}</Typography>
+      {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
+    </Box>
+  );
+}
+
+function StatTile({ label, value, accent, highlight }: { label: string; value: string; accent: string; highlight?: boolean }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  return (
+    <Box sx={{
+      p: 1.5,
+      borderRadius: 2,
+      bgcolor: isDark ? '#1E293B' : '#FFFFFF',
+      border: '1px solid', borderColor: 'divider',
+      borderLeft: `3px solid ${accent}`,
+      transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+      '&:hover': { transform: 'translateY(-1px)', boxShadow: '0 6px 16px rgba(15,23,42,0.08)' },
+    }}>
+      <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        {label}
+      </Typography>
+      <Typography sx={{
+        mt: 0.25,
+        fontWeight: 800, fontSize: highlight ? '1rem' : '0.9375rem',
+        color: highlight ? accent : theme.palette.text.primary,
+        fontVariantNumeric: 'tabular-nums',
+      }}>
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
 // ─── Main Component ────────────────────────────────────────────
 
 export function PatientBillingPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const location = useLocation();
+  const navigate = useNavigate();
 
   // ── Data ─────────────────────────────────────────────────────
   const [initialLoading, setInitialLoading] = useState(true);
@@ -304,7 +343,6 @@ export function PatientBillingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-
 
   // ── Patient Search & Selection ──────────────────────────────
   const [patientSearch, setPatientSearch] = useState('');
@@ -316,14 +354,10 @@ export function PatientBillingPage() {
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Patient Profile Fields ───────────────────────────────────
-  const [form, setForm] = useState({
-    uhid: '',
-    memberNo: '',
-  });
+  const [, setForm] = useState({ uhid: '', memberNo: '' });
 
   // ── Quick Item Entry ─────────────────────────────────────────
   const [billItems, setBillItems] = useState<BillItemType[]>([]);
-  const [quickTestCode, setQuickTestCode] = useState('');
   const [quickTestName, setQuickTestName] = useState('');
   const [quickUnitPrice, setQuickUnitPrice] = useState('');
   const [quickQty, setQuickQty] = useState('1');
@@ -336,8 +370,6 @@ export function PatientBillingPage() {
   const [discount, setDiscount] = useState('0');
   const [tenderAmt, setTenderAmt] = useState('');
   const [paymentType, setPaymentType] = useState('CASH');
-  const [clients, setClients] = useState<any[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState('');
   const [remarks, setRemarks] = useState('');
   const [billingDate, setBillingDate] = useState('');
 
@@ -356,17 +388,14 @@ export function PatientBillingPage() {
       // Clear the state so it doesn't re-select on re-render
       window.history.replaceState({}, document.title);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadData = async () => {
     setInitialLoading(true);
     try {
-      const [testsData, clientsData] = await Promise.all([
-        getActiveTests(),
-        clientApi.list().catch(() => ({ data: [] })),
-      ]);
+      const testsData = await getActiveTests();
       setTests(testsData);
-      setClients(clientsData.data || []);
     } catch (err) {
       // silently fail — error will show in existing errorMsg state
     } finally {
@@ -378,10 +407,13 @@ export function PatientBillingPage() {
 
   const subtotal = billItems.reduce((sum, item) => sum + item.netTotal, 0);
   const globalDiscValue = parseFloat(discount) || 0;
+  const itemDiscounts = billItems.reduce((sum, item) => sum + item.discountAmount, 0);
+  const totalDiscount = itemDiscounts + globalDiscValue;
   const computedTotal = subtotal - globalDiscValue;
   const netPayable = computedTotal;
   const tenderValue = parseFloat(tenderAmt) || 0;
   const computedReturnAmt = Math.max(0, tenderValue - netPayable);
+  const shortfall = Math.max(0, netPayable - tenderValue);
 
   // ── Keyboard shortcut (Ctrl+S) ──────────────────────────────
 
@@ -395,7 +427,7 @@ export function PatientBillingPage() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPatient, billItems]);
+  }, [selectedPatient, billItems, discount, tenderAmt, paymentType, billingDate]);
 
   // ── Auto-scroll dropdown to keep highlighted item visible ───
 
@@ -407,8 +439,6 @@ export function PatientBillingPage() {
       target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [highlightedIndex]);
-
-  // ── Quick Item Search ────────────────────────────────────────
 
   // ── Patient Search ──────────────────────────────────────────
 
@@ -489,7 +519,6 @@ export function PatientBillingPage() {
         serial: newSerial,
       },
     ]);
-    setQuickTestCode('');
     setQuickTestName('');
     setQuickUnitPrice('');
     setQuickQty('1');
@@ -540,9 +569,8 @@ export function PatientBillingPage() {
     setSubmitting(true);
     try {
       const patientId = selectedPatient.id;
-      const itemDiscounts = billItems.reduce((sum, item) => sum + item.discountAmount, 0);
-      const payments = parseFloat(tenderAmt) > 0
-        ? [{ amount: parseFloat(tenderAmt), paymentMode: paymentType }]
+      const payments = tenderValue > 0
+        ? [{ amount: tenderValue, paymentMode: paymentType }]
         : [];
 
       // Convert BS billing date to AD/ISO string for the API
@@ -557,9 +585,8 @@ export function PatientBillingPage() {
 
       const result = await createBill({
         patientId,
-        clientId: selectedClientId || undefined,
         subTotal: subtotal,
-        discount: itemDiscounts + globalDiscValue,
+        discount: totalDiscount,
         totalAmount: computedTotal,
         status: netPayable <= 0 ? 'PAID' : 'UNPAID',
         billedAt: adBilledAt,
@@ -594,9 +621,7 @@ export function PatientBillingPage() {
     setSelectedPatient(null);
     setPatientSearch('');
     setPatientResults([]);
-    setSelectedClientId('');
     setBillItems([]);
-    setQuickTestCode('');
     setQuickTestName('');
     setQuickQty('1');
     setDiscount('0');
@@ -620,14 +645,24 @@ export function PatientBillingPage() {
     }
   };
 
-  const fieldSx = {
+  const inputSx = {
     '& .MuiOutlinedInput-root': {
-      borderRadius: 0.75,
-      fontSize: '0.625rem',
-      bgcolor: isDark ? '#1E293B' : '#FFFFFF',
+      borderRadius: 1.5,
+      fontSize: '0.8125rem',
+      bgcolor: isDark ? '#0F172A' : '#FFFFFF',
     },
-    '& .MuiInputLabel-root': { fontSize: '0.5625rem' },
-    '& .MuiFormHelperText-root': { fontSize: '0.5rem', ml: 0 },
+    '& .MuiInputLabel-root': { fontSize: '0.8125rem' },
+    '& .MuiFormHelperText-root': { fontSize: '0.6875rem', ml: 0 },
+    ...hideSpinners,
+  };
+
+  const readOnlySx = {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: 1.5,
+      fontSize: '0.8125rem',
+      bgcolor: isDark ? '#0F172A' : '#F8FAFC',
+      '& fieldset': { borderColor: 'transparent' },
+    },
     ...hideSpinners,
   };
 
@@ -638,604 +673,651 @@ export function PatientBillingPage() {
   // ── Render ──────────────────────────────────────────────────
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, height: '100%' }}>
-      {/* ═══════════════ HEADER TOOLBAR ═════════════════════════ */}
-      <Box sx={{
-        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5,
-        p: 0.75, borderRadius: 1.25,
-        bgcolor: isDark ? '#1E293B' : '#FFFFFF',
-        border: '1px solid', borderColor: theme.palette.divider,
-      }}>
-        {/* Left side */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
-            <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '0.85rem', color: theme.palette.text.primary }}>
-              Billing
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      {/* ═══════════════ PAGE HEADER ═══════════════════════════ */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Avatar variant="rounded" sx={{ width: 42, height: 42, bgcolor: 'transparent', color: '#3B82F6' }}>
+            <ReceiptLongIcon sx={{ fontSize: 22 }} />
+          </Avatar>
+          <Box>
+            <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', lineHeight: 1.25, color: theme.palette.text.primary }}>
+              Billing Order
             </Typography>
-            <ChevronDownIcon sx={{ fontSize: 13, color: theme.palette.text.disabled }} />
+            <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.75rem' }}>
+              Search a patient, add tests and collect payment
+            </Typography>
           </Box>
-          <Divider orientation="vertical" flexItem sx={{ height: 18, mx: 0.15 }} />
+        </Box>
+
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Button
             size="small"
             variant="outlined"
             startIcon={<RotateLeftIcon />}
             onClick={resetForm}
-            sx={{
-              textTransform: 'none', fontWeight: 600, fontSize: '0.625rem',
-              borderRadius: 0.75, color: theme.palette.text.secondary,
-              borderColor: theme.palette.divider, px: 0.75, py: 0.2,
-            }}
+            sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.8125rem', borderRadius: 1.5, color: theme.palette.text.secondary, borderColor: theme.palette.divider }}
           >
             Clear
           </Button>
-          {/* Wrap disabled button in a span so Tooltip can detect events */}
-          <Box component="span">
-            <Button
-              size="small"
-              variant="contained"
-              disabled={submitting || billItems.length === 0 || !selectedPatient}
-              startIcon={submitting ? <CircularProgress size={14} sx={{ color: 'white' }} /> : <KeyboardIcon />}
-              onClick={handleSubmit}
-              sx={{
-                textTransform: 'none', fontWeight: 600, fontSize: '0.625rem',
-                borderRadius: 0.75, px: 0.75, py: 0.2,
-                bgcolor: '#0D9488', '&:hover': { bgcolor: '#0F766E' },
-                '&.Mui-disabled': { bgcolor: isDark ? '#475569' : '#94A3B8', opacity: 0.55 },
-                color: '#FFFFFF',
-              }}
-            >
-              Submit (Ctrl+S)
-            </Button>
-          </Box>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<CancelIcon />}
+            onClick={() => navigate('/billing/cancelled')}
+            sx={{
+              textTransform: 'none', fontWeight: 600, fontSize: '0.8125rem', borderRadius: 1.5,
+              color: theme.palette.error.main, borderColor: `${theme.palette.error.main}55`,
+              bgcolor: isDark ? 'rgba(239,68,68,0.08)' : '#FEF2F2',
+              '&:hover': { bgcolor: theme.palette.error.main, borderColor: theme.palette.error.main, color: '#FFFFFF' },
+            }}
+          >
+            Cancelled Items
+          </Button>
         </Box>
       </Box>
 
-      {/* ═══════════════ PATIENT PROFILE & METADATA ROW ═══════════════ */}
+      {/* ═══════════════ SUMMARY STATS ═════════════════════════ */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+        <StatTile label="Items" value={String(billItems.length)} accent={theme.palette.primary.main} />
+        <StatTile label="Subtotal" value={formatNPR(subtotal)} accent={theme.palette.text.secondary} />
+        <StatTile label="Discount" value={totalDiscount > 0 ? `- ${formatNPR(totalDiscount)}` : formatNPR(0)} accent="#F59E0B" />
+        <StatTile label="Net Payable" value={formatNPR(netPayable)} accent="#3B82F6" highlight />
+      </Box>
+
+      {/* ═══════════════ MAIN TWO-COLUMN LAYOUT ════════════════ */}
       <Box sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr auto' },
-        gap: 0.5, alignItems: 'center',
-        p: 0.75, borderRadius: 1.25,
-        bgcolor: isDark ? '#1E293B' : '#FFFFFF',
-        border: '1px solid', borderColor: theme.palette.divider,
+        gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 360px' },
+        gap: 1.5,
+        alignItems: 'start',
       }}>
-        {/* Patient Search Field */}
-        <Box sx={{ position: 'relative' }}>
-          <TextField
-            size="small"
-            label="Search Patient"
-            placeholder="Name, ID or mobile..."
-            value={patientSearch}
-            onChange={(e) => handlePatientSearch(e.target.value)}
-            onFocus={() => { setPatientError(false); if (patientSearch.trim()) { if (patientResults.length > 0) setShowPatientSearch(true); else handlePatientSearch(patientSearch); } }}
-            onBlur={() => setTimeout(() => setShowPatientSearch(false), 180)}
-            slotProps={{
-              input: {
-                endAdornment: selectedPatient ? (
-                  <InputAdornment position="end">
-                    <IconButton size="small" onClick={clearPatientSelection} sx={{ width: 18, height: 18 }}>
-                      <CloseIcon sx={{ fontSize: 14 }} />
-                    </IconButton>
-                  </InputAdornment>
-                ) : patientSearchLoading ? (
-                  <InputAdornment position="end">
-                    <CircularProgress size={14} />
-                  </InputAdornment>
-                ) : null,
-              },
-            }}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                borderRadius: 0.75, fontSize: '0.6875rem',
-                ...(patientError ? { borderColor: '#EF4444', '& fieldset': { borderColor: '#EF4444', borderWidth: 2 } } : {}),
-              },
-              '& .MuiInputLabel-root': { fontSize: '0.625rem', ...(patientError ? { color: '#EF4444' } : {}) },
-              ...(patientError ? { '& .MuiFormLabel-root': { color: '#EF4444' } } : {}),
-              ...(patientError ? { animation: `${shakeAnimation} 0.5s ease-in-out` } : {}),
-            }}
-          />
-          {/* Patient search results dropdown */}
-          {showPatientSearch && patientResults.length > 0 && (
-            <Paper sx={{
-              position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
-              mt: 0.25, maxHeight: 200, overflow: 'auto', borderRadius: 1,
-              border: '1px solid', borderColor: theme.palette.divider,
-              boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
-            }}>
-              {patientResults.slice(0, 10).map((p) => (
-                <Box
-                  key={p.id}
-                  onMouseDown={() => selectPatient(p)}
-                  sx={{
-                    px: 1.25, py: 0.75, cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', gap: 1,
-                    '&:hover': { bgcolor: theme.palette.action.hover },
-                    borderBottom: '1px solid', borderColor: theme.palette.divider,
-                  }}
-                >
-                  <Avatar sx={{ width: 24, height: 24, fontSize: '0.625rem', fontWeight: 600, bgcolor: theme.palette.primary.main }}>
-                    {getPatientName(p).charAt(0)}
-                  </Avatar>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.75rem' }}>{getPatientName(p)}</Typography>
-                    <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.625rem' }}>
-                      {p.patientId} &middot; {p.age}{p.ageUnit} &middot; {p.mobile}
-                    </Typography>
-                  </Box>
-                </Box>
-              ))}
-            </Paper>
-          )}
-          {showPatientSearch && patientSearch.trim() && !patientSearchLoading && patientResults.length === 0 && (
-            <Paper sx={{
-              position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
-              mt: 0.25, borderRadius: 1,
-              border: '1px solid', borderColor: theme.palette.divider,
-              boxShadow: '0 4px 16px rgba(0,0,0,0.12)', px: 1.25, py: 1,
-            }}>
-              <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.75rem' }}>
-                No patients found
-              </Typography>
-            </Paper>
-          )}
-        </Box>
-
-        {/* Profile Section */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5 }}>
-          <Avatar sx={{
-            width: 26, height: 26,
-            bgcolor: selectedPatient ? theme.palette.primary.main : (isDark ? '#334155' : '#1E293B'),
-            color: '#FFFFFF',
-            fontSize: '0.75rem',
-          }}>
-            {selectedPatient ? getPatientName(selectedPatient).charAt(0) : <UserIcon sx={{ fontSize: 16 }} />}
-          </Avatar>
-          <Box>
-            <Typography sx={{ fontWeight: 700, fontSize: '0.6875rem', color: theme.palette.text.primary, lineHeight: 1.2 }}>
-              {selectedPatient ? getPatientName(selectedPatient) : 'No patient selected'}
-            </Typography>
-            <Typography sx={{ fontSize: '0.5625rem', color: theme.palette.text.secondary, lineHeight: 1.2 }}>
-              {selectedPatient
-                ? `${selectedPatient.age} ${selectedPatient.ageUnit} &middot; ${selectedPatient.mobile}`
-                : 'Search & select a patient above'}
-            </Typography>
-          </Box>
-        </Box>
-
-
-      </Box>
-
-      {/* ── Client Selector ──────────────────────────────── */}
-      <Box sx={{
-        display: 'flex', alignItems: 'center', gap: 1,
-        px: 0.75, py: 0.5, borderRadius: 1.25,
-        bgcolor: isDark ? '#1E293B' : '#FFFFFF',
-        border: '1px solid', borderColor: theme.palette.divider,
-      }}>
-        <Typography variant="caption" sx={{
-          fontWeight: 600, fontSize: '0.625rem',
-          color: theme.palette.text.secondary, whiteSpace: 'nowrap',
-        }}>
-          Referring Client:
-        </Typography>
-        <TextField
-          select
-          size="small"
-          value={selectedClientId}
-          onChange={(e) => setSelectedClientId(e.target.value)}
-          disabled={!selectedPatient}
-          sx={{
-            minWidth: 200,
-            '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.625rem' },
-          }}
-        >
-          <MenuItem value="">
-            <em style={{ color: '#94A3B8' }}>None (Self / Walk-in)</em>
-          </MenuItem>
-          {clients.filter(c => c.isActive !== false).map((client: any) => (
-            <MenuItem key={client.id} value={client.id}>
-              {client.name} {client.code ? `(${client.code})` : ''}
-            </MenuItem>
-          ))}
-        </TextField>
-        {selectedClientId && (
-          <Chip
-            label={clients.find(c => c.id === selectedClientId)?.name || 'Selected'}
-            size="small"
-            onDelete={() => setSelectedClientId('')}
-            sx={{
-              height: 20, fontSize: '0.55rem', fontWeight: 600,
-              bgcolor: '#0D948810', color: '#0D9488',
-            }}
-          />
-        )}
-      </Box>
-
-      {/* ═══════════════ INLINE ITEM ENTRY ROW & TABLE ═══════════════ */}
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        <Card variant="outlined" sx={{ borderRadius: 1.25, height: '100%', display: 'flex', flexDirection: 'column' }}>
-          <CardContent sx={{ p: 1, '&:last-child': { pb: 1 }, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            {/* Entry Row */}
-            <Box sx={{
-              display: 'grid',
-              gridTemplateColumns: '28px 80px 1fr 80px 50px 70px 80px 36px 36px',
-              gap: 0.75, alignItems: 'center',
-            }}>
-              {/* Column Headers */}
-              {['#', 'Test Code', 'Test Name', 'Unit Price', 'Qty', 'Discount', 'Net Total', '', ''].map((h, i) => (
-                <Typography key={h || `col-${i}`} variant="caption" sx={{ fontWeight: 700, color: theme.palette.text.secondary, fontSize: '0.625rem', textTransform: 'uppercase' }}>
-                  {h}
-                </Typography>
-              ))}
-            </Box>
-
-            {/* Entry Row Fields */}
-            <Box sx={{
-              display: 'grid',
-              gridTemplateColumns: '28px 80px 1fr 80px 50px 70px 80px 36px 36px',
-              gap: 0.75, alignItems: 'center', mt: 0.5,
-            }}>
-              <Typography variant="caption" sx={{ textAlign: 'center', color: theme.palette.text.disabled, fontSize: '0.75rem', fontWeight: 600 }}>
-                {billItems.length + 1}
-              </Typography>
-              <TextField
-                size="small"
-                placeholder="Code"
-                value={quickTestCode}
-                disabled={!selectedPatient}
-                onChange={(e) => { setQuickTestCode(e.target.value); setQuickTestName(e.target.value); setShowTestResults(true); }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5625rem' } }}
-              />
+        {/* ─── LEFT COLUMN ───────────────────────────────────── */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+          {/* ── Patient Card ─────────────────────────────────── */}
+          <Card variant="outlined" sx={{ borderRadius: 2, overflow: 'visible' }}>
+            <SectionHeader
+              icon={<UserIcon sx={{ fontSize: 14 }} />}
+              title="Patient"
+              action={selectedPatient ? (
+                <Chip size="small" label="Selected" color="primary" sx={{ height: 22, fontSize: '0.6875rem', fontWeight: 700 }} />
+              ) : undefined}
+            />
+            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {/* Search field */}
               <Box sx={{ position: 'relative' }}>
                 <TextField
+                  fullWidth
                   size="small"
-                  placeholder="Test Name"
-                  value={quickTestName}
-                  disabled={!selectedPatient}
-                  onChange={(e) => { setQuickTestName(e.target.value); setShowTestResults(true); setHighlightedIndex(-1); }}
-                  onBlur={() => setTimeout(() => { setShowTestResults(false); setHighlightedIndex(-1); }, 150)}
-                  onFocus={() => { if (quickTestName.trim()) setShowTestResults(true); }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev < filteredTests.length - 1 ? prev + 1 : 0
-                      );
-                    } else if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : filteredTests.length - 1
-                      );
-                    } else if (e.key === 'Enter' && highlightedIndex >= 0 && filteredTests.length > 0) {
-                      e.preventDefault();
-                      handleQuickSelectTest(filteredTests[highlightedIndex]);
-                      setHighlightedIndex(-1);
-                    }
+                  label="Search patient"
+                  placeholder="Name, ID or mobile number..."
+                  value={patientSearch}
+                  onChange={(e) => handlePatientSearch(e.target.value)}
+                  onFocus={() => { setPatientError(false); if (patientSearch.trim()) { if (patientResults.length > 0) setShowPatientSearch(true); else handlePatientSearch(patientSearch); } }}
+                  onBlur={() => setTimeout(() => setShowPatientSearch(false), 180)}
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon sx={{ fontSize: 18, color: theme.palette.text.disabled }} />
+                        </InputAdornment>
+                      ),
+                      endAdornment: selectedPatient ? (
+                        <InputAdornment position="end">
+                          <IconButton size="small" onClick={clearPatientSelection} sx={{ width: 22, height: 22 }}>
+                            <CloseIcon sx={{ fontSize: 15 }} />
+                          </IconButton>
+                        </InputAdornment>
+                      ) : patientSearchLoading ? (
+                        <InputAdornment position="end">
+                          <CircularProgress size={15} />
+                        </InputAdornment>
+                      ) : null,
+                    },
                   }}
-                  sx={{ width: '100%', '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5625rem' } }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 1.5, fontSize: '0.8125rem',
+                      ...(patientError ? { borderColor: '#EF4444', '& fieldset': { borderColor: '#EF4444', borderWidth: 2 } } : {}),
+                    },
+                    '& .MuiInputLabel-root': { fontSize: '0.8125rem', ...(patientError ? { color: '#EF4444' } : {}) },
+                    ...(patientError ? { '& .MuiFormLabel-root': { color: '#EF4444' } } : {}),
+                    ...(patientError ? { animation: `${shakeAnimation} 0.5s ease-in-out` } : {}),
+                  }}
                 />
-                {/* Search results dropdown */}
-                {showSearchDropdown && (
-                  <Paper ref={testDropdownRef} sx={{
-                    position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 10,
-                    mt: 0.25, maxHeight: 180, overflow: 'auto', borderRadius: 1,
+
+                {/* Patient search results dropdown */}
+                {showPatientSearch && patientResults.length > 0 && (
+                  <Paper sx={{
+                    position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 40,
+                    mt: 0.5, maxHeight: 260, overflow: 'auto', borderRadius: 2,
                     border: '1px solid', borderColor: theme.palette.divider,
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
+                    boxShadow: '0 12px 32px rgba(15,23,42,0.14)',
                   }}>
-                    {filteredTests.slice(0, 8).map((test, idx) => (
+                    {patientResults.slice(0, 10).map((p) => (
                       <Box
-                        key={test.id}
-                        onMouseDown={() => handleQuickSelectTest(test)}
-                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        key={p.id}
+                        onMouseDown={() => selectPatient(p)}
                         sx={{
-                          px: 1.25, py: 0.75, cursor: 'pointer',
-                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                          bgcolor: highlightedIndex === idx ? (isDark ? '#1E293B' : '#EEF2FF') : 'transparent',
-                          '&:hover': { bgcolor: isDark ? '#1E293B' : '#EEF2FF' },
+                          px: 1.5, py: 1, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', gap: 1.5,
+                          '&:hover': { bgcolor: isDark ? 'rgba(30,58,95,0.35)' : '#EFF6FF' },
                           borderBottom: '1px solid', borderColor: theme.palette.divider,
+                          transition: 'background-color 0.1s ease',
                         }}
                       >
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.75rem' }}>{test.name}</Typography>
-                          <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '0.625rem' }}>{test.code}</Typography>
+                        <Avatar sx={{ width: 32, height: 32, fontSize: '0.75rem', fontWeight: 700 }}>
+                          {getPatientName(p).charAt(0)}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography sx={{ fontWeight: 600, fontSize: '0.8125rem', color: theme.palette.text.primary }}>
+                            {getPatientName(p)}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.6875rem' }}>
+                            {p.patientId} &middot; {p.age}{p.ageUnit} &middot; {p.mobile}
+                          </Typography>
                         </Box>
-                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.75rem', color: theme.palette.primary.main, flexShrink: 0 }}>
-                          {formatNPR(test.price)}
-                        </Typography>
                       </Box>
                     ))}
                   </Paper>
                 )}
+                {showPatientSearch && patientSearch.trim() && !patientSearchLoading && patientResults.length === 0 && (
+                  <Paper sx={{
+                    position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 40,
+                    mt: 0.5, borderRadius: 2,
+                    border: '1px solid', borderColor: theme.palette.divider,
+                    boxShadow: '0 12px 32px rgba(15,23,42,0.14)', px: 1.5, py: 1.25,
+                  }}>
+                    <Typography variant="body2" sx={{ color: theme.palette.text.disabled, fontSize: '0.75rem' }}>
+                      No patients found
+                    </Typography>
+                  </Paper>
+                )}
               </Box>
-              <TextField
-                size="small"
-                placeholder="0"
-                value={quickUnitPrice}
-                disabled={!selectedPatient}
-                onChange={(e) => setQuickUnitPrice(e.target.value)}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5625rem' } }}
-              />
-              <TextField
-                size="small"
-                value={quickQty}
-                type="number"
-                disabled={!selectedPatient}
-                onChange={(e) => setQuickQty(e.target.value)}
-                onKeyDown={preventNumberScroll}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5625rem' }, ...hideSpinners }}
-              />
-              <TextField
-                size="small"
-                placeholder="%"
-                value={quickDiscount}
-                disabled={!selectedPatient}
-                onChange={(e) => setQuickDiscount(e.target.value)}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5625rem' } }}
-              />
-              <TextField
-                size="small"
-                value="0"
-                InputProps={{ readOnly: true }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.625rem', bgcolor: isDark ? '#0F172A' : '#F8FAFC' } }}
-              />
-              <Tooltip title="Add item">
-                <Box component="span">
-                  <IconButton
+
+              {/* Selected patient profile strip */}
+              {selectedPatient ? (
+                <Box sx={{
+                  display: 'flex', alignItems: 'center', gap: 1.5,
+                  p: 1.5, borderRadius: 2,
+                  bgcolor: isDark ? 'rgba(59,130,246,0.08)' : '#EFF6FF',
+                  border: '1px solid', borderColor: isDark ? 'rgba(147,197,253,0.25)' : '#93C5FD',
+                }}>
+                  <Avatar sx={{ width: 44, height: 44, fontSize: '1rem', fontWeight: 700, bgcolor: '#3B82F6' }}>
+                    {getPatientName(selectedPatient).charAt(0)}
+                  </Avatar>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem', color: theme.palette.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {getPatientName(selectedPatient)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.75rem' }}>
+                      {selectedPatient.patientId} &middot; {selectedPatient.age} {selectedPatient.ageUnit}
+                      {selectedPatient.sex ? ` &middot; ${selectedPatient.sex}` : ''} &middot; {selectedPatient.mobile}
+                    </Typography>
+                  </Box>
+                  <Button size="small" variant="outlined" onClick={clearPatientSelection}
+                    sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.5, color: theme.palette.text.secondary, borderColor: theme.palette.divider, flexShrink: 0 }}>
+                    Change
+                  </Button>
+                </Box>
+              ) : (
+                <Alert severity="info" icon={false}
+                  sx={{ py: 0.75, px: 1.5, borderRadius: 1.5, bgcolor: isDark ? 'rgba(59,130,246,0.12)' : '#EFF6FF', color: isDark ? '#93C5FD' : '#2563EB' }}>
+                  <Typography variant="body2" sx={{ fontSize: '0.75rem', color: theme.palette.text.secondary }}>
+                    Search by patient name, ID or mobile number to begin.
+                  </Typography>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ── Order Items Card ─────────────────────────────── */}
+          {/* overflow visible so the test-search dropdown can escape the card */}
+          <Card variant="outlined" sx={{ borderRadius: 2, display: 'flex', flexDirection: 'column', overflow: 'visible' }}>
+            <SectionHeader
+              icon={<ReceiptLongIcon sx={{ fontSize: 15 }} />}
+              title="Order Items"
+              action={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                  {billItems.length > 0 && (
+                    <Chip size="small" label={`${billItems.length} item${billItems.length > 1 ? 's' : ''}`} sx={{ height: 22, fontSize: '0.6875rem', fontWeight: 700, bgcolor: '#EFF6FF', color: '#2563EB' }} />
+                  )}
+                </Box>
+              }
+            />
+            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {/* Quick add row */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 120px 84px 96px auto' }, gap: 1, alignItems: 'center' }}>
+                <Box sx={{ position: 'relative', gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+                  <TextField
                     size="small"
-                    onClick={() => {
-                      if (filteredTests.length > 0) {
-                        handleQuickSelectTest(filteredTests[0]);
+                    fullWidth
+                    label="Test name or code"
+                    placeholder="Type to search tests..."
+                    value={quickTestName}
+                    disabled={!selectedPatient}
+                    onChange={(e) => { setQuickTestName(e.target.value); setShowTestResults(true); setHighlightedIndex(-1); }}
+                    onBlur={() => setTimeout(() => { setShowTestResults(false); setHighlightedIndex(-1); }, 150)}
+                    onFocus={() => { if (quickTestName.trim()) setShowTestResults(true); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setHighlightedIndex((prev) =>
+                          prev < filteredTests.length - 1 ? prev + 1 : 0
+                        );
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setHighlightedIndex((prev) =>
+                          prev > 0 ? prev - 1 : filteredTests.length - 1
+                        );
+                      } else if (e.key === 'Enter' && highlightedIndex >= 0 && filteredTests.length > 0) {
+                        e.preventDefault();
+                        handleQuickSelectTest(filteredTests[highlightedIndex]);
+                        setHighlightedIndex(-1);
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (filteredTests.length > 0) {
+                          handleQuickSelectTest(filteredTests[0]);
+                        }
                       }
                     }}
-                    sx={{
-                      bgcolor: '#0D9488', color: 'white', borderRadius: 1,
-                      width: 26, height: 26,
-                      '&:hover': { bgcolor: '#0F766E' },
-                      '&.Mui-disabled': { bgcolor: '#94A3B8' },
-                    }}
-                    disabled={!selectedPatient || !quickTestName.trim() || filteredTests.length === 0}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
-                      <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </IconButton>
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, fontSize: '0.8125rem' }, '& .MuiInputLabel-root': { fontSize: '0.8125rem' } }}
+                  />
+                  {/* Search results dropdown */}
+                  {showSearchDropdown && (
+                    <Paper ref={testDropdownRef} sx={{
+                      position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 30,
+                      mt: 0.5, maxHeight: 240, overflow: 'auto', borderRadius: 2,
+                      border: '1px solid', borderColor: theme.palette.divider,
+                      boxShadow: '0 12px 32px rgba(15,23,42,0.14)',
+                    }}>
+                      {filteredTests.slice(0, 10).map((test, idx) => (
+                        <Box
+                          key={test.id}
+                          onMouseDown={() => handleQuickSelectTest(test)}
+                          onMouseEnter={() => setHighlightedIndex(idx)}
+                          sx={{
+                            px: 1.5, py: 1, cursor: 'pointer',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1,
+                            bgcolor: highlightedIndex === idx ? (isDark ? 'rgba(30,58,95,0.35)' : '#EFF6FF') : 'transparent',
+                            '&:hover': { bgcolor: isDark ? 'rgba(30,58,95,0.35)' : '#EFF6FF' },
+                            borderBottom: '1px solid', borderColor: theme.palette.divider,
+                          }}
+                        >
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontWeight: 600, fontSize: '0.8125rem', color: theme.palette.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {test.name}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.6875rem' }}>{test.code}</Typography>
+                          </Box>
+                          <Typography sx={{ fontWeight: 700, fontSize: '0.8125rem', color: '#3B82F6', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatNPR(test.price)}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Paper>
+                  )}
                 </Box>
-              </Tooltip>
-              <Tooltip title="Validate">
-                <Box component="span">
-                <IconButton
+                <TextField
                   size="small"
+                  label="Price"
+                  placeholder="0"
+                  value={quickUnitPrice}
                   disabled={!selectedPatient}
-                  sx={{
-                    color: '#0D9488', borderRadius: 1,
-                    width: 26, height: 26,
-                    border: '1px solid', borderColor: '#0D948840',
-                  }}
-                >                    <CheckSquareIcon sx={{ fontSize: 14 }} />
-                </IconButton>
+                  onChange={(e) => setQuickUnitPrice(e.target.value)}
+                  sx={inputSx}
+                />
+                <TextField
+                  size="small"
+                  label="Qty"
+                  value={quickQty}
+                  type="number"
+                  disabled={!selectedPatient}
+                  onChange={(e) => setQuickQty(e.target.value)}
+                  onKeyDown={preventNumberScroll}
+                  sx={inputSx}
+                />
+                <TextField
+                  size="small"
+                  label="Disc %"
+                  placeholder="0"
+                  value={quickDiscount}
+                  disabled={!selectedPatient}
+                  onChange={(e) => setQuickDiscount(e.target.value)}
+                  sx={inputSx}
+                />
+                <Tooltip title={!selectedPatient ? 'Select a patient first' : ''}>
+                  <Box component="span">
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      startIcon={<PlusCircleIcon />}
+                      disabled={!selectedPatient || !quickTestName.trim() || filteredTests.length === 0}
+                      onClick={() => handleQuickSelectTest(filteredTests[0])}
+                      sx={{ height: 40, borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}
+                    >
+                      Add
+                    </Button>
+                  </Box>
+                </Tooltip>
+              </Box>
+
+              <Divider />
+
+              {/* ── Order Table / Empty state ────────────────── */}
+              {billItems.length === 0 ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 6 }}>
+                  <Avatar variant="rounded" sx={{ width: 64, height: 64, bgcolor: 'transparent', color: '#3B82F6' }}>
+                    <BoxOpenIcon sx={{ fontSize: 28 }} />
+                  </Avatar>
+                  <Typography sx={{ mt: 2, fontWeight: 700, fontSize: '0.9375rem', color: theme.palette.text.primary }}>
+                    No items added yet
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: theme.palette.text.secondary, fontSize: '0.75rem', mt: 0.5, textAlign: 'center' }}>
+                    Search and select a test above to start building this bill.
+                  </Typography>
                 </Box>
-              </Tooltip>
+              ) : (
+                <Box sx={{ overflow: 'auto', minHeight: 0, mx: -2, px: 2 }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        {['SN', 'Test Code', 'Test Name', 'Unit Price', 'Qty', 'Disc %', 'Disc Amt', 'Net Total', ''].map((h) => (
+                          <TableCell key={h} sx={{ py: 1, fontSize: '0.6875rem', whiteSpace: 'nowrap' }}>
+                            {h}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {billItems.map((item, idx) => (
+                        <TableRow key={item.testId} hover>
+                          <TableCell sx={{ py: 0.75, fontSize: '0.75rem', color: theme.palette.text.disabled }}>{idx + 1}</TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <Typography sx={{ fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 600, color: theme.palette.text.secondary }}>
+                              {item.code}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: theme.palette.text.primary }}>{item.name}</Typography>
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={item.price}
+                              onChange={(e) => updateItemField(item.testId, 'price', e.target.value)}
+                              onKeyDown={preventNumberScroll}
+                              sx={{ width: 72, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.75rem' }, ...hideSpinners }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={item.qty}
+                              onChange={(e) => updateItemField(item.testId, 'qty', e.target.value)}
+                              onKeyDown={preventNumberScroll}
+                              sx={{ width: 56, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.75rem' }, ...hideSpinners }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={item.discountPercent}
+                              onChange={(e) => updateItemField(item.testId, 'discountPercent', e.target.value)}
+                              onKeyDown={preventNumberScroll}
+                              sx={{ width: 64, '& .MuiOutlinedInput-root': { borderRadius: 1, fontSize: '0.75rem' }, ...hideSpinners }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <Typography sx={{ fontWeight: 600, fontSize: '0.75rem', color: '#DC2626', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatNPR(item.discountAmount)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <Typography sx={{ fontWeight: 700, fontSize: '0.8125rem', color: '#3B82F6', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatNPR(item.netTotal)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ py: 0.75 }}>
+                            <Tooltip title="Remove item">
+                              <IconButton size="small" onClick={() => removeOrderItem(item.testId)} sx={{ color: '#EF4444', width: 28, height: 28 }}>
+                                <TrashIcon sx={{ fontSize: 15 }} />
+                              </IconButton>
+                            </Tooltip>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Box>
+
+        {/* ─── RIGHT COLUMN: PAYMENT SUMMARY ─────────────────── */}
+        <Card variant="outlined" sx={{
+          borderRadius: 2,
+          overflow: 'visible',
+          position: { lg: 'sticky' },
+          top: { lg: 8 },
+          alignSelf: 'start',
+        }}>
+          <SectionHeader
+            icon={<ReceiptLongIcon sx={{ fontSize: 15 }} />}
+            title="Payment Summary"
+          />
+          <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {/* Subtotal */}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="body2" sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary }}>Subtotal</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.875rem', color: theme.palette.text.primary, fontVariantNumeric: 'tabular-nums' }}>
+                {formatNPR(subtotal)}
+              </Typography>
             </Box>
 
-            <Divider sx={{ my: 1 }} />
+            {/* Extra discount */}
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Extra Discount
+              </Typography>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                onKeyDown={preventNumberScroll}
+                disabled={!selectedPatient}
+                placeholder="0"
+                slotProps={{
+                  input: {
+                    startAdornment: <InputAdornment position="start">Rs</InputAdornment>,
+                  },
+                }}
+                sx={{ mt: 0.5, ...inputSx }}
+              />
+            </Box>
 
-            {/* ── Order Table ────────────────────────────────── */}
-            {billItems.length === 0 ? (
-              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, py: 3 }}>
-                <BoxOpenIcon sx={{ fontSize: 36, color: theme.palette.text.disabled, opacity: 0.35 }} />
-                <Typography variant="body2" sx={{ color: theme.palette.text.disabled, mt: 1, fontSize: '0.75rem' }}>
-                  No data! Looks like there is no data.
-                </Typography>
-              </Box>
-            ) : (
-              <Box sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
-                <Table size="small" stickyHeader>
-                  <TableHead>
-                    <TableRow>
-                      {['SN', 'Test Code', 'Test Name', 'Unit Price', 'Qty', 'Discount %', 'Discount Amount', 'Net Total', 'Action'].map((h) => (
-                        <TableCell key={h} sx={{
-                          fontWeight: 700, fontSize: '0.5625rem', textTransform: 'uppercase',
-                          color: theme.palette.text.secondary, py: 0.4, px: 0.5,
-                          bgcolor: isDark ? '#0F172A' : '#F8FAFC',
-                          borderBottom: '1px solid', borderColor: theme.palette.divider,
-                        }}>
-                          {h}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {billItems.map((item, idx) => (
-                      <TableRow key={item.testId} hover sx={{ '&:hover': { bgcolor: theme.palette.action.hover } }}>
-                        <TableCell sx={{ py: 0.25, px: 0.5, fontSize: '0.625rem' }}>{idx + 1}</TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.625rem', fontWeight: 600 }}>
-                            {item.code}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <Typography variant="body2" sx={{ fontSize: '0.625rem', fontWeight: 500 }}>{item.name}</Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <TextField
-                            size="small"
-                            type="number"
-                            value={item.price}
-                            onChange={(e) => updateItemField(item.testId, 'price', e.target.value)}
-                            onKeyDown={preventNumberScroll}
-                            sx={{ width: 50, '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5rem' }, ...hideSpinners }}
-                          />
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <TextField
-                            size="small"
-                            type="number"
-                            value={item.qty}
-                            onChange={(e) => updateItemField(item.testId, 'qty', e.target.value)}
-                            onKeyDown={preventNumberScroll}
-                            sx={{ width: 35, '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5rem' }, ...hideSpinners }}
-                          />
-                        </TableCell>
-                        <TableCell sx={{ py: 0.2, px: 0.5 }}>
-                          <TextField
-                            size="small"
-                            type="number"
-                            value={item.discountPercent}
-                            onChange={(e) => updateItemField(item.testId, 'discountPercent', e.target.value)}
-                            onKeyDown={preventNumberScroll}
-                            sx={{ width: 45, '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.5rem' }, ...hideSpinners }}
-                          />
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <Typography sx={{ fontWeight: 600, fontSize: '0.625rem', color: '#DC2626' }}>
-                            {formatNPR(item.discountAmount)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <Typography sx={{ fontWeight: 700, fontSize: '0.625rem', color: theme.palette.primary.main }}>
-                            {formatNPR(item.netTotal)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 0.25, px: 0.5 }}>
-                          <IconButton
-                            size="small"
-                            onClick={() => removeOrderItem(item.testId)}
-                            sx={{ color: '#EF4444', fontSize: '0.625rem', width: 18, height: 18 }}
-                          >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                              <line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
-                            </svg>
-                          </IconButton>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
-            )}
-          </CardContent>
-        </Card>
-      </Box>
-
-
-
-      {/* ═══════════════ BOTTOM: SUB TOTAL & PAYMENT ═══════════════════ */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr' }, gap: 1 }}>
-
-        {/* ─── Column 3: Sub Total & Payment Panel ────────────── */}
-        <Card variant="outlined" sx={{ borderRadius: 1.25, borderLeft: '3px solid', borderLeftColor: theme.palette.primary.main }}>
-          <CardContent sx={{ p: 1, '&:last-child': { pb: 1 } }}>
-            <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, mb: 1, color: theme.palette.text.primary }}>
-              Sub Total: {formatNPR(subtotal)}
-            </Typography>
-
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-              {/* Discount */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Discount :
-                </Typography>
-                <TextField size="small" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="Extra discount (NPR)" sx={{ flex: 1, maxWidth: 200, ...fieldSx }} />
-              </Box>
-
-              {/* Total Amt */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Total Amt :
-                </Typography>
-                <TextField size="small" value={formatNPR(computedTotal)} InputProps={{ readOnly: true }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 0.75, fontSize: '0.625rem', bgcolor: isDark ? '#0F172A' : '#F8FAFC' } }} />
-              </Box>
-
-              {/* Billing Date (BS) */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Bill Date :
-                </Typography>
+            {/* Billing date (BS) */}
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Billing Date (BS)
+              </Typography>
+              <Box sx={{ mt: 0.5 }}>
                 <NepaliDatePicker
+                  fullWidth
                   value={billingDate}
                   onChange={(bsDate) => setBillingDate(bsDate)}
                   label=""
-                  placeholder="Select billing date (BS)"
+                  placeholder="Select billing date"
                   size="small"
                   disabled={!selectedPatient}
                 />
               </Box>
+            </Box>
 
-              {/* Net Payable */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Net Payable :
+            <Divider />
+
+            {/* Total */}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="body2" sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary }}>Total Amount</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '0.875rem', color: theme.palette.text.primary, fontVariantNumeric: 'tabular-nums' }}>
+                {formatNPR(computedTotal)}
+              </Typography>
+            </Box>
+
+            {/* Net payable highlight */}
+            <Box sx={{
+              p: 1.5, borderRadius: 2,
+              bgcolor: isDark ? 'rgba(59,130,246,0.12)' : '#EFF6FF',
+              border: '1px solid', borderColor: isDark ? 'rgba(147,197,253,0.25)' : '#93C5FD',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            }}>
+              <Box>
+                <Typography variant="caption" sx={{ color: '#3B82F6', fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Net Payable
                 </Typography>
-                <Typography sx={{ fontWeight: 800, fontSize: '0.625rem', color: '#DC2626', whiteSpace: 'nowrap' }}>
-                  RS : {formatNPR(netPayable)}
+                <Typography variant="caption" sx={{ display: 'block', color: theme.palette.text.secondary, fontSize: '0.625rem' }}>
+                  Total minus discount
                 </Typography>
               </Box>
+              <Typography sx={{ fontWeight: 800, fontSize: '1.25rem', color: '#3B82F6', fontVariantNumeric: 'tabular-nums' }}>
+                {formatNPR(netPayable)}
+              </Typography>
+            </Box>
 
-              {/* Tender Amt + Return (auto-computed) */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Tender Amt :
+            {/* Tender + return */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+              <Box>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Tender
                 </Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.75, alignItems: 'center' }}>
-                  <TextField size="small" type="number" value={tenderAmt} onChange={(e) => setTenderAmt(e.target.value)} onKeyDown={preventNumberScroll} disabled={!selectedPatient} placeholder="0" sx={fieldSx} />
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 500, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>Return Amt:</Typography>
-                    <TextField
-                      size="small"
-                      value={tenderAmt ? formatNPR(computedReturnAmt) : '—'}
-                      InputProps={{ readOnly: true }}
-                      sx={{
-                        flex: 1,
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 0.75, fontSize: '0.625rem',
-                          bgcolor: isDark ? '#0F172A' : '#F8FAFC',
-                        },
-                      }}
-                    />
-                  </Box>
-                </Box>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  value={tenderAmt}
+                  onChange={(e) => setTenderAmt(e.target.value)}
+                  onKeyDown={preventNumberScroll}
+                  disabled={!selectedPatient}
+                  placeholder="0"
+                  slotProps={{
+                    input: {
+                      startAdornment: <InputAdornment position="start">Rs</InputAdornment>,
+                    },
+                  }}
+                  sx={{ mt: 0.5, ...inputSx }}
+                />
               </Box>
-
-              {/* Payment Type */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Payment type :
+              <Box>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Return
                 </Typography>
-                <TextField select size="small" value={paymentType} onChange={(e) => setPaymentType(e.target.value)} disabled={!selectedPatient} sx={fieldSx}>
-                  <MenuItem value="CASH">CASH</MenuItem>
-                  <MenuItem value="CARD">CARD</MenuItem>
-                  <MenuItem value="QR">QR</MenuItem>
-                  <MenuItem value="ONLINE">ONLINE</MenuItem>
-                </TextField>
+                <TextField
+                  fullWidth
+                  size="small"
+                  value={tenderAmt
+                    ? (shortfall > 0 ? `Due: ${formatNPR(shortfall)}` : formatNPR(computedReturnAmt))
+                    : '—'}
+                  slotProps={{
+                    input: {
+                      readOnly: true,
+                      sx: {
+                        fontWeight: 700,
+                        color: shortfall > 0 ? '#F59E0B' : (tenderAmt ? '#3B82F6' : theme.palette.text.secondary),
+                      },
+                    },
+                    htmlInput: { style: { fontWeight: 700 } },
+                  }}
+                  helperText={shortfall > 0 ? 'Short of total — bill will be marked PARTIAL' : undefined}
+                  FormHelperTextProps={{ sx: { fontSize: '0.625rem', color: '#F59E0B', ml: 0, mt: 0.5 } }}
+                  sx={{
+                    mt: 0.5,
+                    ...readOnlySx,
+                    ...(shortfall > 0 ? { '& .MuiOutlinedInput-root fieldset': { borderColor: '#F59E0B66' } } : {}),
+                  }}
+                />
               </Box>
+            </Box>
 
-              {/* Remarks */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 0.5, alignItems: 'center' }}>
-                <Typography variant="caption" sx={{ fontSize: '0.5625rem', fontWeight: 600, color: theme.palette.text.secondary, whiteSpace: 'nowrap' }}>
-                  Remarks :
-                </Typography>
-                <TextField size="small" value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!selectedPatient} placeholder="Enter remarks" sx={fieldSx} />
-              </Box>
-
-              {/* Add Payment Button */}
-              <Button
-                variant="contained"
+            {/* Payment type */}
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Payment Type
+              </Typography>
+              <ToggleButtonGroup
                 fullWidth
-                startIcon={<PlusCircleIcon />}
-                disabled={submitting || billItems.length === 0 || !selectedPatient}
-                onClick={handleSubmit}
+                size="small"
+                exclusive
+                value={paymentType}
+                onChange={(_, v) => { if (v) setPaymentType(v); }}
                 sx={{
-                  textTransform: 'none', fontWeight: 700, fontSize: '0.75rem',
-                  borderRadius: 0.75, py: 0.6, mt: 0.25,
-                  bgcolor: '#0D9488', '&:hover': { bgcolor: '#0F766E' },
+                  mt: 0.5,
+                  '& .MuiToggleButtonGroup-grouped': {
+                    borderRadius: '8px !important',
+                    border: '1px solid',
+                    borderColor: theme.palette.divider,
+                    mx: 0.25,
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    fontSize: '0.75rem',
+                    py: 0.75,
+                    color: theme.palette.text.secondary,
+                    '&.Mui-selected': {
+                      bgcolor: '#3B82F6',
+                      color: '#FFFFFF',
+                      '&:hover': { bgcolor: '#2563EB' },
+                    },
+                  },
                 }}
               >
-                {submitting ? <CircularProgress size={16} sx={{ color: 'white', mr: 1 }} /> : null}
-                Add Payment
-              </Button>
+                <ToggleButton value="CASH">CASH</ToggleButton>
+                <ToggleButton value="CARD">CARD</ToggleButton>
+                <ToggleButton value="QR">QR</ToggleButton>
+                <ToggleButton value="ONLINE">ONLINE</ToggleButton>
+              </ToggleButtonGroup>
             </Box>
+
+            {/* Remarks */}
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Remarks
+              </Typography>
+              <TextField
+                fullWidth
+                size="small"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                disabled={!selectedPatient}
+                placeholder="Optional notes..."
+                sx={{ mt: 0.5, ...inputSx }}
+              />
+            </Box>
+
+            {/* Submit */}
+            <Tooltip title={!selectedPatient ? 'Select a patient first' : billItems.length === 0 ? 'Add at least one test item' : ''}>
+              <Box component="span">
+                <Button
+                  fullWidth
+                  size="large"
+                  variant="contained"
+                  color="primary"
+                  disabled={submitting || billItems.length === 0 || !selectedPatient}
+                  onClick={handleSubmit}
+                  startIcon={submitting ? <CircularProgress size={16} sx={{ color: 'white' }} /> : <KeyboardIcon />}
+                  sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: '0.875rem', py: 1.1 }}
+                >
+                  {submitting ? 'Submitting...' : 'Submit Bill'}
+                </Button>
+              </Box>
+            </Tooltip>
+            <Typography variant="caption" sx={{ textAlign: 'center', color: theme.palette.text.disabled, fontSize: '0.6875rem' }}>
+              Shortcut: Ctrl + S
+            </Typography>
           </CardContent>
         </Card>
       </Box>

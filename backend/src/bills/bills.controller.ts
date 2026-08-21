@@ -22,18 +22,28 @@ export class BillsController {
   @Get()
   @ApiOperation({
     summary: 'List all bills (paginated, filterable)',
-    description: 'Returns paginated bills with patient details. Use light=true for faster list view. Filter by patientId to get bills for a specific patient.',
+    description: 'Returns paginated bills with patient details. Use light=true for faster list view. Filter by patientId to get bills for a specific patient, by startDate/endDate to restrict to a billed-date range, or by clientId to filter by referring client.',
   })
+  @ApiQuery({ name: 'page', description: 'Page number (1-based)', required: false, example: 1 })
+  @ApiQuery({ name: 'limit', description: 'Records per page (max 200)', required: false, example: 50 })
+  @ApiQuery({ name: 'light', description: 'Lightweight list mode (true for list views)', required: false, example: 'true' })
+  @ApiQuery({ name: 'patientId', description: 'Filter by patient ID', required: false })
+  @ApiQuery({ name: 'startDate', description: 'Filter from billed date (ISO 8601)', required: false })
+  @ApiQuery({ name: 'endDate', description: 'Filter to billed date (ISO 8601)', required: false })
+  @ApiQuery({ name: 'clientId', description: 'Filter by referring client', required: false })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('light') light?: string,
     @Query('patientId') patientId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('clientId') clientId?: string,
   ) {
     const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
     const limitNum = limit ? Math.min(200, Math.max(1, parseInt(limit, 10) || 50)) : 50;
     const isLight = light === 'true' || light === '1';
-    return this.billsService.findAll(pageNum, limitNum, isLight, patientId);
+    return this.billsService.findAll(pageNum, limitNum, isLight, patientId, startDate, endDate, clientId);
   }
 
   @Get('cancelled')

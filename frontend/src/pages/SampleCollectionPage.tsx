@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Card from "@mui/material/Card";
@@ -12,6 +12,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
+import FormControl from "@mui/material/FormControl";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
 import TextField from "@mui/material/TextField";
 import Avatar from "@mui/material/Avatar";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -29,10 +32,13 @@ import UndoIcon from "@mui/icons-material/Undo";
 import CloseIcon from "@mui/icons-material/Close";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
+import PrintIcon from "@mui/icons-material/Print";
 import { useTheme } from "@mui/material/styles";
 import { getBills, collectSample, undoCollection } from "../lib/api";
+import { clientApi } from "../lib/api-settings";
 import { useAuthStore } from "../stores/auth-store";
 import { formatShortDate, getPatientName } from "../lib/utils";
+import { getStickerSettings } from "../lib/reportDataMapper";
 import type { Bill } from "../types";
 import BarcodeRenderer from "../components/BarcodeRenderer";
 
@@ -86,9 +92,9 @@ const STATUS_CONFIG: Record<
   },
   dispatched: {
     label: "Dispatched",
-    color: "#1E3A5F",
-    bg: "#F1F5F9",
-    dot: "#64748B",
+    color: "#2563EB",
+    bg: "#EFF6FF",
+    dot: "#3B82F6",
   },
   cancelled: {
     label: "Cancelled",
@@ -229,13 +235,33 @@ function CollectionDialog({
   onRefresh: () => void;
 }) {
   const theme = useTheme();
+  const sticker = useMemo(() => getStickerSettings(), []);
   const [stickerItem, setStickerItem] = useState<{
     id: string;
     testName: string;
   } | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  const printRequested = useRef(false);
   useEffect(() => {
-    if (!open) setStickerItem(null);
+    if (!open) {
+      setStickerItem(null);
+      printRequested.current = false;
+    }
   }, [open]);
+  useEffect(() => {
+    if (printRequested.current) {
+      printRequested.current = false;
+      const t = setTimeout(() => {
+        window.print();
+      }, 200);
+      return () => clearTimeout(t);
+    }
+  });
+  const handlePrintSticker = () => {
+    printRequested.current = true;
+    // Force a re-render so the hidden print area becomes visible before printing
+    setStickerItem((prev) => prev ? { ...prev } : null);
+  };
   if (!bill) return null;
 
   const items = bill.items || [];
@@ -288,6 +314,20 @@ function CollectionDialog({
                 >
                   ← Back
                 </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<PrintIcon sx={{ fontSize: 14 }} />}
+                  onClick={handlePrintSticker}
+                  sx={{
+                    textTransform: "none",
+                    fontWeight: 600,
+                    fontSize: "0.6875rem",
+                    borderRadius: 1,
+                  }}
+                >
+                  Print
+                </Button>
                 <IconButton
                   size="small"
                   onClick={onClose}
@@ -308,21 +348,21 @@ function CollectionDialog({
           >
             <Box
               sx={{
-                width: 320,
+                width: Math.round(sticker.widthMm * 3.78),
                 bgcolor: "#FFFFFF",
                 border: "1.5px dashed #94A3B8",
-                borderRadius: 1.5,
-                p: 1.5,
+                borderRadius: 1,
+                p: 1,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 0.5,
+                gap: 0.25,
               }}
             >
               <Typography
                 sx={{
                   fontWeight: 800,
-                  fontSize: "0.6875rem",
+                  fontSize: "0.625rem",
                   letterSpacing: 0.4,
                   color: "#0F172A",
                   textTransform: "uppercase",
@@ -332,22 +372,80 @@ function CollectionDialog({
                 {getPatientName(bill.patient)}
               </Typography>
               <Typography
-                sx={{ fontSize: "0.625rem", color: "#475569", fontWeight: 600 }}
+                sx={{ fontSize: "0.5625rem", color: "#475569", fontWeight: 600 }}
               >
                 Lab: {bill.labNo || ""} · {(bill.patient as any).age || ""}
                 {(bill.patient as any).ageUnit || ""}/
                 {(bill.patient as any).sex || ""}
               </Typography>
-              <Typography sx={{ fontSize: "0.625rem", color: "#475569" }}>
+              <Typography sx={{ fontSize: "0.5625rem", color: "#475569" }}>
                 {stickerItem.testName} · {formatShortDate(bill.billedAt)}
               </Typography>
               <BarcodeRenderer
                 value={stickerItem.id.slice(0, 8) || bill.labNo || "N/A"}
-                widthPx={260}
-                heightPx={48}
+                widthPx={sticker.barcodeWidthPx ?? 160}
+                heightPx={sticker.barcodeHeightPx ?? 30}
               />
             </Box>
           </DialogContent>
+
+          {/* Hidden print area — only visible during printing via @media print */}
+          <Box
+            ref={printRef}
+            className="sticker-print-area"
+            sx={{
+              display: 'none',
+              '@media print': {
+                display: 'flex !important',
+                position: 'fixed',
+                top: '5mm',
+                left: '5mm',
+                width: `${sticker.widthMm}mm`,
+                height: `${sticker.heightMm}mm`,
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: '#FFFFFF',
+                border: '1px solid #000',
+                p: `${sticker.paddingMm}mm`,
+                gap: `${sticker.gapMm}mm`,
+                pageBreakInside: 'avoid',
+                printColorAdjust: 'exact',
+                WebkitPrintColorAdjust: 'exact',
+                colorAdjust: 'exact',
+                '& *': { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' },
+              },
+            }}
+          >
+            <Typography
+              sx={{
+                fontWeight: 800,
+                fontSize: `${sticker.patientNamePt}pt`,
+                letterSpacing: 0.3,
+                color: '#000',
+                textTransform: 'uppercase',
+                textAlign: 'center',
+                lineHeight: 1.1,
+              }}
+            >
+              {getPatientName(bill.patient)}
+            </Typography>
+            <Typography
+              sx={{ fontSize: `${sticker.labLinePt}pt`, color: '#333', fontWeight: 600, lineHeight: 1.1 }}
+            >
+              Lab: {bill.labNo || ''} · {(bill.patient as any).age || ''}
+              {(bill.patient as any).ageUnit || ''}/
+              {(bill.patient as any).sex || ''}
+            </Typography>
+            <Typography sx={{ fontSize: `${sticker.detailLinePt}pt`, color: '#555', lineHeight: 1.1 }}>
+              {stickerItem.testName} · {formatShortDate(bill.billedAt)}
+            </Typography>              <BarcodeRenderer
+              value={stickerItem.id.slice(0, 8) || bill.labNo || 'N/A'}
+              widthPx={sticker.barcodeWidthPx ?? 160}
+              heightPx={sticker.barcodeHeightPx ?? 30}
+              sx={{ maxWidth: '100%', height: 'auto' }}
+            />
+          </Box>
         </>
       ) : (
         <>
@@ -676,37 +774,77 @@ export function SampleCollectionPage() {
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // Default view = last 7 days (covers pending + collected bills).
+  // Users narrow/widen via the "days back" quick-range or From/To pickers.
+  const todayISO = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const defaultFromISO = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const [fromDate, setFromDate] = useState(defaultFromISO);
+  const [toDate, setToDate] = useState(todayISO);
+  // "Days back" quick-range: 0 = today only, 1 = yesterday→today, 7 = last week, ...
+  const [daysBack, setDaysBack] = useState("7");
+  const [clients, setClients] = useState<any[]>([]);
+  const [clientFilter, setClientFilter] = useState("");
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [collectionBill, setCollectionBill] = useState<Bill | null>(null);
 
+  // Load referring clients for the client filter
   useEffect(() => {
-    loadBills();
+    clientApi.list().then((res) => setClients(res.data || [])).catch(() => {});
   }, []);
 
-  const loadBills = async () => {
+  // Bills are fetched server-side within the selected billed-date range
+  // (defaults to today) and optionally filtered by referring client.
+  const loadBills = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getBills(1, 200, true);
-      setBills(data);
+      const data = await getBills(1, 200, true, undefined, fromDate || undefined, toDate || undefined, clientFilter || undefined);
+      setBills(Array.isArray(data) ? data : data?.data || []);
       setError("");
     } catch (err: any) {
       setError(err.response?.data?.message || "Failed to load bills");
     } finally {
       setLoading(false);
     }
-  };
+  }, [fromDate, toDate, clientFilter]);
+
+  // Debounced reload when the date range or client filter changes
+  useEffect(() => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => { loadBills(); }, 350);
+    return () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); };
+  }, [loadBills]);
+
+  // "N days back → today": updates the From/To pickers (which drive the reload).
+  const handleDaysBackChange = useCallback((value: string) => {
+    setDaysBack(value);
+    const n = parseInt(value, 10);
+    if (isNaN(n) || n < 0) return;
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - n);
+    const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    setFromDate(toISO(start));
+    setToDate(toISO(end));
+  }, []);
 
   const handleCollect = async (itemId: string) => {
     setActionLoading(itemId);
     try {
       await collectSample(itemId, undefined, user?.name || "System");
-      const data = await getBills(1, 200, true);
-      setBills(data);
+      const data = await getBills(1, 200, true, undefined, fromDate || undefined, toDate || undefined, clientFilter || undefined);
+      const billArray = Array.isArray(data) ? data : data?.data || [];
+      setBills(billArray);
       // Sync the open dialog with fresh data
       if (collectionBill) {
-        const updated = data.find((b: Bill) => b.id === collectionBill.id);
+        const updated = billArray.find((b: Bill) => b.id === collectionBill.id);
         if (updated) setCollectionBill(updated);
       }
       setSuccessMsg("Sample collected successfully");
@@ -722,11 +860,12 @@ export function SampleCollectionPage() {
     setActionLoading(itemId);
     try {
       await undoCollection(itemId);
-      const data = await getBills(1, 200, true);
-      setBills(data);
+      const data = await getBills(1, 200, true, undefined, fromDate || undefined, toDate || undefined, clientFilter || undefined);
+      const billArray = Array.isArray(data) ? data : data?.data || [];
+      setBills(billArray);
       // Sync the open dialog with fresh data
       if (collectionBill) {
-        const updated = data.find((b: Bill) => b.id === collectionBill.id);
+        const updated = billArray.find((b: Bill) => b.id === collectionBill.id);
         if (updated) setCollectionBill(updated);
       }
       setSuccessMsg("Collection undone");
@@ -770,36 +909,23 @@ export function SampleCollectionPage() {
   );
 
   const filteredBills = useMemo(() => {
-    if (!searchQuery.trim() && !fromDate && !toDate) return activeBills;
+    if (!searchQuery.trim()) return activeBills;
     const q = searchQuery.toLowerCase();
+    // Date + client filtering happens server-side (GET /bills?startDate&endDate&clientId);
+    // only the text search runs client-side over the fetched bills.
     return activeBills.filter((bill) => {
       const patient = bill.patient as any;
-      // Main search across patient, bill, lab, test names
-      if (q) {
-        const matchesPatient = getPatientName(patient)
-          .toLowerCase()
-          .includes(q);
-        const matchesBill = bill.billNo.toLowerCase().includes(q);
-        const matchesLab = (bill.labNo || "").toLowerCase().includes(q);
-        const matchesTest = (bill.items || []).some((i) =>
-          (i.test?.name || "").toLowerCase().includes(q),
-        );
-        if (!matchesPatient && !matchesBill && !matchesLab && !matchesTest)
-          return false;
-      }
-      // Date range filter
-      if (fromDate) {
-        const fd = new Date(fromDate);
-        if (new Date(bill.billedAt) < fd) return false;
-      }
-      if (toDate) {
-        const td = new Date(toDate);
-        td.setHours(23, 59, 59, 999);
-        if (new Date(bill.billedAt) > td) return false;
-      }
-      return true;
+      const matchesPatient = getPatientName(patient)
+        .toLowerCase()
+        .includes(q);
+      const matchesBill = bill.billNo.toLowerCase().includes(q);
+      const matchesLab = (bill.labNo || "").toLowerCase().includes(q);
+      const matchesTest = (bill.items || []).some((i) =>
+        (i.test?.name || "").toLowerCase().includes(q),
+      );
+      return matchesPatient || matchesBill || matchesLab || matchesTest;
     });
-  }, [activeBills, searchQuery, fromDate, toDate]);
+  }, [activeBills, searchQuery]);
 
   // ── Table Styles ────────────────────────────────────────────
 
@@ -836,6 +962,15 @@ export function SampleCollectionPage() {
         >
           Select a bill to collect samples — {filteredBills.length} bills with{" "}
           {totalPending} pending items
+          {fromDate && toDate && (
+            <Box
+              component="span"
+              sx={{ color: theme.palette.text.disabled, ml: 0.75 }}
+            >
+              · {formatShortDate(fromDate)}
+              {fromDate !== toDate ? ` – ${formatShortDate(toDate)}` : ""}
+            </Box>
+          )}
         </Typography>
       </Box>
 
@@ -887,6 +1022,84 @@ export function SampleCollectionPage() {
             },
           }}
         />
+        <FormControl size="small" sx={{ minWidth: 150 }}>
+          <Select
+            displayEmpty
+            value={clientFilter}
+            onChange={(e) => setClientFilter(e.target.value as string)}
+            renderValue={(v) =>
+              v
+                ? clients.find((c) => c.id === v)?.name || ""
+                : (
+                    <Typography
+                      component="span"
+                      sx={{
+                        color: theme.palette.text.disabled,
+                        fontSize: "0.6875rem",
+                      }}
+                    >
+                      All Clients
+                    </Typography>
+                  )
+            }
+            sx={{
+              bgcolor: theme.palette.background.paper,
+              borderRadius: 1.5,
+              fontSize: "0.75rem",
+            }}
+          >
+            <MenuItem value="">
+              <em>All Clients</em>
+            </MenuItem>
+            {clients
+              .filter((c: any) => c.isActive !== false)
+              .map((c) => (
+                <MenuItem key={c.id} value={c.id}>
+                  {c.name}
+                </MenuItem>
+              ))}
+          </Select>
+        </FormControl>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              fontSize: "0.625rem",
+              color: theme.palette.text.secondary,
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+            }}
+          >
+            Days back
+          </Typography>
+          <TextField
+            type="number"
+            size="small"
+            value={daysBack}
+            onChange={(e) => handleDaysBackChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowUp" || e.key === "ArrowDown")
+                e.preventDefault();
+            }}
+            onFocus={(e) => e.target.select()}
+            slotProps={{
+              htmlInput: { min: 0, max: 365, style: { textAlign: "center" } },
+            }}
+            sx={{
+              width: 64,
+              "& .MuiOutlinedInput-root": {
+                borderRadius: 1.5,
+                fontSize: "0.6875rem",
+                bgcolor: theme.palette.background.paper,
+              },
+              "& input[type=\"number\"]::-webkit-outer-spin-button, & input[type=\"number\"]::-webkit-inner-spin-button": {
+                WebkitAppearance: "none",
+                margin: 0,
+              },
+              "& input[type=\"number\"]": { MozAppearance: "textfield" },
+            }}
+          />
+        </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <Typography
             variant="caption"
@@ -980,7 +1193,9 @@ export function SampleCollectionPage() {
               variant="body1"
               sx={{ fontWeight: 600, color: theme.palette.text.secondary }}
             >
-              No bills pending collection
+              {bills.length === 0
+                ? "No bills in this range"
+                : "No bills pending collection"}
             </Typography>
             <Typography
               variant="body2"
@@ -988,7 +1203,9 @@ export function SampleCollectionPage() {
             >
               {searchQuery
                 ? "Try adjusting your search"
-                : "All samples have been collected"}
+                : bills.length === 0
+                  ? "Try widening the date range or clearing the client filter"
+                  : "All samples have been collected"}
             </Typography>
           </CardContent>
         </Card>

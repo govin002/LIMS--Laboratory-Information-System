@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import dayjs from 'dayjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
@@ -33,7 +34,18 @@ export class BillsService {
     // Compute values that don't need DB access (before the transaction)
     const totalPaid = (payments || []).reduce((sum, p: any) => sum + Math.max(0, p.amount ?? 0), 0);
     const computedStatus = totalPaid >= billData.totalAmount ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID';
-    const clientConnect = clientId ? { client: { connect: { id: clientId } } } : {};
+
+    // Referring client now lives on the patient (set at registration).
+    // If no clientId is supplied at billing time, inherit it from the patient.
+    let resolvedClientId = clientId;
+    if (!resolvedClientId) {
+      const patient = await this.prisma.patient.findUnique({
+        where: { id: patientId },
+        select: { clientId: true },
+      });
+      resolvedClientId = patient?.clientId || undefined;
+    }
+    const clientConnect = resolvedClientId ? { client: { connect: { id: resolvedClientId } } } : {};
     const billedAt = billData.billedAt ? new Date(billData.billedAt) : new Date();
     const billedAtBS = billData.billedAtBS || null;
 
@@ -116,9 +128,21 @@ export class BillsService {
     return bill;
   }
 
-  async findAll(page = 1, limit = 50, light = false, patientId?: string) {
+  async findAll(page = 1, limit = 50, light = false, patientId?: string, startDate?: string, endDate?: string, clientId?: string) {
     const skip = (page - 1) * limit;
-    const where = patientId ? { patientId } : {};
+    const where: Prisma.BillWhereInput = {};
+    if (patientId) where.patientId = patientId;
+    // Optional billed-date range filter (e.g. "only today's patients" in Sample Collection)
+    if (startDate || endDate) {
+      where.billedAt = {};
+      if (startDate) where.billedAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (endDate) where.billedAt.lte = dayjs(endDate).endOf('day').toDate();
+    }
+    // Optional referring-client filter — also match the patient's client so bills
+    // created before the client field existed (or re-assigned later) still appear.
+    if (clientId) {
+      where.OR = [{ clientId }, { patient: { clientId } }];
+    }
 
     if (light) {
       // ── Lightweight list mode ───────────────────────────────────
@@ -142,6 +166,8 @@ export class BillsService {
               sex: true,
               bloodGroup: true,
               refDoctorId: true,
+              clientId: true,
+              client: { select: { id: true, name: true } },
             },
           },
           payments: {

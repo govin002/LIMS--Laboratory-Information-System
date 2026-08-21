@@ -17,6 +17,14 @@ export class ResultsExportService implements OnModuleInit {
    */
   private async ensureViewExists() {
     try {
+      // Drop any pre-existing object (table or view) with this name
+      await this.prisma.$executeRawUnsafe(`DO $$ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind = 'v') THEN
+          DROP VIEW lab_result_export;
+        ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind IN ('r','p')) THEN
+          DROP TABLE lab_result_export;
+        END IF;
+      END $$`);
       await this.prisma.$executeRawUnsafe(`
         CREATE OR REPLACE VIEW lab_result_export AS
         SELECT

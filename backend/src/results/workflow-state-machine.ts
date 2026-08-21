@@ -154,6 +154,17 @@ const RETESTABLE_STATUSES: TestResultStatus[] = [
   TestResultStatus.DISPATCHED,
 ];
 
+/**
+ * Statuses considered "locked" (past the entry stage). Editing a report in
+ * one of these states in place requires the dedicated controller override
+ * "results:edit_locked" instead of the normal stage permission.
+ */
+const LOCKED_STATUSES: TestResultStatus[] = [
+  TestResultStatus.VERIFIED,
+  TestResultStatus.AUTHORIZED,
+  TestResultStatus.DISPATCHED,
+];
+
 // ─── State Machine ───────────────────────────────────────────────
 
 /**
@@ -267,6 +278,32 @@ export class WorkflowStateMachine {
       ? normalized
       : TestResultStatus.PENDING;
   }
+
+  /** Whether the given status is "locked" (verified, authorized or dispatched). */
+  static isLockedStatus(status: TestResultStatus): boolean {
+    return LOCKED_STATUSES.includes(status);
+  }
+
+  /**
+   * Whether saving an ALREADY-locked report in place is permitted.
+   *
+   * Editing a locked (verified/authorized/dispatched) report requires the
+   * dedicated controller override "results:edit_locked". The override only
+   * covers a same-status edit — a forward transition still needs its own
+   * stage permission and is never granted by this helper.
+   */
+  static canEditLocked(
+    currentStatus: TestResultStatus,
+    targetStatus: TestResultStatus,
+    permissions: string[] = [],
+  ): boolean {
+    return (
+      this.isLockedStatus(currentStatus) &&
+      targetStatus === currentStatus &&
+      permissions.includes('results:edit_locked')
+    );
+  }
+
 
   /**
    * Creates a default (full 4-step) instance for backward compatibility.

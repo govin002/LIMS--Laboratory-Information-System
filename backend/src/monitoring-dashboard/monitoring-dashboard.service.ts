@@ -17,6 +17,14 @@ export class MonitoringDashboardService implements OnModuleInit {
    */
   private async ensureViewExists() {
     try {
+      // Drop any pre-existing object (table or view) with this name
+      await this.prisma.$executeRawUnsafe(`DO $$ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind = 'v') THEN
+          DROP VIEW monitoring_dashboard;
+        ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind IN ('r','p')) THEN
+          DROP TABLE monitoring_dashboard;
+        END IF;
+      END $$`);
       await this.prisma.$executeRawUnsafe(`
         CREATE OR REPLACE VIEW monitoring_dashboard AS
         SELECT

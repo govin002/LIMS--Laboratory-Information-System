@@ -42,6 +42,36 @@ body {
   scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent;
 }
 
+/* ── Rounded, roomier form controls ──────────────────────────
+   Gives every form input, select and autocomplete a consistent
+   rounded corner (matching the theme's 8px radius) plus extra
+   breathing room inside, regardless of inline sx borderRadius
+   values. Buttons and cards are NOT included — they keep their
+   own look. */
+.MuiOutlinedInput-root,
+.MuiFilledInput-root,
+.MuiInputBase-root,
+.MuiTextField-root .MuiOutlinedInput-root,
+.MuiSelect-outlined,
+.MuiAutocomplete-root .MuiOutlinedInput-root,
+.MuiInputAdornment-root {
+  border-radius: 8px !important;
+}
+
+/* Wider horizontal padding inside all inputs */
+.MuiOutlinedInput-input,
+.MuiFilledInput-input,
+.MuiInputBase-input {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+/* Taller small inputs (the common size across the app) */
+.MuiInputBase-inputSizeSmall {
+  padding-top: 11px !important;
+  padding-bottom: 11px !important;
+}
+
 /* ── Invoice-specific utilities ────────────────────────────── */
 .print-adjusted {
   print-color-adjust: exact;
@@ -59,8 +89,8 @@ body {
     -webkit-print-color-adjust: exact;
   }
 
-  /* Hide everything outside print areas (invoice OR report) */
-  body > :not(:has(#invoice-print-area)):not(:has(#report-print-area)) {
+  /* Hide everything outside print areas (invoice, report, OR sticker) */
+  body > :not(:has(#invoice-print-area)):not(:has(#report-print-area)):not(:has(.sticker-print-area)) {
     display: none !important;
   }
 
@@ -95,6 +125,32 @@ body {
     max-width: 100% !important;
     width: 100% !important;
     overflow: visible !important;
+  }
+
+  /* ── Sticker print area (default 2×1 inch label) ──
+       Dimensions come from the inline sx styles (set via Print Settings).
+       Only layout/presentation rules live here — never hardcode w/h. */
+  .sticker-print-area {
+    display: flex !important;
+    position: fixed !important;
+    top: 5mm !important;
+    left: 5mm !important;
+    /* width, height, padding, gap are set by inline sx from sticker settings */
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: white !important;
+    z-index: 9999 !important;
+    page-break-inside: avoid !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  .sticker-print-area canvas {
+    max-width: 100% !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 
   #invoice-print-area .MuiDialogContent-root {

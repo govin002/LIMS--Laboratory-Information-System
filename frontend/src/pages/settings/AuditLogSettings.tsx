@@ -41,7 +41,8 @@ export default function AuditLogSettings() {
     try {
       const { data } = await auditApi.list();
       // The API now returns { logs, total, page, limit, totalPages }
-      setLogs(data?.logs || data || []);
+      const payload = data as any;
+      setLogs(payload?.logs || (Array.isArray(payload) ? payload : []));
     }
     catch { setSnack({ msg: 'Failed to load audit logs', severity: 'error' }); }
     finally { setLoading(false); }

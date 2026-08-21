@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
@@ -32,7 +31,6 @@ const STATUS_TITLES: Record<number, string> = {
 };
 
 export default function GlobalErrorSnackbar() {
-  const theme = useTheme();
   const [queue, setQueue] = useState<ApiErrorEvent[]>([]);
   const [current, setCurrent] = useState<ApiErrorEvent | null>(null);
   const [open, setOpen] = useState(false);

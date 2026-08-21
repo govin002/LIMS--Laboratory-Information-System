@@ -84,13 +84,32 @@ export class PatientsService {
     throw new Error('Failed to create patient after multiple retries (patient ID collision)');
   }
 
-  async findAll(page = 1, limit = 100) {
+  async findAll(page = 1, limit = 100, startDate?: string, endDate?: string, clientId?: string) {
     const skip = (page - 1) * limit;
-    return this.prisma.patient.findMany({
-      skip,
-      take: limit,
-      orderBy: { updatedAt: 'desc' },
-    });
+    const where: Prisma.PatientWhereInput = {};
+    // Optional registration-date range filter (e.g. "only today's patients")
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (endDate) where.createdAt.lte = dayjs(endDate).endOf('day').toDate();
+    }
+    // Optional referring-client filter
+    if (clientId) {
+      where.clientId = clientId;
+    }
+    const [data, total] = await Promise.all([
+      this.prisma.patient.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          client: { select: { id: true, name: true, code: true } },
+        },
+      }),
+      this.prisma.patient.count({ where }),
+    ]);
+    return { data, total };
   }
 
   async findOne(id: string) {
@@ -137,13 +156,18 @@ export class PatientsService {
     return patient;
   }
 
-  async search(query: string, startDate?: string, endDate?: string, searchBy?: string) {
+  async search(query: string, startDate?: string, endDate?: string, searchBy?: string, clientId?: string) {
     const where: Prisma.PatientWhereInput = {};
     
     if (startDate || endDate) {
       where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
-      if (endDate) where.createdAt.lte = new Date(dayjs(endDate).endOf('day').toISOString());
+      if (startDate) where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (endDate) where.createdAt.lte = dayjs(endDate).endOf('day').toDate();
+    }
+
+    // Optional referring-client filter
+    if (clientId) {
+      where.clientId = clientId;
     }
 
     // No query → apply date filter only
@@ -152,6 +176,9 @@ export class PatientsService {
         where,
         orderBy: { createdAt: 'desc' },
         take: 20,
+        include: {
+          client: { select: { id: true, name: true, code: true } },
+        },
       });
     }
 
@@ -208,6 +235,9 @@ export class PatientsService {
       where,
       orderBy: { createdAt: 'desc' },
       take: 20,
+      include: {
+        client: { select: { id: true, name: true, code: true } },
+      },
     });
   }
 

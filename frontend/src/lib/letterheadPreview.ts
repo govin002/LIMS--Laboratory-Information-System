@@ -9,6 +9,7 @@
 import { userApi } from './api-settings';
 import { formatShortDate, getPatientName } from './utils';
 import { getDepartmentName } from './reportHelpers';
+import { loadPrintSettings } from './reportDataMapper';
 
 /* ─── Types ─────────────────────────────────────────────────── */
 
@@ -86,6 +87,7 @@ interface ItemLike {
 }
 
 interface StaffUserLike {
+  id?: string;
   isActive?: boolean;
   name?: string;
   designation?: string;
@@ -171,10 +173,39 @@ export function formatReportStamp(d: Date): string {
  */
 export async function resolveSignatories(max = 3): Promise<Signatory[]> {
   try {
+    // First, try to use the assigned staff from Print Settings (Settings → Signatures).
+    // Each position slot may have a userId linking to a staff user account.
+    const printSettings = loadPrintSettings();
+    const assignedSigs = (printSettings.signatures || [])
+      .filter(s => s.active && s.userId)
+      .slice(0, max);
+
+    if (assignedSigs.length > 0) {
+      // Fetch staff data for the assigned users
+      const { data } = await userApi.list();
+      const allUsers: StaffUserLike[] = data || [];
+      const result: Signatory[] = [];
+      for (const sig of assignedSigs) {
+        const user = allUsers.find(u => u.id === sig.userId);
+        if (user && user.isActive !== false) {
+          const designation = user.designation || sig.role || '';
+          const roleLabel =
+            /mlt|tech/i.test(designation) && !/technician/i.test(designation) ? 'LAB TECHNICIAN' : '';
+          result.push({
+            name: user.name || sig.label || '',
+            designation,
+            roleLabel: sig.role || roleLabel,
+            regNo: user.nmcNo || sig.regNo || '',
+            signatureImage: user.signatureImage || '',
+          });
+        }
+      }
+      if (result.length > 0) return result;
+    }
+
+    // Fallback: auto-pick from staff by designation keywords (legacy behavior)
     const { data } = await userApi.list();
     const users: StaffUserLike[] = (data || []).filter((u) => u?.isActive !== false);
-    // Match on designation keywords primarily; only use the name for obvious
-    // role words so we don't pick up unrelated staff (e.g. a "Labrador" name).
     const signatoryLike = users.filter((u) => {
       const desig = u.designation || '';
       const name = u.name || '';
@@ -186,8 +217,6 @@ export async function resolveSignatories(max = 3): Promise<Signatory[]> {
     const pool = signatoryLike.length > 0 ? signatoryLike : users;
     return pool.slice(0, max).map((u) => {
       const designation = u.designation || '';
-      // Match the classic printout that shows "MLT / LAB Technician": add a
-      // role line when the designation is a lab-role abbreviation only.
       const roleLabel =
         /mlt|tech/i.test(designation) && !/technician/i.test(designation) ? 'LAB TECHNICIAN' : '';
       return {

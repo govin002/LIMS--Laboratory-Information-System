@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
@@ -11,26 +11,31 @@ import Dialog from '@mui/material/Dialog';
 import IconButton from '@mui/material/IconButton';
 import CloseIcon from '@mui/icons-material/Close';
 
-import BusinessIcon from '@mui/icons-material/Business';
-import ScienceIcon from '@mui/icons-material/Science';
-import InventoryIcon from '@mui/icons-material/Inventory';
-import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
-import TuneIcon from '@mui/icons-material/Tune';
-import GroupIcon from '@mui/icons-material/Group';
-import SecurityIcon from '@mui/icons-material/Security';
+import ApartmentIcon from '@mui/icons-material/Apartment';
+import BiotechIcon from '@mui/icons-material/Biotech';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
+import StorageIcon from '@mui/icons-material/Storage';
+import BadgeIcon from '@mui/icons-material/Badge';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import PaletteIcon from '@mui/icons-material/Palette';
-import DescriptionIcon from '@mui/icons-material/Description';
-import HistoryIcon from '@mui/icons-material/History';
-import CounterIcon from '@mui/icons-material/Exposure';
+import FindInPageIcon from '@mui/icons-material/FindInPage';
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
+import AccountTreeIcon from '@mui/icons-material/AccountTree';
+import CorporateFareIcon from '@mui/icons-material/CorporateFare';
+import TagIcon from '@mui/icons-material/Tag';
+import PrecisionManufacturingIcon from '@mui/icons-material/PrecisionManufacturing';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import NumbersIcon from '@mui/icons-material/Numbers';
+import PrintIcon from '@mui/icons-material/Print';
+import InsightsIcon from '@mui/icons-material/Insights';
 
 
 import DeptSettings from './settings/DeptSettings';
 import CatalogSettings from './settings/CatalogSettings';
 import PackageSettings from './settings/PackageSettings';
-import DoctorSettings from './settings/DoctorSettings';
+
 import MetadataSettings from './settings/MetadataSettings';
 import StaffSettings from './settings/StaffSettings';
-import RbacSettings from './settings/RbacSettings';
 import BrandingSettings from './settings/BrandingSettings';
 import AuditLogSettings from './settings/AuditLogSettings';
 import CommentSettings from './settings/CommentSettings';
@@ -44,37 +49,52 @@ import MonitoringExportsSettings from './settings/MonitoringExportsSettings';
 import EmailSettings from './settings/EmailSettings';
 import CounterSettings from './settings/CounterSettings';
 import PrintSettingsPanel from './settings/PrintSettingsPanel';
+import SignatureSettings from './settings/SignatureSettings';
 
 interface SettingsTab {
   label: string;
   description: string;
   icon: React.ReactNode;
   tab: string;
-  component: React.ReactNode;
+  component?: React.ReactNode;
   avatarBg: string;
+  /** When set, the tile navigates to this dedicated route instead of opening a dialog. */
+  path?: string;
 }
 
 const tabs: SettingsTab[] = [
-  { label: 'Departments',    description: 'Manage lab departments and sections',            icon: <BusinessIcon />,     tab: 'departments',   component: <DeptSettings />,      avatarBg: '#1E3A5F' },
-  { label: 'Test Catalog',   description: 'Configure tests, parameters, and pricing',       icon: <ScienceIcon />,      tab: 'tests',         component: <CatalogSettings />,    avatarBg: '#0D9488' },
-  { label: 'Test Packages',  description: 'Bundle multiple tests into discounted packages',  icon: <InventoryIcon />,    tab: 'packages',      component: <PackageSettings />,    avatarBg: '#2E5A8A' },
-  { label: 'Doctors',        description: 'Manage referring doctor profiles',               icon: <LocalHospitalIcon />, tab: 'doctors',       component: <DoctorSettings />,     avatarBg: '#0F766E' },
-  { label: 'Reference Data', description: 'Units, methods, sources, organisms, antibiotics', icon: <TuneIcon />,         tab: 'metadata',      component: <MetadataSettings />,   avatarBg: '#475569' },
-  { label: 'Staff',          description: 'Add and manage system users',                    icon: <GroupIcon />,        tab: 'staff',         component: <StaffSettings />,       avatarBg: '#1E3A5F' },
-  { label: 'Roles & Permissions', description: 'Define roles and assign access permissions', icon: <SecurityIcon />,    tab: 'rbac',          component: <RbacSettings />,        avatarBg: '#0D9488' },
-  { label: 'Branding',       description: 'Upload lab logo, letterhead, and login images',   icon: <PaletteIcon />,     tab: 'branding',      component: <BrandingSettings />,    avatarBg: '#2E5A8A' },
-  { label: 'Audit Logs',     description: 'View system activity and user actions',           icon: <HistoryIcon />,     tab: 'audit',         component: <AuditLogSettings />,    avatarBg: '#475569' },
-  { label: 'Comments',       description: 'Manage reusable test result comments',             icon: <DescriptionIcon />, tab: 'comments',     component: <CommentSettings />,     avatarBg: '#0D9488' },
-  { label: 'Lab Workflow',   description: 'Configure workflow stages and role permissions',    icon: <TuneIcon />,       tab: 'workflow',     component: <WorkflowConfigSettings />, avatarBg: '#1E3A5F' },
-  { label: 'Clients',        description: 'Manage referring organizations and clinics',        icon: <BusinessIcon />,   tab: 'clients',      component: <ClientSettings />,      avatarBg: '#0F766E' },
-  { label: 'Analyte Codes',   description: 'Manage lab analyte codes separately from test parameters', icon: <TuneIcon />,       tab: 'analyte-codes',    component: <AnalyteCodeSettings />,    avatarBg: '#7C3AED' },
+  { label: 'Departments',    description: 'Manage lab departments and sections',            icon: <ApartmentIcon />,     tab: 'departments',   component: <DeptSettings />,      avatarBg: '#3B82F6' },
+  { label: 'Test Catalog',   description: 'Configure tests, parameters, and pricing',       icon: <BiotechIcon />,      tab: 'tests',         component: <CatalogSettings />,    avatarBg: '#0D9488' },
+  { label: 'Test Packages',  description: 'Bundle multiple tests into discounted packages',  icon: <Inventory2Icon />,    tab: 'packages',      component: <PackageSettings />,    avatarBg: '#2563EB' },
+
+  { label: 'Reference Data', description: 'Units, methods, sources, organisms, antibiotics', icon: <StorageIcon />,         tab: 'metadata',      component: <MetadataSettings />,   avatarBg: '#64748B' },
+  { label: 'Staff',          description: 'Add and manage system users',                    icon: <BadgeIcon />,        tab: 'staff',         component: <StaffSettings />,       avatarBg: '#3B82F6' },
+  { label: 'Branding',       description: 'Upload lab logo, letterhead, and login images',   icon: <PaletteIcon />,     tab: 'branding',      component: <BrandingSettings />,    avatarBg: '#2563EB' },
+  { label: 'Audit Logs',     description: 'View system activity and user actions',           icon: <FindInPageIcon />,     tab: 'audit',         component: <AuditLogSettings />,    avatarBg: '#64748B' },
+  { label: 'Comments',       description: 'Manage reusable test result comments',             icon: <ChatBubbleOutlineIcon />, tab: 'comments',     component: <CommentSettings />,     avatarBg: '#0D9488' },
+  { label: 'Lab Workflow',   description: 'Configure workflow stages and role permissions',    icon: <AccountTreeIcon />,       tab: 'workflow',     component: <WorkflowConfigSettings />, avatarBg: '#3B82F6' },
+  { label: 'Clients',        description: 'Manage referring organizations and clinics',        icon: <CorporateFareIcon />,   tab: 'clients',      component: <ClientSettings />,      avatarBg: '#14B8A6' },
+  { label: 'Analyte Codes',   description: 'Manage lab analyte codes separately from test parameters', icon: <TagIcon />,       tab: 'analyte-codes',    component: <AnalyteCodeSettings />,    avatarBg: '#8B5CF6' },
   { label: 'Analyte Mappings', description: 'Map external analyzer codes to internal analyte codes',   icon: <LinkIcon />,       tab: 'analyte-mappings', component: <AnalyzerMappingSettings />, avatarBg: '#0D9488' },
-  { label: 'Analyzers',       description: 'Register lab analyzers and instruments',                  icon: <ScienceIcon />,    tab: 'analyzers',        component: <AnalyzerSettings />,    avatarBg: '#0D9488' },
-  { label: 'Dashboard Exports', description: 'Export departmental monitoring reports as CSV',     icon: <HistoryIcon />,    tab: 'monitoring-exports', component: <MonitoringExportsSettings />, avatarBg: '#0891B2' },
-  { label: 'API Integration', description: 'Connect to external analyzers and LIS systems',     icon: <TuneIcon />,       tab: 'api-integration', component: <ApiIntegrationSettings />, avatarBg: '#2E5A8A' },
+  { label: 'Analyzers',       description: 'Register lab analyzers and instruments',                  icon: <PrecisionManufacturingIcon />,    tab: 'analyzers',        component: <AnalyzerSettings />,    avatarBg: '#0D9488' },
+  { label: 'Dashboard Exports', description: 'Export departmental monitoring reports as CSV',     icon: <FileDownloadIcon />,    tab: 'monitoring-exports', component: <MonitoringExportsSettings />, avatarBg: '#06B6D4' },
+  { label: 'API Integration', description: 'Connect to external analyzers and LIS systems',     icon: <LinkIcon />,       tab: 'api-integration', component: <ApiIntegrationSettings />, avatarBg: '#2563EB' },
   { label: 'Email', description: 'Configure SMTP for sending lab reports via email',        icon: <EmailIcon />,      tab: 'email-settings', component: <EmailSettings />, avatarBg: '#2563EB' },
-  { label: 'Counters',      description: 'Manage bill and lab number counters',                   icon: <CounterIcon />,   tab: 'counters',      component: <CounterSettings />,    avatarBg: '#0D9488' },
-  { label: 'Print Settings', description: 'Configure report columns, colors, and signature visibility', icon: <DescriptionIcon />, tab: 'print-settings', component: <PrintSettingsPanel />, avatarBg: '#004080' },
+  { label: 'Counters',      description: 'Manage bill and lab number counters',                   icon: <NumbersIcon />,   tab: 'counters',      component: <CounterSettings />,    avatarBg: '#0D9488' },
+  { label: 'Signatures',     description: 'Assign staff members to report signature positions',     icon: <BadgeIcon />,        tab: 'signatures',    component: <SignatureSettings />,  avatarBg: '#3B82F6' },
+  { label: 'Print Settings', description: 'Configure report columns, colors, and signature visibility', icon: <PrintIcon />, tab: 'print-settings', component: <PrintSettingsPanel />, avatarBg: '#3B82F6' },
+];
+
+// Tiles that open a dedicated route (full page) instead of a dialog.
+const specialTiles: SettingsTab[] = [
+  {
+    label: 'Roles & Permissions',
+    description: 'Define roles and allocate permissions (module tree)',
+    icon: <AdminPanelSettingsIcon />,
+    tab: 'rbac',
+    avatarBg: '#0D9488',
+    path: '/settings/permissions',
+  },
 ];
 
 // Add missing EmailIcon import
@@ -89,11 +109,11 @@ interface GroupMeta {
 }
 
 const groupMetas: GroupMeta[] = [
-  { title: 'Lab Setup',           icon: <ScienceIcon />,     avatarBg: '#1E3A5F', keys: ['departments', 'tests', 'packages', 'doctors', 'metadata', 'comments'] },
-  { title: 'Users & Access',      icon: <GroupIcon />,       avatarBg: '#0D9488', keys: ['staff', 'rbac', 'workflow', 'clients'] },
-  { title: 'Appearance & Output', icon: <PaletteIcon />,     avatarBg: '#2E5A8A', keys: ['branding', 'signatures', 'email-settings', 'print-settings'] },
-  { title: 'LIS Integration',     icon: <TuneIcon />,       avatarBg: '#7C3AED', keys: ['analyte-codes', 'analyte-mappings', 'analyzers', 'api-integration'] },
-  { title: 'Monitoring',          icon: <HistoryIcon />,     avatarBg: '#475569', keys: ['audit', 'monitoring-exports', 'email-settings'] },
+  { title: 'Lab Setup',           icon: <BiotechIcon />,     avatarBg: '#3B82F6', keys: ['departments', 'tests', 'packages', 'metadata', 'comments'] },
+  { title: 'Users & Access',      icon: <BadgeIcon />,       avatarBg: '#0D9488', keys: ['staff', 'rbac', 'workflow', 'clients'] },
+  { title: 'Appearance & Output', icon: <PaletteIcon />,     avatarBg: '#2563EB', keys: ['branding', 'signatures', 'email-settings', 'print-settings'] },
+  { title: 'LIS Integration',     icon: <LinkIcon />,       avatarBg: '#8B5CF6', keys: ['analyte-codes', 'analyte-mappings', 'analyzers', 'api-integration'] },
+  { title: 'Monitoring',          icon: <InsightsIcon />,     avatarBg: '#64748B', keys: ['audit', 'monitoring-exports'] },
 ];
 
 export default function SettingsPage() {
@@ -105,6 +125,15 @@ export default function SettingsPage() {
   const hash = location.hash.replace('#', '');
   const activeTab = tabs.find(t => t.tab === hash) ? hash : 'departments';
 
+  // Open the dialog for whatever tab is in the URL hash — this makes deep
+  // links like /settings#workflow open the right settings dialog directly
+  // (also when clicking rows, which update the hash via handleSelect).
+  useEffect(() => {
+    if (tabs.some(t => t.tab === hash)) {
+      setDialogTab(hash);
+    }
+  }, [hash]);
+
   const handleSelect = (newTab: string) => {
     setDialogTab(newTab);
     navigate(`/settings#${newTab}`, { replace: true });
@@ -112,6 +141,8 @@ export default function SettingsPage() {
 
   const handleClose = () => {
     setDialogTab(null);
+    // Clear the hash so revisiting /settings shows the grid again
+    navigate('/settings', { replace: true });
   };
 
   const dialogComponent = dialogTab
@@ -124,7 +155,10 @@ export default function SettingsPage() {
 
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
         {groupMetas.map(group => {
-          const groupTabs = tabs.filter(t => group.keys.includes(t.tab));
+          const groupTabs = [
+            ...tabs.filter(t => group.keys.includes(t.tab)),
+            ...specialTiles.filter(t => group.keys.includes(t.tab)),
+          ];
           if (groupTabs.length === 0) return null;
 
           return (
@@ -156,8 +190,9 @@ export default function SettingsPage() {
                     sx={{
                       width: 28,
                       height: 28,
-                      bgcolor: group.avatarBg,
-                      color: '#FFFFFF',
+                      bgcolor: 'transparent',
+                      backgroundImage: 'none',
+                      color: group.avatarBg,
                       fontSize: '0.875rem',
                     }}
                   >
@@ -174,7 +209,7 @@ export default function SettingsPage() {
                     return (
                       <Box key={t.tab}>
                         <Box
-                          onClick={() => handleSelect(t.tab)}
+                          onClick={() => t.path ? navigate(t.path) : handleSelect(t.tab)}
                           sx={{
                             display: 'flex',
                             alignItems: 'center',
@@ -183,14 +218,10 @@ export default function SettingsPage() {
                             py: 0.5,
                             borderRadius: 1.25,
                             cursor: 'pointer',
-                            bgcolor: isActive
-                              ? (theme.palette.mode === 'dark' ? 'rgba(30, 58, 95, 0.3)' : '#F0F4F8')
-                              : 'transparent',
+                            bgcolor: 'transparent',
                             transition: 'all 0.1s ease',
                             '&:hover': {
-                              bgcolor: isActive
-                                ? (theme.palette.mode === 'dark' ? 'rgba(30, 58, 95, 0.4)' : '#E8EDF3')
-                                : (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : '#F8FAFC'),
+                              bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : '#F8FAFC',
                             },
                           }}
                         >
@@ -198,10 +229,9 @@ export default function SettingsPage() {
                             sx={{
                               width: 24,
                               height: 24,
-                              bgcolor: isActive ? t.avatarBg : 'transparent',
-                              color: isActive ? '#FFFFFF' : theme.palette.text.secondary,
-                              border: '1px solid',
-                              borderColor: isActive ? t.avatarBg : theme.palette.divider,
+                              bgcolor: 'transparent',
+                              backgroundImage: 'none',
+                              color: t.avatarBg,
                               fontSize: '0.75rem',
                               transition: 'all 0.1s ease',
                             }}
@@ -222,7 +252,7 @@ export default function SettingsPage() {
                             </Typography>
                           </Box>
                           {isActive && (
-                            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: theme.palette.primary.main, flexShrink: 0 }} />
+                            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: theme.palette.text.disabled, flexShrink: 0 }} />
                           )}
                         </Box>
                       </Box>

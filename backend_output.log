@@ -1,0 +1,403 @@
+
+> backend@0.0.1 start:dev
+> nest start --watch
+
+[2J[3J[H[[90m7:17:06 pm[0m] Starting compilation in watch mode...
+
+[[90m7:17:22 pm[0m] Found 0 errors. Watching for file changes.
+
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +97ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPassportModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +76ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mThrottlerModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHttpModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBillWorkflowModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +4ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mServeStaticModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mScheduleModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDevModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBillsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPatientsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJwtModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDashboardModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPdfExportModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditLogsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRbacModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSiteSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDepartmentsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDoctorsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUsersModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTemplatesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSignaturesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestCommentsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOutsourceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitoringModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBillSummaryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitoringDashboardModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyzersModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mResultsExportModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyteCodesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyteMappingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestUnitsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestMethodsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestSourcesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestOrganismsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTestAntibioticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEmailModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkflowConfigModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mApiIntegrationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mResultsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+🔓 CORS enabled for: http://localhost:5173
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/auth}:[39m[38;5;3m +79ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/login, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/refresh, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/logout, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/me, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/change-password, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/register, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mRbacController {/rbac}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/permissions, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id/permissions, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id/permissions, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/roles/:id/permissions, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/users/:userId/roles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/rbac/users/:userId/roles, PUT} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSiteSettingsController {/site-settings}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/login-images, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/login-images, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/logo, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/letterhead, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/footer, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/watermark, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings/login-images/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/site-settings, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestsController {/tests}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/active, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/parameters, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/:id/parameters, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/:id/parameters, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/parameters/:paramId, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/parameters/:paramId, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/tests/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestPackagesController {/test-packages}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-packages, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-packages, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-packages/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-packages/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDepartmentsController {/departments}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/departments, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/departments, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/departments/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/departments/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/departments/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPatientsController {/patients}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/patients, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/patients, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/patients/search, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/patients/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/patients/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBillsController {/bills}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/cancelled, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/:id/status, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/collect/:itemId, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/cancel-item/:itemId, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/undo-collect/:itemId, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/counters, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bills/counters, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mResultsController {/results}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/:itemId, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/bill/:billId, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/patient/:patientId, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/:itemId/reopen, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/:itemId/retest, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results/history/:billItemId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkflowConfigController {/workflow-config}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/workflow-config, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/workflow-config/stages, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/workflow-config, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/workflow-config/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/workflow-config/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuditLogsController {/audit-logs}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/audit-logs, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDashboardController {/dashboard}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/test-stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/revenue/summary, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/revenue/by-department, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/revenue/by-payment-mode, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/revenue/trend, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dashboard/revenue/top-tests, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDoctorsController {/doctors}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/doctors, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/doctors, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/doctors/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/doctors/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestUnitsController {/test-units}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-units, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-units, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-units/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-units/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestMethodsController {/test-methods}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-methods, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-methods, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-methods/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-methods/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestSourcesController {/test-sources}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-sources, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-sources, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-sources/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-sources/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestOrganismsController {/test-organisms}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-organisms, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-organisms, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-organisms/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-organisms/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestAntibioticsController {/test-antibiotics}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-antibiotics, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-antibiotics, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-antibiotics/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-antibiotics/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUsersController {/users}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTemplatesController {/templates}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates/default/:type, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates/:type/:category, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/templates/seed, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSignaturesController {/signatures}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signatures, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signatures/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signatures, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signatures/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signatures/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTestCommentsController {/test-comments}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-comments, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-comments/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-comments, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-comments/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/test-comments/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientsController {/clients}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clients, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clients/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clients, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clients/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clients/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOutsourceController {/outsource}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/labs, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/labs, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/labs/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/labs/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/samples, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/samples/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/samples, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/samples/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/outsource/samples/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitoringController {/monitoring}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/test-counts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/tat-report, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/patient-delta, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/culture-report, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/patient-test-details, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/analyzer-performance, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/dept-collection, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring/diagnosis-analysis, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBillSummaryController {/bill-summary}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bill-summary, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/bill-summary/csv, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitoringDashboardController {/monitoring-dashboard}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring-dashboard, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring-dashboard/summary, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring-dashboard/by-department, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring-dashboard/test-details, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitoring-dashboard/csv, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAnalyzersController {/analyzers}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyzers, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyzers/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyzers, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyzers/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyzers/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mResultsExportController {/results-export}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results-export, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/results-export/csv, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mApiIntegrationController {/api-integration}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/:key, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/:key, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/:key, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/test/result, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/test/work-order, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/send-results, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/fetch-orders, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/logs, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api-integration/logs, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mEmailController {/email}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/email/test, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/email/invalidate-cache, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/email/send-report, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAnalyteCodesController {/analyte-codes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-codes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-codes/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-codes, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-codes/:id, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-codes/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAnalyteMappingsController {/analyte-mappings}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings/by-analyzer/:analyzerId, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/analyte-mappings/resolve/:analyzerId/:analyteCode, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPdfExportController {/pdf-export}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/pdf-export/report, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDevController {/dev}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/seed-master, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/seed-patients, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/reset-data, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/explain/key-queries, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/index-stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/explain, GET} route[39m[38;5;3m +0ms[39m
+prisma:info Starting a postgresql pool with 100 connections.
+prisma:query SELECT COUNT(*) FROM (SELECT "public"."laboratory_tests"."id" FROM "public"."laboratory_tests" WHERE 1=1 OFFSET $1) AS "sub"
+prisma:query SELECT COUNT(*) FROM (SELECT "public"."doctors"."id" FROM "public"."doctors" WHERE 1=1 OFFSET $1) AS "sub"
+prisma:query 
+        CREATE OR REPLACE VIEW bill_summary AS
+        SELECT
+          b.id AS bill_id,
+          b."billNo" AS bill_no,
+          b."labNo" AS lab_no,
+          p.id AS patient_id,
+          p."patientId" AS patient_code,
+          CONCAT_WS(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
+          p.age, p.sex,
+          p.mobile AS patient_mobile,
+          p.address AS patient_address,
+          b."billedAt" AS billed_at,
+          b."subTotal" AS sub_total,
+          b.discount AS bill_discount,
+          b."totalAmount" AS total_amount,
+          b.status AS payment_status,
+          COALESCE(pay.total_paid, 0) AS total_paid,
+          GREATEST(0, b."totalAmount" - COALESCE(pay.total_paid, 0)) AS balance_due,
+          COALESCE(pay.payment_methods, '') AS payment_methods,
+          COALESCE(pay.payment_count, 0)::int AS payment_count,
+          pay.last_payment_at AS last_payment_at,
+          COALESCE(itm.item_count, 0)::int AS item_count,
+          COALESCE(itm.items_discount, 0) AS items_total_discount,
+          COALESCE(itm.items_net, 0) AS items_total_net_amount,
+          itm.status_summary AS item_status_summary,
+          wf."currentStage" AS workflow_stage,
+          wf."collectedAt" AS collected_at,
+          wf."dispatchedAt" AS dispatched_at,
+          b."updatedAt" AS updated_at
+        FROM bills b
+        JOIN patients p ON p.id = b."patientId"
+        LEFT JOIN (
+          SELECT
+            "billId",
+            COALESCE(SUM(amount), 0) AS total_paid,
+            STRING_AGG(DISTINCT "paymentMode", ', ' ORDER BY "paymentMode") AS payment_methods,
+            COUNT(*) AS payment_count,
+            MAX("createdAt") AS last_payment_at
+          FROM payments
+          GROUP BY "billId"
+        ) pay ON pay."billId" = b.id
+        LEFT JOIN (
+          SELECT
+            "billId",
+            COUNT(*) AS item_count,
+            COALESCE(SUM(discount), 0) AS items_discount,
+            COALESCE(SUM("netAmount"), 0) AS items_net,
+            STRING_AGG(DISTINCT status, ', ' ORDER BY status) AS status_summary
+          FROM bill_items
+          GROUP BY "billId"
+        ) itm ON itm."billId" = b.id
+        LEFT JOIN bill_workflow wf ON wf."billId" = b.id
+        WHERE b."deletedAt" IS NULL
+      
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[BillSummaryService] [39m[32mbill_summary view ready[39m
+prisma:query 
+        CREATE OR REPLACE VIEW monitoring_dashboard AS
+        SELECT
+          d.id AS department_id,
+          d.name AS department_name,
+          DATE(b."billedAt") AS date,
+          COUNT(DISTINCT bi.id)::int AS test_count,
+          COUNT(DISTINCT tr.id) FILTER (WHERE tr.status = 'DISPATCHED')::int AS completed_count,
+          COUNT(DISTINCT bi.id)::int - COUNT(DISTINCT tr.id) FILTER (WHERE tr.status = 'DISPATCHED')::int AS pending_count,
+          COALESCE(SUM(bi."netAmount") FILTER (WHERE tr.status = 'DISPATCHED'), 0) AS revenue
+        FROM departments d
+        LEFT JOIN laboratory_tests lt ON lt."departmentId" = d.id
+        LEFT JOIN bill_items bi ON bi."testId" = lt.id AND bi.status != 'cancelled'
+        LEFT JOIN bills b ON b.id = bi."billId" AND b."deletedAt" IS NULL
+        LEFT JOIN specimens s ON s."billItemId" = bi.id
+        LEFT JOIN test_results tr ON tr."specimenId" = s.id AND tr."isRetest" = false
+        GROUP BY d.id, d.name, DATE(b."billedAt")
+        HAVING COUNT(bi.id) > 0
+        ORDER BY date DESC NULLS LAST, d.name ASC
+      
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[MonitoringDashboardService] [39m[32mmonitoring_dashboard view ready[39m
+prisma:query 
+        CREATE OR REPLACE VIEW lab_result_export AS
+        SELECT
+          p.id AS patient_id,
+          p."patientId" AS patient_code,
+          CONCAT_WS(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
+          p.age, p."ageUnit" AS age_unit, p.sex,
+          p.mobile AS patient_mobile, p.address AS patient_address,
+          b.id AS bill_id, b."billNo" AS bill_no, b."labNo" AS lab_no, b."billedAt" AS billed_at,
+          bi.id AS bill_item_id, lt.code AS test_code, lt.name AS test_name,
+          d.name AS department_name,
+          s.id AS specimen_id, s.barcode AS specimen_barcode,
+          s."specimenType" AS specimen_type, s."collectedAt" AS collected_at,
+          s."receivedAt" AS received_at,
+          tr.id AS test_result_id, tr.status AS result_status,
+          tr."performedBy" AS performed_by, tr."verifiedBy" AS verified_by,
+          tr."verifiedAt" AS verified_at, tr."authorizedBy" AS authorized_by,
+          tr."authorizedAt" AS authorized_at, tr."dispatchedBy" AS dispatched_by,
+          tr."dispatchedAt" AS dispatched_at, tr.remarks AS result_remarks,
+          tr."isRetest" AS is_retest, tr."parentResultId" AS parent_result_id,
+          tr."createdAt" AS result_created_at,
+          tpr.id AS parameter_result_id, tp.name AS parameter_name,
+          tp.code AS analyte_code, tpr.value AS parameter_value,
+          tpr."isAbnormal" AS is_abnormal, tpr.remarks AS parameter_remarks,
+          tp."referenceRange" AS reference_range, tu.name AS unit_name
+        FROM test_results tr
+        JOIN specimens s ON s.id = tr."specimenId"
+        JOIN bill_items bi ON bi.id = s."billItemId"
+        JOIN bills b ON b.id = bi."billId"
+        JOIN patients p ON p.id = b."patientId"
+        JOIN laboratory_tests lt ON lt.id = bi."testId"
+        LEFT JOIN departments d ON d.id = lt."departmentId"
+        LEFT JOIN test_parameter_results tpr ON tpr."testResultId" = tr.id
+        LEFT JOIN test_parameters tp ON tp.id = tpr."parameterId"
+        LEFT JOIN test_units tu ON tu.id = tp."unitId"
+        WHERE tr.status = 'DISPATCHED' AND tr."isRetest" = false
+      
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[ResultsExportService] [39m[32mlab_result_export view ready[39m
+[32m[Nest] 25316  - [39m28/07/2026, 7:17:37 pm [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +2ms[39m
+🚀 LIS Backend running on http://localhost:3000

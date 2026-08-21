@@ -31,6 +31,7 @@ interface Analyzer {
   id: string;
   code: string;
   name: string;
+  isActive?: boolean;
 }
 
 interface AnalyteCode {
@@ -40,6 +41,7 @@ interface AnalyteCode {
   unitName: string | null;
   referenceRange: string | null;
   department: { id: string; name: string } | null;
+  isActive?: boolean;
 }
 
 interface Mapping {

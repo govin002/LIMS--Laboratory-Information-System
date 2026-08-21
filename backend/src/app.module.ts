@@ -16,7 +16,6 @@ import { PatientsModule } from './patients/patients.module';
 import { BillsModule } from './bills/bills.module';
 import { ResultsModule } from './results/results.module';
 import { DashboardModule } from './dashboard/dashboard.module';
-import { DoctorsModule } from './doctors/doctors.module';
 import { TestUnitsModule } from './test-units/test-units.module';
 import { TestMethodsModule } from './test-methods/test-methods.module';
 import { TestSourcesModule } from './test-sources/test-sources.module';
@@ -47,8 +46,8 @@ import { PrintSettingsModule } from './print-settings/print-settings.module';
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{
       name: 'short',
-      ttl: 1000,
-      limit: 10,
+      ttl: 2000,
+      limit: 30,
     }, {
       name: 'medium',
       ttl: 60000,
@@ -68,7 +67,6 @@ import { PrintSettingsModule } from './print-settings/print-settings.module';
     BillsModule,
     ResultsModule,
     DashboardModule,
-    DoctorsModule,
     TestUnitsModule,
     TestMethodsModule,
     TestSourcesModule,

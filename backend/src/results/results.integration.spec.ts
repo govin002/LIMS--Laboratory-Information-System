@@ -568,10 +568,34 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
 
-    it('should reject reopening a verified report even for a supervisor', async () => {
+    it('should allow a supervisor (results:reopen) to reopen a verified report', async () => {
       mockReopenable('verified');
 
-      await expect(service.reopen(BILL_ITEM_ID, SUPERVISOR)).rejects.toThrow(BadRequestException);
+      await service.reopen(BILL_ITEM_ID, SUPERVISOR);
+
+      expect(mockTx.testResult.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'result-1' },
+          data: expect.objectContaining({ status: 'completed', verifiedBy: null, authorizedBy: null, dispatchedBy: null }),
+        }),
+      );
+      expect(mockTx.billItem.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: BILL_ITEM_ID },
+          data: expect.objectContaining({ status: 'result_entered' }),
+        }),
+      );
+      expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ fromStatus: 'verified', toStatus: 'completed' }),
+        }),
+      );
+    });
+
+    it('should reject reopening a verified report without results:reopen', async () => {
+      mockReopenable('verified');
+
+      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(ForbiddenException);
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
   });

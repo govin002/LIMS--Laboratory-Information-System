@@ -70,8 +70,14 @@ export function bsToAdDate(bsDate: string): string | undefined {
   const parsed = bsDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!parsed) return undefined;
   try {
-    return new NepaliDate(parseInt(parsed[1]), parseInt(parsed[2]) - 1, parseInt(parsed[3]))
-      .toJsDate().toISOString().split('T')[0];
+    const jsDate = new NepaliDate(parseInt(parsed[1]), parseInt(parsed[2]) - 1, parseInt(parsed[3]))
+      .toJsDate();
+    // Use LOCAL date parts — toISOString() returns UTC which can be
+    // the previous day for timezones ahead of UTC (e.g. Nepal UTC+5:45).
+    const y = jsDate.getFullYear();
+    const m = String(jsDate.getMonth() + 1).padStart(2, '0');
+    const d = String(jsDate.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   } catch { return undefined; }
 }
 

@@ -49,10 +49,18 @@ export interface PdfReportData {
     name: string;
     designation: string;
     nmcNo: string;
+    signatureImage?: string;
   }>;
+
+  // Branding images (local file paths or data URLs)
+  letterheadImage?: string;
+  logoImage?: string;
+  footerImage?: string;
 
   // Watermark
   watermarkUrl?: string;
+  /** Local filesystem path for watermark (preferred over HTTP URL) */
+  watermarkLocalPath?: string;
 }
 
 @Injectable()
@@ -82,14 +90,14 @@ export class PdfService {
         doc.on('error', reject);
 
         // ── Watermark (semi-transparent background) ────────────
-        if (data.watermarkUrl) {
+        const wmSource = data.watermarkLocalPath || data.watermarkUrl;
+        if (wmSource) {
           try {
-            // Load watermark image and place it centered with low opacity
             const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
             const pageHeight = doc.page.height - doc.page.margins.top - doc.page.margins.bottom;
             doc.save();
             doc.opacity(0.08);
-            doc.image(data.watermarkUrl,
+            doc.image(wmSource,
               doc.page.margins.left + pageWidth * 0.15,
               doc.page.margins.top + pageHeight * 0.15,
               {
@@ -114,7 +122,49 @@ export class PdfService {
         const accentBg = '#F8FAFC';
 
         // ── Letterhead / Header ──────────────────────────────
-        if (data.orgName) {
+        // Prefer letterhead image over text header
+        if (data.letterheadImage) {
+          try {
+            doc.image(data.letterheadImage, 0, 0, {
+              width: doc.page.width,
+              height: 78,
+              fit: [doc.page.width, 78],
+              align: 'center',
+              valign: 'center',
+            });
+            doc.y = 88;
+          } catch {
+            // Letterhead image failed to load — fall back to text header
+            if (data.orgName) {
+              doc.fontSize(18)
+                 .font('Helvetica-Bold')
+                 .fillColor(primaryColor)
+                 .text(data.orgName.toUpperCase(), { align: 'center' });
+            }
+          }
+        } else if (data.logoImage) {
+          try {
+            doc.image(data.logoImage, doc.page.margins.left, doc.y, {
+              height: 50,
+              fit: [220, 50],
+              align: 'center',
+            });
+            doc.moveDown(0.5);
+            if (data.orgName) {
+              doc.fontSize(18)
+                 .font('Helvetica-Bold')
+                 .fillColor(primaryColor)
+                 .text(data.orgName.toUpperCase(), { align: 'center' });
+            }
+          } catch {
+            if (data.orgName) {
+              doc.fontSize(18)
+                 .font('Helvetica-Bold')
+                 .fillColor(primaryColor)
+                 .text(data.orgName.toUpperCase(), { align: 'center' });
+            }
+          }
+        } else if (data.orgName) {
           doc.fontSize(18)
              .font('Helvetica-Bold')
              .fillColor(primaryColor)
@@ -282,19 +332,24 @@ export class PdfService {
 
         let rowY = tableTop + 14;
         let rowNum = 0;
+        const MIN_ROW_H = 14;
+        const ROW_PADDING = 6; // top + bottom padding for text
 
         for (const param of data.parameters) {
           const isHeading = param.isHeading;
 
-          // Check if we need a new page
-          if (rowY > 720) {
-            doc.addPage();
-            rowY = 50;
-          }
-
           if (isHeading) {
-            // Heading row (full width)
-            doc.rect(50, rowY, totalW, 14)
+            // Measure heading text height for dynamic row sizing
+            const headingH = Math.max(MIN_ROW_H,
+              doc.fontSize(7.5).heightOfString(param.name, { width: totalW - 8 }) + ROW_PADDING);
+
+            // Check if we need a new page
+            if (rowY + headingH > 720) {
+              doc.addPage();
+              rowY = 50;
+            }
+
+            doc.rect(50, rowY, totalW, headingH)
                .fillColor('#F0FDFA')
                .fill()
                .strokeColor('#CCFBF1')
@@ -305,28 +360,43 @@ export class PdfService {
                .font('Helvetica-Bold')
                .fillColor(primaryColor)
                .text(param.name, 54, rowY + 3, { width: totalW - 8 });
-            rowY += 14;
+            rowY += headingH;
           } else {
             rowNum++;
             const bg = rowNum % 2 === 0 ? '#FFFFFF' : accentBg;
 
-            doc.rect(50, rowY, totalW, 14)
-               .fillColor(bg)
-               .fill()
-               .strokeColor('#E2E8F0')
-               .lineWidth(0.5)
-               .stroke();
-
-            // Draw row columns
+            // Calculate dynamic row height based on the tallest cell content
             const vals = [
               String(rowNum),
               param.name,
               param.value || '-',
               param.unit || '-',
               param.referenceRange || '-',
-              '', // flag - simplified
+              '',
               data.testMethod || data.department || '',
             ];
+
+            let maxCellH = MIN_ROW_H;
+            for (let ci = 0; ci < columns.length; ci++) {
+              const col = columns[ci];
+              const cellH = doc.fontSize(7).heightOfString(vals[ci] || '', {
+                width: columns[ci].w - 6,
+              });
+              maxCellH = Math.max(maxCellH, cellH + ROW_PADDING);
+            }
+
+            // Check if we need a new page
+            if (rowY + maxCellH > 720) {
+              doc.addPage();
+              rowY = 50;
+            }
+
+            doc.rect(50, rowY, totalW, maxCellH)
+               .fillColor(bg)
+               .fill()
+               .strokeColor('#E2E8F0')
+               .lineWidth(0.5)
+               .stroke();
 
             for (let ci = 0; ci < columns.length; ci++) {
               const col = columns[ci];
@@ -337,19 +407,19 @@ export class PdfService {
                  .fillColor(ci === 2 && param.value ? '#1E293B' : mutedText)
                  .text(val, col.x + 3, rowY + 3, {
                    width: col.w - 6,
-                   align: ci <= 1 ? 'center' : 'center',
+                   align: 'center',
                  });
 
               // Draw vertical line
               if (ci < columns.length - 1) {
                 doc.moveTo(col.x + col.w, rowY)
-                   .lineTo(col.x + col.w, rowY + 14)
+                   .lineTo(col.x + col.w, rowY + maxCellH)
                    .strokeColor('#E2E8F0')
                    .lineWidth(0.5)
                    .stroke();
               }
             }
-            rowY += 14;
+            rowY += maxCellH;
           }
         }
 
@@ -500,7 +570,32 @@ export class PdfService {
           for (let i = 0; i < data.signatures.length; i++) {
             const sig = data.signatures[i];
             const sx = 50 + i * (sigColW + 10);
-            const sy = doc.y;
+            let sy = doc.y;
+
+            // Draw signature image if available
+            const sigImgH = 30;
+            if (sig.signatureImage) {
+              try {
+                doc.image(sig.signatureImage, sx + sigColW * 0.15, sy, {
+                  width: sigColW * 0.7,
+                  height: sigImgH,
+                  fit: [sigColW * 0.7, sigImgH],
+                  align: 'center',
+                  valign: 'center',
+                });
+                sy += sigImgH + 2;
+              } catch {
+                // Image failed — skip silently
+              }
+            }
+
+            // Signature line
+            doc.moveTo(sx + 4, sy + sigImgH)
+               .lineTo(sx + sigColW - 4, sy + sigImgH)
+               .strokeColor('#94A3B8')
+               .lineWidth(0.8)
+               .stroke();
+            sy += sigImgH + 6;
 
             doc.fontSize(7.5)
                .font('Helvetica-Bold')
@@ -540,7 +635,24 @@ export class PdfService {
           }
         }
 
-        // ── Footer ──────────────────────────────────────────────
+        // ── Footer image (if uploaded) ─────────────────────────
+        if (data.footerImage) {
+          try {
+            if (doc.y > 760) { doc.addPage(); }
+            doc.image(data.footerImage, 50, doc.y + 4, {
+              width: 495,
+              height: 20,
+              fit: [495, 20],
+              align: 'center',
+              valign: 'center',
+            });
+            doc.y += 28;
+          } catch {
+            // Footer image failed — skip silently
+          }
+        }
+
+        // ── Footer disclaimer ──────────────────────────────────────
         if (doc.y > 780) {
           doc.addPage();
         }

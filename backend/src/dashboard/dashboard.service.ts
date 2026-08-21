@@ -109,8 +109,18 @@ export class DashboardService {
     const todayEnd = endDate ? dayjs(endDate).endOf('day').toDate() : dayjs().endOf('day').toDate();
 
     const [totalPatients, totalVisits, samplesToday, revenueToday, pendingReports] = await Promise.all([
-      this.prisma.patient.count(),
-      this.prisma.bill.count(),
+      // Patients registered within the active range (defaults to today)
+      this.prisma.patient.count({
+        where: {
+          createdAt: { gte: todayStart, lte: todayEnd }
+        }
+      }),
+      // Bills/visits within the active range (defaults to today)
+      this.prisma.bill.count({
+        where: {
+          billedAt: { gte: todayStart, lte: todayEnd }
+        }
+      }),
       this.prisma.billItem.count({
         where: {
           collectedAt: { gte: todayStart, lte: todayEnd }

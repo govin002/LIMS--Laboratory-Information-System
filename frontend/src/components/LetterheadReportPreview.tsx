@@ -112,9 +112,9 @@ export default function LetterheadReportPreview({
             signatures.map((sig, si) => (
               <Box key={si} sx={{ textAlign: 'center', minWidth: 170, px: 1 }}>
                 {sig.signatureImage && (
-                  <Box component="img" src={sig.signatureImage} alt="signature" sx={{ maxWidth: 110, maxHeight: 34, objectFit: 'contain', display: 'block', mx: 'auto', mb: 0.25 }} />
+                  <Box component="img" src={sig.signatureImage} alt="signature" sx={{ maxWidth: 110, maxHeight: 34, objectFit: 'contain', display: 'block', mx: 'auto', mb: 1 }} />
                 )}
-                <Typography sx={{ fontSize: 11.5, fontWeight: 800, color: '#111827', fontFamily: 'Arial, Helvetica, sans-serif' }}>{sig.name || ''}</Typography>
+                <Typography sx={{ fontSize: 11.5, fontWeight: 800, color: '#111827', fontFamily: 'Arial, Helvetica, sans-serif', mt: sig.signatureImage ? 0.5 : 0 }}>{sig.name || ''}</Typography>
                 <Typography sx={{ fontSize: 10, fontWeight: 700, color: '#334155', fontFamily: 'Arial, Helvetica, sans-serif' }}>{sig.designation || ''}</Typography>
                 {sig.roleLabel && sig.roleLabel.toLowerCase() !== (sig.designation || '').toLowerCase() && (
                   <Typography sx={{ fontSize: 9.5, color: '#334155', fontFamily: 'Arial, Helvetica, sans-serif' }}>{sig.roleLabel}</Typography>
@@ -286,7 +286,7 @@ export default function LetterheadReportPreview({
                           if (r.isHeader) {
                             return (
                               <tr key={ri}>
-                                <td colSpan={visibleColCount} style={{ ...td, fontWeight: 700, color: '#1E3A5F', backgroundColor: '#F8FAFC', fontSize: 10.5, letterSpacing: 0.3, textTransform: 'uppercase' }}>
+                                <td colSpan={visibleColCount} style={{ ...td, fontWeight: 800, color: '#1E3A5F', backgroundColor: '#F8FAFC', fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', padding: '6px 7px' }}>
                                   {r.name}
                                 </td>
                               </tr>

@@ -155,7 +155,7 @@ export default function BarcodeRenderer({
 
       // First pass: render to temp canvas
       const temp = document.createElement('canvas');
-      bwipjs.toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
+      (bwipjs as any).toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
 
       // If overflow, adjust scale and retry
       if (temp.width > widthPx || temp.height > heightPx) {
@@ -167,7 +167,7 @@ export default function BarcodeRenderer({
           const fitRatio = Math.min((widthPx - margin) / temp.width, heightPx / temp.height);
           barHeight = Math.max(6, Math.floor(barHeight * fitRatio));
         }
-        bwipjs.toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
+        (bwipjs as any).toCanvas(temp, buildBwipOptions(format, text, scale, barHeight, showLabel, formatting));
       }
 
       drawToCanvas(canvas, temp, widthPx, heightPx);

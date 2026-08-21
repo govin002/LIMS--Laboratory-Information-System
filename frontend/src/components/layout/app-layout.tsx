@@ -10,20 +10,18 @@ import LightModeIcon from '@mui/icons-material/LightMode';
 import SearchIcon from '@mui/icons-material/Search';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
 import { Sidebar } from './sidebar';
 import { QuickSearch } from './QuickSearch';
 import { ColorModeContext } from '../../lib/color-mode-context';
-import { useAuthStore } from '../../stores/auth-store';
 import { siteApi } from '../../lib/api-settings';
+import { useAuthStore } from '../../stores/auth-store';
 import { useIdleTimeout } from '../../hooks/useIdleTimeout';
 import { IdleTimeoutDialog } from '../IdleTimeoutDialog';
 
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/registration': 'Registration',
-  '/billing/cancelled': 'Cancelled Items',
   '/billing': 'Billing Orders',
   '/patients': 'Patient List',
   '/samples': 'Sample Collection',
@@ -38,25 +36,16 @@ export function AppLayout() {
     return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
   });
   const [searchOpen, setSearchOpen] = useState(false);
+  const [labName, setLabName] = useState('');
   const colorMode = useContext(ColorModeContext);
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useAuthStore();
-  const [labName, setLabName] = useState('');
+  const { isAuthenticated, logout } = useAuthStore();
 
   // Only Dashboard shows the header; all other pages are full-screen
   const showHeader = location.pathname === '/dashboard';
-
-  // Safe back navigation: fallback to /dashboard if no history depth
-  const goBack = () => {
-    if (window.history.length > 2) {
-      navigate(-1);
-    } else {
-      navigate('/dashboard');
-    }
-  };
 
   // ── Idle timeout (15 min) ──────────────────────────────
   const handleIdleTimeout = useCallback(() => {
@@ -87,11 +76,9 @@ export function AppLayout() {
     loadLabName();
   }, [loadLabName]);
 
-  const currentPage = Object.entries(pageTitles).find(([path]) =>
+  const title = Object.entries(pageTitles).find(([path]) =>
     location.pathname.startsWith(path)
-  );
-  const title = currentPage?.[1] || 'LIS';
-  const currentPagePath = currentPage?.[0] || '/dashboard';
+  )?.[1] || 'LIS';
 
   // Persist sidebar state to localStorage
   useEffect(() => {
@@ -133,7 +120,7 @@ export function AppLayout() {
           size="small"
           sx={{
             position: 'absolute',
-            left: sidebarCollapsed ? 54 : 246,
+            left: sidebarCollapsed ? 46 : 218,
             top: 34,
             zIndex: 1200,
             width: 28,
@@ -221,7 +208,7 @@ export function AppLayout() {
               {/* Lab name from settings */}
               {labName && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 1 }}>
-                  <LocalHospitalIcon sx={{ fontSize: 16, color: theme.palette.primary.main }} />
+                  <MedicalServicesIcon sx={{ fontSize: 16, color: theme.palette.primary.main }} />
                   <Typography
                     variant="body2"
                     sx={{
@@ -238,9 +225,6 @@ export function AppLayout() {
                   </Typography>
                 </Box>
               )}
-              <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
-                {user?.name}
-              </Typography>
               <Tooltip title={isDark ? 'Light mode' : 'Dark mode'}>
                 <IconButton
                   size="small"
@@ -260,75 +244,6 @@ export function AppLayout() {
 
         {/* Content */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
-          {/* Breadcrumb bar — shown on all non-dashboard pages */}
-          {!showHeader && (
-            <Box sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.25,
-              px: 2.5,
-              py: 1,
-              borderBottom: '1px solid',
-              borderColor: theme.palette.divider,
-              bgcolor: theme.palette.background.paper,
-            }}>
-              {/* Back arrow */}
-              <Tooltip title="Go back" placement="bottom" arrow>
-                <Box onClick={goBack} sx={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  width: 28, height: 28, borderRadius: 1,
-                  cursor: 'pointer', color: theme.palette.text.secondary,
-                  transition: 'all 0.15s ease', mr: 0.5,
-                  '&:hover': { color: theme.palette.primary.main, bgcolor: theme.palette.action.hover },
-                }}>
-                  <ArrowBackIcon sx={{ fontSize: 18 }} />
-                </Box>
-              </Tooltip>
-
-              {/* Lab name → Dashboard */}
-              {labName && (
-                <Tooltip title="Go to Dashboard" placement="bottom" arrow>
-                  <Box onClick={() => navigate('/dashboard')} sx={{
-                    px: 0.75, py: 0.25, borderRadius: 1,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    '&:hover': { bgcolor: theme.palette.action.hover },
-                  }}>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: theme.palette.primary.main }}>{labName}</Typography>
-                  </Box>
-                </Tooltip>
-              )}
-
-              {labName && (
-                <Typography variant="caption" sx={{ color: theme.palette.text.disabled, px: 0.25 }}>›</Typography>
-              )}
-
-              {/* Page title → main page for this section */}
-              <Tooltip title={`Go to ${title}`} placement="bottom" arrow>
-                <Box onClick={() => navigate(currentPagePath)} sx={{
-                  px: 0.75, py: 0.25, borderRadius: 1,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  '&:hover': { bgcolor: theme.palette.action.hover },
-                }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500, color: theme.palette.text.primary }}>{title}</Typography>
-                </Box>
-              </Tooltip>
-
-              {/* Back text */}
-              <Tooltip title="Go back" placement="bottom" arrow>
-                <Box onClick={goBack} sx={{
-                  px: 0.75, py: 0.25, borderRadius: 1,
-                  cursor: 'pointer', color: theme.palette.text.disabled,
-                  ml: 'auto', transition: 'all 0.15s ease',
-                  '&:hover': { color: theme.palette.primary.main, bgcolor: theme.palette.action.hover },
-                }}>
-                  <Typography variant="caption" sx={{ fontWeight: 500 }}>Back</Typography>
-                </Box>
-              </Tooltip>
-            </Box>
-          )}
-
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'auto', p: 2, minHeight: 0 }}>
             <Outlet />
           </Box>

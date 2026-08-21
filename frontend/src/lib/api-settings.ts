@@ -1,7 +1,7 @@
 import api from './api';
 import type {
-  Department, Doctor, LaboratoryTest, TestParameter, TestPackage,
-  User, SiteSettings,
+  Department, LaboratoryTest, TestParameter, TestPackage,
+  SiteSettings,
 } from '../types';
 
 // ─── Departments ────────────────────────────────────────────
@@ -34,15 +34,6 @@ export const packageApi = {
   create: (d: any)    => api.post<TestPackage>('/test-packages', d),
   update: (id: string, d: any) => api.patch<TestPackage>(`/test-packages/${id}`, d),
   remove: (id: string) => api.delete(`/test-packages/${id}`),
-};
-
-// ─── Doctors ────────────────────────────────────────────────
-export const doctorApi = {
-  list: ()            => api.get<Doctor[]>('/doctors'),
-  getById: (id: string) => api.get<Doctor>(`/doctors/${id}`),
-  create: (d: Partial<Doctor>) => api.post<Doctor>('/doctors', d),
-  update: (id: string, d: Partial<Doctor>) => api.patch<Doctor>(`/doctors/${id}`, d),
-  remove: (id: string) => api.delete(`/doctors/${id}`),
 };
 
 // ─── Reference Metadata ─────────────────────────────────────

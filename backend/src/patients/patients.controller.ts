@@ -22,15 +22,23 @@ export class PatientsController {
   @Get()
   @ApiOperation({
     summary: 'List all patients (paginated)',
-    description: 'Returns paginated registered patients.',
+    description: 'Returns paginated registered patients, optionally filtered by registration date range.',
   })
+  @ApiQuery({ name: 'page', description: 'Page number (1-based)', required: false, example: 1 })
+  @ApiQuery({ name: 'limit', description: 'Records per page (max 200)', required: false, example: 25 })
+  @ApiQuery({ name: 'startDate', description: 'Filter from registration date (ISO 8601)', required: false })
+  @ApiQuery({ name: 'endDate', description: 'Filter to registration date (ISO 8601)', required: false })
+  @ApiQuery({ name: 'clientId', description: 'Filter by referring client', required: false })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('clientId') clientId?: string,
   ) {
     const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
     const limitNum = limit ? Math.min(200, Math.max(1, parseInt(limit, 10) || 100)) : 100;
-    return this.patientsService.findAll(pageNum, limitNum);
+    return this.patientsService.findAll(pageNum, limitNum, startDate, endDate, clientId);
   }
 
   @Get('search')
@@ -42,13 +50,15 @@ export class PatientsController {
   @ApiQuery({ name: 'searchBy', description: 'Field to search: pid, name, billNo, labNo (default: all)', required: false, example: 'name' })
   @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
   @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
+  @ApiQuery({ name: 'clientId', description: 'Filter by referring client', required: false })
   search(
     @Query('q') query: string,
     @Query('searchBy') searchBy?: string,
     @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Query('endDate') endDate?: string,
+    @Query('clientId') clientId?: string,
   ) {
-    return this.patientsService.search(query, startDate, endDate, searchBy);
+    return this.patientsService.search(query, startDate, endDate, searchBy, clientId);
   }
 
   @Get(':id')

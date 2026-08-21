@@ -97,6 +97,11 @@ export class CreatePatientDto {
   @IsOptional()
   refDoctor?: string;
 
+  @ApiPropertyOptional({ description: 'Referring client / organization ID', example: 'client-uuid' })
+  @IsString()
+  @IsOptional()
+  clientId?: string;
+
   @ApiPropertyOptional({ description: 'Base64 encoded patient photo' })
   @IsString()
   @IsOptional()

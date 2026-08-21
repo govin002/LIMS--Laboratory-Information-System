@@ -25,18 +25,8 @@ import BusinessIcon from '@mui/icons-material/Business';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import CircularProgress from '@mui/material/CircularProgress';
 import { siteApi } from '../../lib/api-settings';
-
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
-
-type BrandingType = 'logo' | 'letterhead' | 'footer' | 'watermark';
-interface BrandingImage {
-  id: string;
-  type: BrandingType;
-  filename: string;
-  title?: string | null;
-  sortOrder?: number;
-  createdAt?: string;
-}
+import { API_BASE, brandingImageUrl, labNameFromSettings, pickBrandingImage } from '../../lib/branding';
+import type { BrandingImage, BrandingType } from '../../lib/branding';
 
 export const RECOMMENDED_DIMS: Record<BrandingType, { width: number; height: number }> = {
   logo: { width: 300, height: 300 },
@@ -121,8 +111,7 @@ export default function BrandingSettings() {
 
   useEffect(() => { load(); }, [load]);
 
-  const currentBranding = (type: BrandingType) =>
-    brandingImages.filter(img => img.type === type).sort((a, b) => b.createdAt?.localeCompare?.(a.createdAt) || 0)[0];
+  const currentBranding = (type: BrandingType) => pickBrandingImage(brandingImages, type);
 
   const doUpload = async (type: BrandingType, file: File) => {
     setUploading(type);
@@ -133,7 +122,7 @@ export default function BrandingSettings() {
     } catch {
       setSnack({ msg: 'Upload failed', severity: 'error' });
     } finally {
-      setUploading(false);
+      setUploading(null);
       setPendingCheck(null);
     }
   };
@@ -169,7 +158,7 @@ export default function BrandingSettings() {
     setUploading('login');
     try { await siteApi.uploadLoginImages(Array.from(files)); setSnack({ msg: 'Images uploaded', severity: 'success' }); load(); }
     catch { setSnack({ msg: 'Upload failed', severity: 'error' }); }
-    finally { setUploading(false); }
+    finally { setUploading(null); }
   };
 
   const deleteLoginImage = (id: string, label: string) => {
@@ -215,7 +204,7 @@ export default function BrandingSettings() {
   useEffect(() => {
     if (settings.orgName || settings.orgAddress || settings.orgEmail || settings.orgPhone) {
       setOrgInfo({
-        orgName: settings.orgName || settings.invoice_org_name || '',
+        orgName: labNameFromSettings(settings),
         orgAddress: settings.orgAddress || settings.invoice_org_address || '',
         orgEmail: settings.orgEmail || settings.invoice_org_email || '',
         orgPhone: settings.orgPhone || settings.invoice_org_phone || '',
@@ -319,7 +308,7 @@ export default function BrandingSettings() {
                 {img ? (
                   <Box sx={{ mb: 2 }}>
                     <img
-                      src={`${API_BASE}/uploads/branding/${img.filename}`}
+                      src={brandingImageUrl(img.filename)}
                       alt={label}
                       style={{ maxHeight: 120, maxWidth: '100%', objectFit: 'contain', opacity: type === 'watermark' ? 0.4 : 1 }}
                     />

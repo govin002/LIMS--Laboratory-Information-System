@@ -65,6 +65,9 @@ export class EmailService {
     // Re-create transporter if config changed
     if (!this.transporter) {
       this.transporter = nodemailer.createTransport({
+        pool: true,
+        maxConnections: 5,
+        maxMessages: 100,
         host: config.host,
         port: config.port,
         secure: config.secure,
@@ -74,12 +77,26 @@ export class EmailService {
         },
         // Force IPv4 to avoid IPv6 DNS resolution issues
         family: 4,
-        // Timeout after 15 seconds
-        connectionTimeout: 15000,
-        greetingTimeout: 15000,
+        // Connection & socket timeouts
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
       } as any);
     }
     return this.transporter;
+  }
+
+  /**
+   * Invalidate the cached transporter (call when config is updated).
+   */
+  invalidateCache() {
+    if (this.transporter) {
+      try {
+        this.transporter.close();
+      } catch { /* ignore */ }
+    }
+    this.transporter = null;
+    this.cachedConfig = null;
   }
 
   /**
@@ -113,12 +130,27 @@ export class EmailService {
   }
 
   /**
+   * Fetch lab/org name from site_settings.
+   */
+  private async getOrgName(): Promise<string> {
+    try {
+      const settings = await this.prisma.siteSetting.findMany({
+        where: { key: { in: ['orgName', 'organizationName', 'lab_name', 'labName'] } },
+      });
+      const map: Record<string, string> = {};
+      for (const s of settings) map[s.key] = s.value;
+      return map['orgName'] || map['organizationName'] || map['lab_name'] || map['labName'] || 'Laboratory Information System';
+    } catch {
+      return 'Laboratory Information System';
+    }
+  }
+
+  /**
    * Send a test email to verify SMTP configuration.
    */
   async sendTestEmail(to: string): Promise<{ success: boolean; message?: string }> {
     // Force reload config to get the latest settings
-    this.transporter = null;
-    this.cachedConfig = null;
+    this.invalidateCache();
     const config = await this.loadConfig();
     if (!config) {
       return { success: false, message: 'SMTP is not configured. Go to Settings > Email first.' };
@@ -129,15 +161,17 @@ export class EmailService {
       return { success: false, message: 'SMTP config is incomplete. Host, username, and password are required.' };
     }
 
+    const orgName = await this.getOrgName();
+
     const result = await this.sendEmail({
       to,
-      subject: 'LIS — Test Email',
-      text: `This is a test email from your Laboratory Information System.\n\nSMTP Host: ${config.host}\nPort: ${config.port}\nSecure: ${config.secure}\nFrom: ${config.fromEmail || config.username}\n\nIf you receive this, your email configuration is working correctly.`,
+      subject: `${orgName} — Test Email`,
+      text: `This is a test email from ${orgName}.\n\nSMTP Host: ${config.host}\nPort: ${config.port}\nSecure: ${config.secure}\nFrom: ${config.fromEmail || config.username}\n\nIf you receive this, your email configuration is working correctly.`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 20px; border: 1px solid #E2E8F0; border-radius: 8px;">
-          <h2 style="color: #1E3A5F; margin: 0 0 12px 0;">✅ LIS Test Email</h2>
+          <h2 style="color: #1E3A5F; margin: 0 0 12px 0;">✅ ${orgName} Test Email</h2>
           <p style="color: #475569; font-size: 14px; line-height: 1.5;">
-            This is a test email from your <strong>Laboratory Information System</strong>.
+            This is a test email from <strong>${orgName}</strong>.
           </p>
           <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 12px 0;" />
           <table style="font-size: 13px; color: #475569; width: 100%;">
@@ -159,13 +193,5 @@ export class EmailService {
     } else {
       return { success: false, message: `Failed to send: ${result.error}` };
     }
-  }
-
-  /**
-   * Invalidate the cached transporter (call when config is updated).
-   */
-  invalidateCache() {
-    this.transporter = null;
-    this.cachedConfig = null;
   }
 }

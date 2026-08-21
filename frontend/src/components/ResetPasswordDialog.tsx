@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import InputAdornment from '@mui/material/InputAdornment';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import LockResetIcon from '@mui/icons-material/LockReset';
@@ -96,13 +96,15 @@ export default function ResetPasswordDialog({ open, user, onClose, onDone }: Res
               slotProps={{
                 input: {
                   endAdornment: (
-                    <Box
-                      component="span"
-                      onClick={() => setShowPwd(!showPwd)}
-                      sx={{ fontSize: '0.75rem', color: showPwd ? 'text.disabled' : 'primary.main', fontWeight: 600, cursor: 'pointer', userSelect: 'none' }}
-                    >
-                      {showPwd ? 'Hide' : 'Show'}
-                    </Box>
+                    <InputAdornment position="end" sx={{ ml: 0.5 }}>
+                      <Box
+                        component="span"
+                        onClick={() => setShowPwd(!showPwd)}
+                        sx={{ fontSize: '0.75rem', color: showPwd ? 'text.disabled' : 'primary.main', fontWeight: 600, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                      >
+                        {showPwd ? 'Hide' : 'Show'}
+                      </Box>
+                    </InputAdornment>
                   ),
                 },
               }}

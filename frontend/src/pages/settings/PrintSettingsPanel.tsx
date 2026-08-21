@@ -256,6 +256,109 @@ export default function PrintSettingsPanel() {
         </CardContent>
       </Card>
 
+      {/* ── Sticker / Label Layout ──────────────────────── */}
+      <Card variant="outlined" sx={{ borderRadius: 2, ...sectionSx }}>
+        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+          <Typography sx={labelSx}>Barcode Sticker Layout</Typography>
+          <Typography sx={descSx}>
+            Adjust the sample collection sticker size and text sizes to match your label printer.
+            All sizes use mm for dimensions and pt for font sizes.
+          </Typography>
+
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mt: 1.5 }}>
+            <TextField
+              size="small" type="number" label="Width (mm)"
+              value={settings.sticker?.widthMm ?? 50.8}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), widthMm: Number(e.target.value) || 50.8 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 20, max: 150, step: 0.1 }}
+            />
+            <TextField
+              size="small" type="number" label="Height (mm)"
+              value={settings.sticker?.heightMm ?? 25.4}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), heightMm: Number(e.target.value) || 25.4 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 10, max: 100, step: 0.1 }}
+            />
+            <TextField
+              size="small" type="number" label="Padding (mm)"
+              value={settings.sticker?.paddingMm ?? 1.5}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), paddingMm: Number(e.target.value) || 1.5 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 0, max: 10, step: 0.5 }}
+            />
+            <TextField
+              size="small" type="number" label="Gap (mm)"
+              value={settings.sticker?.gapMm ?? 0.5}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), gapMm: Number(e.target.value) || 0.5 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 0, max: 5, step: 0.5 }}
+            />
+          </Box>
+
+          <Typography sx={{ ...labelSx, mt: 2, mb: 0.5, fontSize: '0.75rem' }}>Font Sizes (pt)</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1.5 }}>
+            <TextField
+              size="small" type="number" label="Patient Name"
+              value={settings.sticker?.patientNamePt ?? 6}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), patientNamePt: Number(e.target.value) || 6 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 3, max: 14, step: 0.5 }}
+            />
+            <TextField
+              size="small" type="number" label="Lab / Age"
+              value={settings.sticker?.labLinePt ?? 5}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), labLinePt: Number(e.target.value) || 5 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 3, max: 14, step: 0.5 }}
+            />
+            <TextField
+              size="small" type="number" label="Detail Line"
+              value={settings.sticker?.detailLinePt ?? 4.5}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), detailLinePt: Number(e.target.value) || 4.5 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 3, max: 14, step: 0.5 }}
+            />
+          </Box>
+
+          <Typography sx={{ ...labelSx, mt: 2, mb: 0.5, fontSize: '0.75rem' }}>Barcode Size (px)</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+            <TextField
+              size="small" type="number" label="Barcode Width"
+              value={settings.sticker?.barcodeWidthPx ?? 160}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), barcodeWidthPx: Number(e.target.value) || 160 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 60, max: 400, step: 10 }}
+            />
+            <TextField
+              size="small" type="number" label="Barcode Height"
+              value={settings.sticker?.barcodeHeightPx ?? 30}
+              onChange={e => {
+                const s = { ...(settings.sticker || {}), barcodeHeightPx: Number(e.target.value) || 30 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 15, max: 100, step: 5 }}
+            />
+          </Box>
+        </CardContent>
+      </Card>
+
       {/* ── Signatures (position-based) ────────────────────── */}
       <Card variant="outlined" sx={{ borderRadius: 2, ...sectionSx }}>
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>

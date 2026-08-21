@@ -44,13 +44,13 @@ beforeEach(() => {
 
 describe('DeptSettings', () => {
   it('renders loading state initially', () => {
-    mockedDeptApi.list.mockResolvedValue({ data: [] });
+    mockedDeptApi.list.mockResolvedValue({ data: [] } as any);
     render(<DeptSettings />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('renders departments list after loading', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
     render(<DeptSettings />);
 
     await waitFor(() => {
@@ -63,7 +63,7 @@ describe('DeptSettings', () => {
   });
 
   it('shows empty state when no departments', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: [] });
+    mockedDeptApi.list.mockResolvedValue({ data: [] } as any);
     render(<DeptSettings />);
 
     await waitFor(() => {
@@ -72,7 +72,7 @@ describe('DeptSettings', () => {
   });
 
   it('shows active/inactive chips correctly', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
     render(<DeptSettings />);
 
     await waitFor(() => {
@@ -82,7 +82,7 @@ describe('DeptSettings', () => {
   });
 
   it('opens dialog on Add Department button click', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
     const user = userEvent.setup();
     render(<DeptSettings />);
 
@@ -96,8 +96,8 @@ describe('DeptSettings', () => {
   });
 
   it('creates a new department via dialog', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
-    mockedDeptApi.create.mockResolvedValue({ data: { id: '3', name: 'Radiology', code: 'RAD' } });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
+    mockedDeptApi.create.mockResolvedValue({ data: { id: '3', name: 'Radiology', code: 'RAD' } } as any);
 
     const user = userEvent.setup();
     render(<DeptSettings />);
@@ -129,7 +129,7 @@ describe('DeptSettings', () => {
   });
 
   it('opens edit dialog with pre-filled data', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
     const user = userEvent.setup();
     render(<DeptSettings />);
 
@@ -150,8 +150,8 @@ describe('DeptSettings', () => {
   });
 
   it('updates an existing department', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
-    mockedDeptApi.update.mockResolvedValue({ data: {} });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
+    mockedDeptApi.update.mockResolvedValue({ data: {} } as any);
 
     const user = userEvent.setup();
     render(<DeptSettings />);
@@ -184,8 +184,8 @@ describe('DeptSettings', () => {
   });
 
   it('deletes a department after confirmation', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
-    mockedDeptApi.remove.mockResolvedValue({});
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
+    mockedDeptApi.remove.mockResolvedValue({} as any);
 
     const user = userEvent.setup();
     render(<DeptSettings />);
@@ -209,7 +209,7 @@ describe('DeptSettings', () => {
   });
 
   it('does not delete when confirmation is cancelled', async () => {
-    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments });
+    mockedDeptApi.list.mockResolvedValue({ data: mockDepartments } as any);
 
     const user = userEvent.setup();
     render(<DeptSettings />);

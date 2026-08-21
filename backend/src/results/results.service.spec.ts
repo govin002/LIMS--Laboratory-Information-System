@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { WorkflowStateMachine, TestResultStatus, TEST_RESULT_STATUS_LABELS } from './workflow-state-machine';
-import { canTransitionTo, normalizeStatus, WORKFLOW_TRANSITIONS } from '../../../shared/workflow';
+import { canTransitionTo, canTransitionToStatus, canAdvanceToStatus, normalizeStatus, WORKFLOW_TRANSITIONS } from '../../../shared/workflow';
 
 // ═══════════════════════════════════════════════════════════════════
 // WorkflowStateMachine — Unit Tests
@@ -20,6 +20,39 @@ describe('WorkflowStateMachine', () => {
   // The frontend mirrors the backend state machine through
   // shared/workflow.ts (canTransitionTo). These tests pin that mirror
   // to the real state machine so the two can never drift apart.
+  describe('locked-report editing (results:edit_locked controller override)', () => {
+    it('identifies locked (post-entry) statuses', () => {
+      expect(WorkflowStateMachine.isLockedStatus(TestResultStatus.VERIFIED)).toBe(true);
+      expect(WorkflowStateMachine.isLockedStatus(TestResultStatus.AUTHORIZED)).toBe(true);
+      expect(WorkflowStateMachine.isLockedStatus(TestResultStatus.DISPATCHED)).toBe(true);
+      expect(WorkflowStateMachine.isLockedStatus(TestResultStatus.PENDING)).toBe(false);
+      expect(WorkflowStateMachine.isLockedStatus(TestResultStatus.COMPLETED)).toBe(false);
+    });
+
+    it('permits same-status saves on locked reports with results:edit_locked', () => {
+      for (const locked of [TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED]) {
+        expect(WorkflowStateMachine.canEditLocked(locked, locked, ['results:edit_locked'])).toBe(true);
+        // ...but NOT without the override permission
+        expect(WorkflowStateMachine.canEditLocked(locked, locked, ['results:entry'])).toBe(false);
+        expect(WorkflowStateMachine.canEditLocked(locked, locked, [])).toBe(false);
+      }
+    });
+
+    it('never grants forward transitions or fresh verifies via the override', () => {
+      // Forward steps still need their own stage permission
+      expect(WorkflowStateMachine.canEditLocked(TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, ['results:edit_locked'])).toBe(false);
+      expect(WorkflowStateMachine.canEditLocked(TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED, ['results:edit_locked'])).toBe(false);
+      // A non-locked report cannot be jumped to a locked status with the override
+      expect(WorkflowStateMachine.canEditLocked(TestResultStatus.COMPLETED, TestResultStatus.VERIFIED, ['results:edit_locked'])).toBe(false);
+      expect(WorkflowStateMachine.canEditLocked(TestResultStatus.PENDING, TestResultStatus.COMPLETED, ['results:edit_locked'])).toBe(false);
+    });
+
+    it('parses legacy statuses before the locked check (result_entered → completed)', () => {
+      expect(WorkflowStateMachine.isLockedStatus(WorkflowStateMachine.parse('result_entered'))).toBe(false);
+      expect(WorkflowStateMachine.isLockedStatus(WorkflowStateMachine.parse('verified'))).toBe(true);
+    });
+  });
+
   describe('shared workflow lib (single source of truth)', () => {
     const ALL_STATUSES = Object.values(TestResultStatus);
 
@@ -47,6 +80,41 @@ describe('WorkflowStateMachine', () => {
       expect(WORKFLOW_TRANSITIONS.verified).toEqual(['authorized']);
       expect(WORKFLOW_TRANSITIONS.authorized).toEqual(['dispatched']);
       expect(WORKFLOW_TRANSITIONS.dispatched).toEqual(['completed']); // reopen
+    });
+
+    // Same stage lists as the presets in Settings → Lab Workflow.
+    const STAGE_TO_RESULT_STATUS: Record<string, TestResultStatus> = {
+      entry: TestResultStatus.COMPLETED,
+      verification: TestResultStatus.VERIFIED,
+      authorization: TestResultStatus.AUTHORIZED,
+      dispatch: TestResultStatus.DISPATCHED,
+    };
+    const PRESETS: string[][] = [
+      ['entry', 'verification', 'authorization', 'dispatch'], // full
+      ['entry', 'authorization', 'dispatch'],                 // without verification
+      ['entry', 'verification', 'dispatch'],                  // without authorization
+      ['entry', 'dispatch'],                                  // direct dispatch
+    ];
+
+    it('canTransitionToStatus agrees with the state machine for every configured workflow', () => {
+      for (const stages of PRESETS) {
+        const sm = new WorkflowStateMachine(stages.map(s => STAGE_TO_RESULT_STATUS[s]));
+        for (const from of ALL_STATUSES) {
+          for (const to of ALL_STATUSES) {
+            expect(canTransitionToStatus(from, to, stages)).toBe(sm.isValidTransition(from, to));
+          }
+        }
+      }
+    });
+
+    it('canAdvanceToStatus is the forward-only view of the state machine (no self-loops)', () => {
+      const sm = WorkflowStateMachine.default();
+      for (const from of ALL_STATUSES) {
+        for (const to of ALL_STATUSES) {
+          const expected = from !== to && sm.isValidTransition(from, to);
+          expect(canAdvanceToStatus(from, to)).toBe(expected);
+        }
+      }
     });
   });
 

@@ -1,11 +1,10 @@
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import DescriptionIcon from '@mui/icons-material/Description';
-import PeopleIcon from '@mui/icons-material/People';
-import ScienceIcon from '@mui/icons-material/Science';
-import AssignmentIcon from '@mui/icons-material/Assignment';
-import CancelIcon from '@mui/icons-material/Cancel';
-import SettingsIcon from '@mui/icons-material/Settings';
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard';
+import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
+import GroupIcon from '@mui/icons-material/Group';
+import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
+import BiotechIcon from '@mui/icons-material/Biotech';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
+import TuneIcon from '@mui/icons-material/Tune';
 
 // ─── Navigation Types ────────────────────────────────────────
 
@@ -27,34 +26,33 @@ export const navModules: NavModule[] = [
   {
     label: 'Overview',
     items: [
-      { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon />, permission: 'dashboard:read' },
+      { label: 'Dashboard', path: '/dashboard', icon: <SpaceDashboardIcon />, permission: 'dashboard:read' },
     ],
   },
   {
     label: 'Patient Management',
     items: [
-      { label: 'Registration', path: '/registration', icon: <DescriptionIcon />, permission: 'patients:create' },
-      { label: 'Patient List', path: '/patients', icon: <PeopleIcon />, permission: 'patients:read' },
+      { label: 'Registration', path: '/registration', icon: <PersonAddAlt1Icon />, permission: 'patients:create' },
+      { label: 'Patient List', path: '/patients', icon: <GroupIcon />, permission: 'patients:read' },
     ],
   },
   {
     label: 'Billing',
     items: [
-      { label: 'Billing', path: '/billing', icon: <ReceiptLongIcon />, permission: 'patients:create' },
-      { label: 'Cancelled Items', path: '/billing/cancelled', icon: <CancelIcon />, permission: 'patients:read' },
+      { label: 'Billing', path: '/billing', icon: <PointOfSaleIcon />, permission: 'patients:create' },
     ],
   },
   {
     label: 'Laboratory',
     items: [
-      { label: 'Sample Collection', path: '/samples', icon: <ScienceIcon />, permission: 'samples:read' },
-      { label: 'Results', path: '/results', icon: <AssignmentIcon />, permission: 'results:entry' },
+      { label: 'Sample Collection', path: '/samples', icon: <BiotechIcon />, permission: 'samples:read' },
+      { label: 'Results', path: '/results', icon: <FactCheckIcon />, permission: 'results:entry' },
     ],
   },
   {
     label: 'Administration',
     items: [
-      { label: 'Settings', path: '/settings', icon: <SettingsIcon />, permission: 'settings' },
+      { label: 'Settings', path: '/settings', icon: <TuneIcon />, permission: 'settings' },
     ],
   },
 ];

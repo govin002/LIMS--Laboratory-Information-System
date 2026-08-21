@@ -33,8 +33,8 @@ import InputAdornment from '@mui/material/InputAdornment';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import CloseIcon from '@mui/icons-material/Close';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
-import BadgeIcon from '@mui/icons-material/Badge';
 import { userApi, rbacApi } from '../../lib/api-settings';
+import { getErrorMessage } from '../../lib/api-error-events';
 import ResetPasswordDialog from '../../components/ResetPasswordDialog';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
@@ -45,6 +45,8 @@ interface RoleCategory {
   label: string;
   description: string;
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ROLE_CATEGORIES: RoleCategory[] = [
   { key: 'diagnostic',  label: 'Diagnostic',  description: 'Lab & diagnostic roles' },
@@ -82,14 +84,14 @@ function StaffDetailDialog({
   const userRoles = user.userRoles?.map((ur: any) => ur.role?.name || '—') || [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth
       slotProps={{ paper: { sx: { borderRadius: 2.5 } } }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 2 }}>
         <Avatar sx={{ bgcolor: '#6366F1', width: 40, height: 40 }}>
           <PeopleIcon sx={{ fontSize: 20 }} />
         </Avatar>
         <Box sx={{ flex: 1 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>{user.name}</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: '1rem' }}>{user.name}</Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace' }}>@{user.username}</Typography>
         </Box>
         <IconButton size="small" onClick={onClose} sx={{ color: 'text.secondary' }}>
@@ -160,7 +162,7 @@ function StaffDetailDialog({
 function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormChange, onToggleRole, onSave, dialogKey }: {
   dialogKey?: number;
   open: boolean; editing: any | null;
-  form: { username: string; name: string; email: string; password: string; roleIds: string[] }; saving: boolean;
+  form: { username: string; name: string; email: string; password: string; roleIds: string[]; designation?: string; nmcNo?: string; qualification?: string; signatureImage?: string }; saving: boolean;
   roles: any[]; onClose: () => void; onFormChange: (updates: any) => void;
   onToggleRole: (roleId: string) => void; onSave: () => void;
 }) {
@@ -172,55 +174,60 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
     roles: roles.filter(r => guessRoleCategory(r.name) === cat.key),
   }));
 
-  const currentGroup = groupedRoles[roleTab] || groupedRoles[0] || { key: 'empty', label: '', description: '', roles: [] };
+  const hasRoles = roles.length > 0;
+  const emailValid = !form.email.trim() || EMAIL_RE.test(form.email.trim());
+  const currentGroup = groupedRoles[roleTab] || { key: 'empty', label: '', description: '', roles: [] };
   const selectedCount = form.roleIds.length;
 
   return (
-    <Dialog key={dialogKey} open={open} onClose={onClose} maxWidth="sm" fullWidth keepMounted={false}
-      slotProps={{ paper: { sx: { borderRadius: 2.5, maxHeight: '85vh' } } }}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 3, py: 2, pb: 1 }}>
-        <Avatar sx={{ bgcolor: '#6366F1', width: 36, height: 36, flexShrink: 0 }}>
-          <PeopleIcon sx={{ fontSize: 18 }} />
+    <Dialog key={dialogKey} open={open} onClose={onClose} maxWidth="md" fullWidth keepMounted={false}
+      slotProps={{ paper: { sx: { borderRadius: 2.5, maxHeight: '92vh' } } }}>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, px: 3.5, py: 2, pb: 1 }}>
+        <Avatar sx={{ bgcolor: '#6366F1', width: 42, height: 42, flexShrink: 0 }}>
+          <PeopleIcon sx={{ fontSize: 22 }} />
         </Avatar>
         <Box sx={{ flex: 1 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>{editing ? 'Edit User' : 'Add User'}</Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>{selectedCount} role{selectedCount !== 1 ? 's' : ''} selected</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: '1.125rem' }}>{editing ? 'Edit User' : 'Add User'}</Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>{selectedCount} role{selectedCount !== 1 ? 's' : ''} selected</Typography>
         </Box>
         <IconButton size="small" onClick={onClose} sx={{ color: 'text.secondary' }}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </DialogTitle>
-      <DialogContent sx={{ px: 3, pt: 1, pb: 2 }}>
+      <DialogContent sx={{ px: 3.5, pt: 1.5, pb: 2.5 }}>
         {/* User Fields */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 2 }}>
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
-            <TextField label="Username" value={form.username} onChange={(e) => onFormChange({ username: e.target.value })} required fullWidth size="small" />
-            <TextField label="Name" value={form.name} onChange={(e) => onFormChange({ name: e.target.value })} required fullWidth size="small" />
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2.5 }}>
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <TextField label="Username" autoFocus value={form.username} onChange={(e) => onFormChange({ username: e.target.value })} required fullWidth />
+            <TextField label="Name" value={form.name} onChange={(e) => onFormChange({ name: e.target.value })} required fullWidth />
           </Box>
-          <TextField label="Email" value={form.email} onChange={(e) => onFormChange({ email: e.target.value })} fullWidth size="small" />
+          <TextField label="Email" value={form.email} onChange={(e) => onFormChange({ email: e.target.value })}
+            error={form.email.trim() !== '' && !emailValid}
+            helperText={form.email.trim() !== '' && !emailValid ? 'Enter a valid email address, e.g. name@example.com' : undefined}
+            fullWidth />
           <TextField label={editing ? 'New Password (leave blank to keep)' : 'Password'} type="password"
-            value={form.password} onChange={(e) => onFormChange({ password: e.target.value })} fullWidth size="small" />
+            value={form.password} onChange={(e) => onFormChange({ password: e.target.value })} fullWidth />
 
           <Divider sx={{ my: 0.5 }} />
           <Typography variant="caption" sx={{
-            fontWeight: 700, color: 'text.secondary', fontSize: '0.625rem',
-            textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5, display: 'block',
+            fontWeight: 700, color: 'text.secondary', fontSize: '0.75rem',
+            textTransform: 'uppercase', letterSpacing: 0.5, mb: 1, display: 'block',
           }}>
             Staff Profile (for report signatures)
           </Typography>
 
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', gap: 2 }}>
             <TextField label="Designation" value={form.designation || ''} onChange={(e) => onFormChange({ designation: e.target.value })}
-              placeholder="e.g. MD Pathologist" fullWidth size="small" />
+              placeholder="e.g. MD Pathologist" fullWidth />
             <TextField label="NMC No." value={form.nmcNo || ''} onChange={(e) => onFormChange({ nmcNo: e.target.value })}
-              placeholder="e.g. NMC-4521" fullWidth size="small" />
+              placeholder="e.g. NMC-4521" fullWidth />
           </Box>
           <TextField label="Qualification" value={form.qualification || ''} onChange={(e) => onFormChange({ qualification: e.target.value })}
-            placeholder="e.g. MBBS, MD Pathology" fullWidth size="small" />
+            placeholder="e.g. MBBS, MD Pathology" fullWidth />
 
           {/* Digital Signature Upload */}
           <Box>
-            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', mb: 0.5, display: 'block' }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8125rem', mb: 0.5, display: 'block' }}>
               Digital Signature Image
             </Typography>
             {form.signatureImage ? (
@@ -228,26 +235,26 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
                 display: 'flex', alignItems: 'center', gap: 1.5, p: 1, borderRadius: 1.5,
                 bgcolor: '#FAFBFC', border: '1px solid', borderColor: 'divider',
               }}>
-                <Box sx={{ width: 100, height: 60, bgcolor: '#fff', borderRadius: 1, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid', borderColor: 'divider' }}>
+                <Box sx={{ width: 120, height: 72, bgcolor: '#fff', borderRadius: 1, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid', borderColor: 'divider' }}>
                   <img src={form.signatureImage} alt="Signature preview" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                 </Box>
                 <Box>
-                  <Button size="small" variant="outlined" component="label" sx={{ textTransform: 'none', fontSize: '0.75rem' }}>
+                  <Button variant="outlined" component="label" sx={{ textTransform: 'none', fontSize: '0.8125rem' }}>
                     Change
                     <input type="file" hidden accept="image/*" onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) { const reader = new FileReader(); reader.onload = (ev) => onFormChange({ signatureImage: ev.target?.result as string }); reader.readAsDataURL(file); }
                     }} />
                   </Button>
-                  <Button size="small" color="error" onClick={() => onFormChange({ signatureImage: '' })}
-                    sx={{ textTransform: 'none', fontSize: '0.75rem', ml: 1 }}>
+                  <Button color="error" onClick={() => onFormChange({ signatureImage: '' })}
+                    sx={{ textTransform: 'none', fontSize: '0.8125rem', ml: 1 }}>
                     Remove
                   </Button>
                 </Box>
               </Box>
             ) : (
               <Button variant="outlined" component="label" startIcon={<CloudUploadIcon />}
-                sx={{ textTransform: 'none', borderRadius: 1.5, fontSize: '0.75rem', p: 1.5, width: '100%', borderStyle: 'dashed' }}>
+                sx={{ textTransform: 'none', borderRadius: 1.5, fontSize: '0.875rem', p: 2, width: '100%', borderStyle: 'dashed' }}>
                 Upload Signature Image
                 <input type="file" hidden accept="image/*" onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -259,9 +266,10 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
         </Box>
 
         {/* Role Category Tabs (HMIS-style) */}
+        {hasRoles ? (<>
         <Typography variant="caption" sx={{
-          fontWeight: 700, color: 'text.secondary', fontSize: '0.625rem',
-          textTransform: 'uppercase', letterSpacing: 0.5, mb: 1, display: 'block',
+          fontWeight: 700, color: 'text.secondary', fontSize: '0.75rem',
+          textTransform: 'uppercase', letterSpacing: 0.5, mb: 1.5, display: 'block',
         }}>
           Role Assignment
         </Typography>
@@ -269,16 +277,16 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
         <Tabs value={roleTab} onChange={(_, v) => setRoleTab(v)}
           variant="scrollable" scrollButtons="auto"
           sx={{
-            minHeight: 32, mb: 1,
-            '& .MuiTab-root': { minHeight: 32, py: 0.25, fontSize: '0.6875rem', fontWeight: 600, textTransform: 'none' },
-            '& .MuiTabs-indicator': { height: 2.5, borderRadius: 1 },
+            minHeight: 44, mb: 1.5,
+            '& .MuiTab-root': { minHeight: 44, py: 0.5, fontSize: '0.8125rem', fontWeight: 600, textTransform: 'none' },
+            '& .MuiTabs-indicator': { height: 3, borderRadius: 1 },
           }}>
           {groupedRoles.map((g, i) => (
             <Tab key={g.key} label={
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                 {g.label}
                 <Chip label={g.roles.length} size="small"
-                  sx={{ height: 16, fontSize: '0.5rem', fontWeight: 700, bgcolor: roleTab === i ? 'primary.main' : 'action.hover', color: roleTab === i ? 'white' : 'text.secondary' }} />
+                  sx={{ height: 20, fontSize: '0.625rem', fontWeight: 700, bgcolor: roleTab === i ? 'primary.main' : 'action.hover', color: roleTab === i ? 'white' : 'text.secondary' }} />
               </Box>
             } />
           ))}
@@ -287,15 +295,15 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
         {/* Role checkboxes in a grid */}
         <Box sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-          gap: 0.75,
-          p: 1.5,
+          gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
+          gap: 1,
+          p: 1.75,
           borderRadius: 1.5,
           bgcolor: 'action.hover',
-          minHeight: 80,
+          minHeight: 120,
         }}>
           {currentGroup.roles.length === 0 ? (
-            <Typography variant="caption" sx={{ color: 'text.disabled', gridColumn: '1 / -1', textAlign: 'center', py: 2 }}>
+            <Typography variant="caption" sx={{ color: 'text.disabled', gridColumn: '1 / -1', textAlign: 'center', py: 3 }}>
               No roles in this category
             </Typography>
           ) : currentGroup.roles.map((role: any) => {
@@ -303,8 +311,8 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
             return (
               <Box key={role.id} onClick={() => onToggleRole(role.id)}
                 sx={{
-                  display: 'flex', alignItems: 'center', gap: 0.75,
-                  px: 1, py: 0.5, borderRadius: 1,
+                  display: 'flex', alignItems: 'center', gap: 1,
+                  px: 1.25, py: 0.75, borderRadius: 1.25,
                   cursor: 'pointer',
                   bgcolor: isSelected ? '#6366F115' : 'transparent',
                   border: '1px solid',
@@ -313,7 +321,7 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
                   transition: 'all 0.1s ease',
                 }}>
                 <Box sx={{
-                  width: 14, height: 14, borderRadius: 0.25,
+                  width: 18, height: 18, borderRadius: 0.5,
                   border: '2px solid',
                   borderColor: isSelected ? '#6366F1' : '#CBD5E1',
                   bgcolor: isSelected ? '#6366F1' : 'transparent',
@@ -321,11 +329,11 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
                   flexShrink: 0,
                   transition: 'all 0.1s ease',
                 }}>
-                  {isSelected && <Box component="span" sx={{ color: 'white', fontSize: '0.5rem', lineHeight: 1 }}>✓</Box>}
+                  {isSelected && <Box component="span" sx={{ color: 'white', fontSize: '0.625rem', lineHeight: 1 }}>✓</Box>}
                 </Box>
                 <Typography variant="caption" sx={{
                   fontWeight: isSelected ? 700 : 500,
-                  fontSize: '0.75rem',
+                  fontSize: '0.8125rem',
                   color: isSelected ? '#6366F1' : 'text.primary',
                   lineHeight: 1.2,
                 }}>
@@ -335,14 +343,20 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
             );
           })}
         </Box>
+        </>) : (
+          <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', textAlign: 'center', py: 3 }}>
+            No roles available — create roles first in Settings → Roles &amp; Permissions
+          </Typography>
+        )}
+        {/* end Role Category Tabs */}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2, pt: 1 }}>
-        <Button size="small" onClick={onClose} sx={{ color: 'text.secondary', textTransform: 'none' }}>Cancel</Button>
-        <Button size="small" variant="contained" onClick={onSave}
-          disabled={!form.name.trim() || !form.username.trim() || saving}
-          sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600 }}>
-          {saving ? <CircularProgress size={14} sx={{ mr: 0.5 }} /> : null}
-          {editing ? 'Update' : 'Create'}
+      <DialogActions sx={{ px: 3.5, pb: 2.5, pt: 1.5 }}>
+        <Button onClick={onClose} sx={{ color: 'text.secondary', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
+        <Button variant="contained" onClick={onSave}
+          disabled={!form.name.trim() || !form.username.trim() || !emailValid || saving}
+          sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, px: 3 }}>
+          {saving ? <CircularProgress size={16} sx={{ mr: 0.75 }} /> : null}
+          {editing ? 'Update User' : 'Create User'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -371,7 +385,7 @@ export default function StaffSettings() {
   const load = useCallback(async () => {
     setLoading(true);
     try { const [u, r] = await Promise.all([userApi.list(), rbacApi.getRoles()]); setUsers(u.data); setRoles(r.data); }
-    catch { setSnack({ msg: 'Failed to load', severity: 'error' }); }
+    catch (e: any) { setSnack({ msg: getErrorMessage(e), severity: 'error' }); }
     finally { setLoading(false); }
   }, []);
 
@@ -392,7 +406,11 @@ export default function StaffSettings() {
   const toggleRole = (roleId: string) => setForm(f => ({ ...f, roleIds: f.roleIds.includes(roleId) ? f.roleIds.filter(id => id !== roleId) : [...f.roleIds, roleId] }));
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.username.trim()) return;
+    const name = form.name.trim();
+    const username = form.username.trim();
+    const email = form.email.trim();
+    if (!name || !username) return;
+    if (email && !EMAIL_RE.test(email)) return;
     setSaving(true);
     try {
       const profileFields = {
@@ -402,7 +420,7 @@ export default function StaffSettings() {
         signatureImage: form.signatureImage || null,
       };
       if (editing) {
-        const payload: any = { name: form.name, email: form.email, ...profileFields };
+        const payload: any = { name, email, ...profileFields };
         if (form.password) payload.password = form.password;
         // Update user info via user API
         await userApi.update(editing.id, payload);
@@ -410,11 +428,11 @@ export default function StaffSettings() {
         await rbacApi.assignUserRoles(editing.id, form.roleIds);
         setSnack({ msg: 'User updated', severity: 'success' });
       } else {
-        await userApi.create({ ...form, ...profileFields, password: form.password || 'Staff@123' });
+        await userApi.create({ username, name, email, roleIds: form.roleIds, ...profileFields, password: form.password || 'Staff@123' });
         setSnack({ msg: 'User created', severity: 'success' });
       }
       closeForm(); load();
-    } catch { setSnack({ msg: 'Save failed', severity: 'error' }); }
+    } catch (e: any) { setSnack({ msg: getErrorMessage(e), severity: 'error' }); }
     finally { setSaving(false); }
   };
 
@@ -425,7 +443,7 @@ export default function StaffSettings() {
     const { id } = deleteTarget;
     setDeleteTarget(null);
     try { await userApi.remove(id); setDetailUser(null); setSnack({ msg: 'User deleted', severity: 'success' }); load(); }
-    catch { setSnack({ msg: 'Delete failed', severity: 'error' }); }
+    catch (e: any) { setSnack({ msg: getErrorMessage(e), severity: 'error' }); }
   };
 
   if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;

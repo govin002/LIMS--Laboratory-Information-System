@@ -82,6 +82,6 @@ export const STATUS_CONFIG: Record<string, StatusCfg> = {
   completed: { label: 'Findings Entered', color: '#166534', bg: '#F0FDF4', dot: '#22C55E' },
   verified: { label: 'Verified', color: '#0F766E', bg: '#F0FDFA', dot: '#14B8A6' },
   authorized: { label: 'Authorized', color: '#6D28D9', bg: '#F5F3FF', dot: '#8B5CF6' },
-  dispatched: { label: 'Dispatched', color: '#1E3A5F', bg: '#F1F5F9', dot: '#64748B' },
+  dispatched: { label: 'Dispatched', color: '#2563EB', bg: '#EFF6FF', dot: '#3B82F6' },
   cancelled: { label: 'Cancelled', color: '#7C3AED', bg: '#F5F3FF', dot: '#8B5CF6' },
 };

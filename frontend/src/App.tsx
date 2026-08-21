@@ -24,6 +24,7 @@ const LazySampleCollectionPage = lazy(() => import('./pages/SampleCollectionPage
 const LazyCancelledItemsPage = lazy(() => import('./pages/CancelledItemsPage').then(m => ({ default: m.CancelledItemsPage })));
 const LazyResultVerificationPage = lazy(() => import('./pages/ResultVerificationPage'));
 const LazySettingsPage = lazy(() => import('./pages/SettingsPage'));
+const LazyPermissionsPage = lazy(() => import('./pages/PermissionsPage'));
 const LazyMonitoringPage = lazy(() => import('./pages/MonitoringPage'));
 
 export default function App() {
@@ -94,6 +95,7 @@ export default function App() {
             <Route path="/samples" element={<Suspense fallback={<LoadingScreen message="Loading samples..." />}><ProtectedRoute permission="samples:read"><LazySampleCollectionPage /></ProtectedRoute></Suspense>} />
             <Route path="/results" element={<Suspense fallback={<LoadingScreen message="Loading results..." />}><ProtectedRoute permission="results:entry"><LazyResultVerificationPage /></ProtectedRoute></Suspense>} />
             <Route path="/settings" element={<Suspense fallback={<LoadingScreen message="Loading settings..." />}><ProtectedRoute><LazySettingsPage /></ProtectedRoute></Suspense>} />
+            <Route path="/settings/permissions" element={<Suspense fallback={<LoadingScreen message="Loading permissions..." />}><ProtectedRoute permission="roles:read"><LazyPermissionsPage /></ProtectedRoute></Suspense>} />
             <Route path="/monitoring" element={<Suspense fallback={<LoadingScreen message="Loading monitoring..." />}><ProtectedRoute><LazyMonitoringPage /></ProtectedRoute></Suspense>} />
           </Route>
 

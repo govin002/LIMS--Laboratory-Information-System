@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -11,7 +10,7 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import ScienceIcon from '@mui/icons-material/Science';
 import {
-  PageHeader, SearchField, SettingsCard, CardRow, CardInfo, CardAvatar,
+  SearchField, SettingsCard, CardRow, CardInfo, CardAvatar,
   EmptyState, SettingsDialog, DialogHeader,
   SettingsDialogContent, SettingsDialogActions, DetailField,
   SettingsSnackbar, DeleteButton, type SnackState,

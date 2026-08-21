@@ -67,7 +67,7 @@ export class ResultsController {
       },
     },
   })
-  upsert(
+  async upsert(
     @Param('itemId') itemId: string, 
     @Body() data: any,
     @CurrentUser() user: AuthenticatedUser
@@ -78,9 +78,16 @@ export class ResultsController {
     // Check RBAC permission for the target stage using the state machine
     const requiredPerm = WorkflowStateMachine.getRequiredPermission(stage);
     if (requiredPerm && !perms.includes(requiredPerm)) {
-      throw new ForbiddenException(
-        `You do not have permission to perform "${stage}" on results. Required permission: "${requiredPerm}".`
-      );
+      // Controller override: "results:edit_locked" permits editing a report
+      // that is ALREADY locked (verified/authorized/dispatched) by saving it
+      // in place at the same status — without holding the stage permission.
+      // It never grants a forward transition or a fresh verify/authorize/dispatch.
+      const current = await this.resultsService.getResultStatus(itemId);
+      if (current === null || !WorkflowStateMachine.canEditLocked(current, stage, perms)) {
+        throw new ForbiddenException(
+          `You do not have permission to perform "${stage}" on results. Required permission: "${requiredPerm}".`
+        );
+      }
     }
 
     // Auto-fill tracking fields from the authenticated user when not explicitly provided
@@ -119,7 +126,7 @@ export class ResultsController {
   @Post(':itemId/reopen')
   @ApiOperation({
     summary: 'Re-open a dispatched or authorized result for editing',
-    description: 'Re-opens a test result so parameter values can be re-entered. The result status goes back to "entered" and must pass through verify → authorize again. Reopening a dispatched report requires "results:entry"; reopening an authorized report is a supervisor override and requires "results:reopen".',
+    description: 'Re-opens a test result so parameter values can be re-entered. The result status goes back to "entered" and must pass through verify → authorize again. Reopening a dispatched report requires "results:entry"; reopening a verified or authorized report is a supervisor override and requires "results:reopen".',
   })
   @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
   reopen(

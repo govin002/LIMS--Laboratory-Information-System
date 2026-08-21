@@ -310,6 +310,21 @@ export class ResultsService {
     });
   }
 
+  /**
+   * Returns the current workflow status of the result for a bill item,
+   * or null when no result has been entered yet.
+   */
+  async getResultStatus(billItemId: string): Promise<TestResultStatus | null> {
+    const specimen = await this.prisma.specimen.findFirst({
+      where: { billItemId },
+      include: {
+        testResults: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+    const result = specimen?.testResults?.[0];
+    return result ? WorkflowStateMachine.parse(result.status) : null;
+  }
+
   async reopen(billItemId: string, user: AuthenticatedUser) {
     const reopenedBy = user.name;
     // Fetch the existing result and bill info
@@ -340,8 +355,8 @@ export class ResultsService {
     const targetStatus = TestResultStatus.COMPLETED;
     const perms = user.permissions || [];
 
-    // Supervisor override: an AUTHORIZED report can be reopened for editing,
-    // but only with the dedicated "results:reopen" permission.
+    // Supervisor override: an AUTHORIZED or VERIFIED report can be reopened for
+    // editing, but only with the dedicated "results:reopen" permission.
     if (currentStatus === TestResultStatus.AUTHORIZED) {
       if (!perms.includes('results:reopen')) {
         throw new ForbiddenException(
@@ -349,6 +364,13 @@ export class ResultsService {
         );
       }
       // Skip generic validation — authorized → completed is the supervisor override
+    } else if (currentStatus === TestResultStatus.VERIFIED) {
+      if (!perms.includes('results:reopen')) {
+        throw new ForbiddenException(
+          'Reopening a verified report requires the "results:reopen" permission.',
+        );
+      }
+      // Skip generic validation — verified → completed is the supervisor override
     } else if (currentStatus === TestResultStatus.DISPATCHED) {
       // Dispatched reports can be reopened by the entry role (existing behavior)
       // or by a supervisor holding the reopen permission.
@@ -361,14 +383,16 @@ export class ResultsService {
       sm.validateTransition(currentStatus, targetStatus);
     } else {
       throw new BadRequestException(
-        `Only authorized or dispatched reports can be reopened (current: "${currentStatus}").`,
+        `Only verified, authorized or dispatched reports can be reopened (current: "${currentStatus}").`,
       );
     }
 
     const reason =
       currentStatus === TestResultStatus.AUTHORIZED
         ? 'Report re-opened for editing by supervisor (was authorized)'
-        : 'Report re-opened for editing after dispatch';
+        : currentStatus === TestResultStatus.VERIFIED
+          ? 'Report re-opened for editing by supervisor (was verified)'
+          : 'Report re-opened for editing after dispatch';
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // Update the result status back to completed (re-opened for editing)

@@ -1,6 +1,6 @@
 /* ─── Shared Report Helper Utilities ──────────────────────────── *
- * Used by LaboratoryResultEntry, ResultVerification, and       *
- * ResultVerificationPage for building and rendering reports.    *
+ * Used by ResultVerificationPage for building and rendering      *
+ * reports.                                                       *
  * ─────────────────────────────────────────────────────────────── */
 
 import { useMemo } from 'react';
@@ -297,7 +297,6 @@ export function ResultsTable({
           const isAbnormal = flag === 'HIGH' || flag === 'LOW';
           const currentNum = rowNum++;
           const isEven = currentNum % 2 === 0;
-          const boldClass = boldFlags ? 'font-black' : 'font-bold';
 
           return (
             <tr key={idx} style={{ backgroundColor: isEven ? '#FFFFFF' : '#F8FAFC' }}>
@@ -517,10 +516,6 @@ export function buildReportObject(
     const itemValues: Record<string, string> = isMulti
       ? (valuesOrMap as Record<string, Record<string, string>>)[testItem.id] || {}
       : (valuesOrMap as Record<string, string>);
-    const itemRems: Record<string, string> = isMulti
-      ? (remsOrMap as Record<string, Record<string, string>>)[testItem.id] || {}
-      : (remsOrMap as Record<string, string>);
-
     const results = params.map((p: any) => {
       if (p.isHeading) {
         return { isHeader: true, name: p.name };

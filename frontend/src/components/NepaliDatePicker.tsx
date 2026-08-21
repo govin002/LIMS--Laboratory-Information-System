@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import { useTheme } from '@mui/material/styles';
+import type { SxProps, Theme } from '@mui/material/styles';
 import NepaliDate from 'nepali-date-converter';
 
 // ─── Constants ─────────────────────────────────────────────────────
@@ -38,6 +39,8 @@ interface NepaliDatePickerProps {
   fullWidth?: boolean;
   /** Size variant */
   size?: 'small' | 'medium';
+  /** Extra styles applied to the underlying TextField */
+  sx?: SxProps<Theme>;
   /** Placeholder text */
   placeholder?: string;
   /** Disabled state */
@@ -96,7 +99,7 @@ export default function NepaliDatePicker({
   value, onChange, label, error, helperText,
   fullWidth, size = 'small', placeholder = 'YYYY-MM-DD (BS)',
   disabled, required, nepaliLanguage = false,
-  maxDate,
+  maxDate, sx,
 }: NepaliDatePickerProps) {
   const theme = useTheme();
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -220,9 +223,10 @@ export default function NepaliDatePicker({
             ),
           },
         }}
-        sx={{
-          '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: disabled ? theme.palette.action.hover : theme.palette.background.paper },
-        }}
+        sx={[
+          { '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: disabled ? theme.palette.action.hover : theme.palette.background.paper } },
+          ...(sx ? [sx] : []),
+        ] as SxProps<Theme>}
       />
 
       <Popover
@@ -328,7 +332,7 @@ export default function NepaliDatePicker({
                   borderRadius: 1.5,
                   cursor: disabled ? 'not-allowed' : 'pointer',
                   userSelect: 'none',
-                  bgcolor: isSel ? theme.palette.primary.main : isT ? (isDark ? theme.palette.primary.dark : '#EFF4F8') : 'transparent',
+                  bgcolor: isSel ? theme.palette.primary.main : isT ? (isDark ? theme.palette.primary.dark : '#EFF6FF') : 'transparent',
                   color: disabled
                     ? theme.palette.text.disabled
                     : isSel

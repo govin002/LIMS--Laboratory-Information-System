@@ -97,13 +97,13 @@ export class SiteSettingsController {
 
   // ── Branding Images (consolidated) ─────────────────────────────
 
-  // Admin endpoint to list branding images (optionally filtered by type)
+  // Public endpoint to list branding images (optionally filtered by type).
+  // Public so the unauthenticated login page can show the lab logo/name.
+  // The image files themselves are already served publicly under /uploads/branding.
   @Get('branding-images')
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(AuthGuard('jwt'))
   @ApiOperation({
     summary: 'Get branding images',
-    description: 'Returns all branding images (logo, letterhead, footer, watermark). Optionally filter by ?type=logo|letterhead|footer|watermark.',
+    description: 'Returns all branding images (logo, letterhead, footer, watermark). Optionally filter by ?type=logo|letterhead|footer|watermark. Public, no auth required.',
   })
   getBrandingImages(@Query('type') type?: string) {
     return this.service.getBrandingImages(type);
