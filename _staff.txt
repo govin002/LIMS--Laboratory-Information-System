@@ -1,0 +1,17 @@
+﻿44: /* ─── Staff user shape (from API) ───────────────────────── */
+46: interface StaffUser {
+189: const [staff, setStaff] = useState<StaffUser[]>([]);
+206: setStaff((usersRes.data || []).filter((u: StaffUser) => u.isActive !== false));
+223: /** Assign a staff user to a signature position */
+224: const handleAssignStaff = (index: number, userId: string) => {
+225: const user = staff.find((s) => s.id === userId);
+234: /** Clear the assigned staff from a position */
+235: const handleClearStaff = (index: number) => {
+268: Assign staff members to report signature positions.
+294: const assignedUser = sig.userId ? staff.find((s) => s.id === sig.userId) : null;
+322: {/* Assigned Staff */}
+324: <InputLabel>Staff Member</InputLabel>
+326: label="Staff Member"
+328: onChange={(e) => handleAssignStaff(sigIndex, e.target.value)}
+333: {staff.map((u) => (
+431: onClick={() => handleClearStaff(sigIndex)}

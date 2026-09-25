@@ -1,0 +1,11 @@
+﻿4: SiteSettings, Client, ReferenceItem, TestComment, AnalyteCode,
+5: AppUser, RbacPermission, RbacRole, AuditLogResponse,
+6: BrandingImage, LoginImage, WorkflowStageMap,
+7: OutsourceLab, OutsourceSample, MonitoringRecord, ApiResult,
+111: getBrandingImages: (type?: string) =>
+113: uploadBrandingImage: (file: File, type: 'logo' | 'letterhead' | 'footer' | 'watermark', title?: string) => {
+122: deleteBrandingImage: (id: string) => api.delete(`/site-settings/branding-images/${id}`),
+152: uploadLoginImages: (files: File[]) => {
+159: getLoginImages: ()   => api.get<any[]>('/site-settings/login-images'),
+160: deleteLoginImage: (id: string) => api.delete(`/site-settings/login-images/${id}`),
+224: export const analyteCodeApi = {
