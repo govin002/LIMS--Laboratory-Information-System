@@ -213,6 +213,7 @@ model Patient {
   photo        String?
   diagnosis    String?
   dobBS        String?  // BS date as YYYY-MM-DD
+  version      Int       @default(1) // Optimistic locking — bumped on every update
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -258,7 +259,7 @@ model LaboratoryTest {
   sourceId     String?
   sourceRef    TestSource? @relation(fields: [sourceId], references: [id])
   prefix       String?
-  sufix        String?
+  sufix        String? @map("suffix") // DB column renamed sufix -> suffix in migration 20260822000000; TS name kept for compatibility
   category     String?
   price        Float
   sortOrder    Int         @default(0)
@@ -414,6 +415,7 @@ model Bill {
   billedAt    DateTime  @default(now())
   billedAtBS  String?   // BS date as YYYY-MM-DD
   printCount  Int       @default(0) // Number of printed copies of this bill
+  version     Int       @default(1) // Optimistic locking — bumped on every update
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
@@ -812,6 +814,52 @@ model BillSummary {
 
   @@ignore  // Maps to a readonly PostgreSQL VIEW managed via onModuleInit
   @@map("bill_summary")
+}
+
+/// Flat denormalized view — one row per ordered test (bill item) with patient,
+/// bill, specimen and result/workflow status. Useful for tracking reports.
+/// Backed by the `patient_test_details` PostgreSQL view.
+model PatientTestDetails {
+  billItemId        String    @id @map("bill_item_id")
+  billId            String    @map("bill_id")
+  billNo            String    @map("bill_no")
+  labNo             String?   @map("lab_no")
+  billedAt          DateTime? @map("billed_at")
+  patientId         String    @map("patient_id")
+  patientCode       String    @map("patient_code")
+  patientName       String?   @map("patient_name")
+  age               Int?
+  ageUnit           String?   @map("age_unit")
+  sex               String?
+  patientMobile     String?   @map("patient_mobile")
+  refDoctorName     String?   @map("ref_doctor_name")
+  testId            String    @map("test_id")
+  testCode          String    @map("test_code")
+  testName          String    @map("test_name")
+  departmentName    String?   @map("department_name")
+  itemStatus        String    @map("item_status")
+  specimenId        String?   @map("specimen_id")
+  specimenBarcode   String?   @map("specimen_barcode")
+  specimenType      String?   @map("specimen_type")
+  specimenStatus    String?   @map("specimen_status")
+  collectedAt       DateTime? @map("collected_at")
+  receivedAt        DateTime? @map("received_at")
+  testResultId      String?   @map("test_result_id")
+  resultStatus      String?   @map("result_status")
+  performedBy       String?   @map("performed_by")
+  verifiedBy        String?   @map("verified_by")
+  verifiedAt        DateTime? @map("verified_at")
+  authorizedBy      String?   @map("authorized_by")
+  authorizedAt      DateTime? @map("authorized_at")
+  dispatchedBy      String?   @map("dispatched_by")
+  dispatchedAt      DateTime? @map("dispatched_at")
+  isRetest          Boolean?  @map("is_retest")
+  workflowStage     String?   @map("workflow_stage")
+  outsourceLabName  String?   @map("outsource_lab_name")
+  outsourceStatus   String?   @map("outsource_status")
+
+  @@ignore  // Maps to a readonly PostgreSQL VIEW managed via onModuleInit
+  @@map("patient_test_details")
 }
 
 // ──────────────────────────────────────────────────────────────────────

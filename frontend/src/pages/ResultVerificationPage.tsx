@@ -77,11 +77,11 @@ import {
 import { methodApi, unitApi, organismApi, antibioticApi, siteApi, emailApi, clientApi, workflowConfigApi } from '../lib/api-settings';
 import { useAuthStore } from '../stores/auth-store';
 import { formatShortDate, bsToAdDate, adToBsDate, getPatientName } from '../lib/utils';
-import { loadPrintSettings, buildReportData as buildPdfReportData } from '../lib/reportDataMapper';
+import { loadPrintSettings, getReportPageSettings, buildPrintPageRule, buildReportData as buildPdfReportData } from '../lib/reportDataMapper';
 import StatusHistoryTimeline from '../components/StatusHistoryTimeline';
 import LetterheadReportPreview from '../components/LetterheadReportPreview';
 import { A4_WIDTH, A4_HEIGHT, HALF_HEIGHT } from '../components/InvoiceSummary';
-import { buildLetterheadPreviewData, fitsOnHalfPage, resolveSignatories, type LetterheadReportData } from '../lib/letterheadPreview';
+import { buildLetterheadPreviewData, resolveSignatories, type LetterheadReportData } from '../lib/letterheadPreview';
 import type { Bill, BillItem, Department, TestParameter } from '../types';
 import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject, isParameterVisibleForSex } from '../lib/reportHelpers';
 import { canTransitionToStatus, canAdvanceToStatus } from '../../../shared/workflow';
@@ -505,20 +505,20 @@ export default function ResultVerificationPage() {
   const [reportData, setReportData] = useState<Record<string, string>>({});
   const [previewReport, setPreviewReport] = useState<any>(null);
   const [previewLetterhead, setPreviewLetterhead] = useState<LetterheadReportData | null>(null);
-  /** Paper size for the report print dialog: 'auto' picks Half Page when the
-      report fits on one half page (A5 landscape, estimated from the test and
-      parameter count), otherwise Full Page (A4). The user can still override. */
-  const [printPageSize, setPrintPageSize] = useState<'auto' | 'full' | 'half'>('auto');
-  /** Repeat the signature block at the bottom of every printed page (like the
-      letterhead) vs. only on the last page. Remembered per user. */
-  const [repeatSignatures, setRepeatSignatures] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('reportRepeatSignatures');
-      return saved === null ? true : saved === '1';
-    } catch {
-      return true; // storage unavailable (e.g. privacy mode) — use default
-    }
-  });
+  /** Paper size for the report print dialog. Defaults to Full Page (A4);
+      the user can switch to Half Page. */
+  const [printPageSize, setPrintPageSize] = useState<'full' | 'half'>('full');
+  /** Print option: include the letterhead/organization header on the sheet
+      (off for printing onto pre-printed letterhead inside the reserved header
+      area of the stationery). The blank header gap itself is configured
+      lab-wide in Settings → Print Settings. */
+  const [printHeader, setPrintHeader] = useState(true);
+  /** Lab-wide print settings (localStorage-backed read). Drives signature
+      placement here and the report-table columns further below. */
+  const printSettings = loadPrintSettings();
+  /** Repeat the signature block at the bottom of every printed page vs. last
+      page only. Configured lab-wide in Settings → Print Settings. */
+  const repeatSignatures = printSettings.repeatSignatures !== false;
 
   // ── Derived Data ───────────────────────────────────────────────
 
@@ -1024,7 +1024,6 @@ export default function ResultVerificationPage() {
       // For preview, build the report data for PDF export
       if (type === 'preview' || type === 'save_pdf' || type === 'print') {
         try {
-          if (type === 'print') setPrintPageSize('auto');
           setPreviewLetterhead(null);
           // Fetch site settings for org info
           let siteSettings: Record<string, string> = {};
@@ -1244,22 +1243,24 @@ export default function ResultVerificationPage() {
     setPreviewReport(null);
   }, []);
 
-  /** Whether the current report fits on a single half page (A5 landscape),
-      estimated from the tests/parameters actually shown on the sheet. Drives
-      the default 'auto' paper size. */
-  const reportFitsHalfPage = useMemo(
-    () => (previewLetterhead ? fitsOnHalfPage(previewLetterhead) : false),
-    [previewLetterhead],
-  );
-
-  /** Resolved paper size: 'auto' resolves to half when the report fits,
-      otherwise full A4. Used by the preview box, the print @page rule and
+  /** Selected paper size — used by the preview box, the print @page rule and
       the compact half-page header CSS. */
-  const effectivePrintPageSize: 'full' | 'half' =
-    printPageSize === 'auto' ? (reportFitsHalfPage ? 'half' : 'full') : printPageSize;
+  const effectivePrintPageSize: 'full' | 'half' = printPageSize;
+
+  /** Lab-configured page layout (margins + no-header gap). Read once per
+      render; cheap because it's a localStorage-backed getter. */
+  const reportPageSettings = getReportPageSettings();
+
+  /** Blank space reserved where the pre-printed letterhead sits on physical
+      stationery when printing "Without Header". Sized from
+      Settings → Print Settings (fallbacks: A4 110px, half page 40px). */
+  const noHeaderGapPx = printHeader
+    ? 0
+    : effectivePrintPageSize === 'half'
+      ? reportPageSettings.noHeaderGapHalfPx
+      : reportPageSettings.noHeaderGapPx;
 
   /** Lab-wide print settings — drives which columns appear on the report sheet. */
-  const printSettings = loadPrintSettings();
   const reportColumnProps = {
     showFlags: printSettings.showFlags !== false,
     showUnit: printSettings.showUnit !== false,
@@ -1297,9 +1298,7 @@ export default function ResultVerificationPage() {
     if (existing) existing.remove();
     const style = document.createElement('style');
     style.id = 'report-print-page-size';
-    style.textContent = effectivePrintPageSize === 'half'
-      ? '@page { size: A5 landscape; margin: 8mm 10mm; }'
-      : '@page { size: A4; margin: 10mm 12mm; }';
+    style.textContent = buildPrintPageRule(effectivePrintPageSize, reportPageSettings);
     document.head.appendChild(style);
     window.print();
     window.addEventListener('afterprint', () => {
@@ -1308,7 +1307,7 @@ export default function ResultVerificationPage() {
       // the status badges reflect the server state.
       refreshAfterSave();
     }, { once: true });
-  }, [effectivePrintPageSize, dialogBill, refreshAfterSave]);
+  }, [effectivePrintPageSize, reportPageSettings, dialogBill, refreshAfterSave]);
 
   const handleValueChange = useCallback((paramId: string, value: string) => {
     setResultValues(prev => ({ ...prev, [paramId]: value }));
@@ -2398,46 +2397,33 @@ export default function ResultVerificationPage() {
                       exclusive
                       value={printPageSize}
                       aria-label="Report paper size"
-                      onChange={(_, v) => { if (v !== null) setPrintPageSize(v as 'auto' | 'full' | 'half'); }}
+                      onChange={(_, v) => { if (v !== null) setPrintPageSize(v as 'full' | 'half'); }}
                       sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
                     >
-                      <ToggleButton value="auto">Auto</ToggleButton>
                       <ToggleButton value="full">Full Page (A4)</ToggleButton>
                       <ToggleButton value="half">Half Page</ToggleButton>
                     </ToggleButtonGroup>
                     <Box sx={{ width: 1, height: 20, bgcolor: 'divider', mx: 0.5, display: { xs: 'none', sm: 'block' } }} />
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6875rem' }}>
-                      Signatures:
+                      Header:
                     </Typography>
                     <ToggleButtonGroup
                       size="small"
                       exclusive
-                      value={repeatSignatures ? 'every' : 'last'}
-                      aria-label="Signature placement on report pages"
-                      onChange={(_, v) => {
-                        if (v !== null) {
-                          setRepeatSignatures(v === 'every');
-                          localStorage.setItem('reportRepeatSignatures', v === 'every' ? '1' : '0');
-                        }
-                      }}
+                      value={printHeader ? 'with' : 'without'}
+                      aria-label="Report letterhead header"
+                      onChange={(_, v) => { if (v !== null) setPrintHeader(v === 'with'); }}
                       sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
                     >
-                      <ToggleButton value="every">Every page</ToggleButton>
-                      <ToggleButton value="last">Last page only</ToggleButton>
+                      <ToggleButton value="with">With Header</ToggleButton>
+                      <ToggleButton value="without">Without Header</ToggleButton>
                     </ToggleButtonGroup>
                   </Box>
-                )}
-                {dialogType === 'print' && printPageSize === 'auto' && previewLetterhead && (
-                  <Typography variant="caption" sx={{ width: '100%', textAlign: 'center', color: 'text.secondary', fontSize: '0.6875rem', display: 'block', mb: 1 }}>
-                    {reportFitsHalfPage
-                      ? 'Auto: Half Page — content fits on one half page.'
-                      : 'Auto: Full Page — too much content for a half page.'}
-                  </Typography>
                 )}
                 {previewLetterhead ? (
                   dialogType === 'print' ? (
                     <Box sx={{ width: A4_WIDTH, height: effectivePrintPageSize === 'half' ? HALF_HEIGHT : A4_HEIGHT, flexShrink: 0, overflow: 'auto', bgcolor: '#FFFFFF', borderRadius: 1 }}>
-                      <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} {...reportColumnProps} />
+                      <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} {...reportColumnProps} />
                     </Box>
                   ) : (
                     /* Non-print previews (plain Preview / Save As PDF) show the
@@ -2458,7 +2444,7 @@ export default function ResultVerificationPage() {
               {dialogType === 'print' && previewLetterhead && (
                 <Box id="report-print-area" sx={{ display: 'none' }}>
                   <Box className={`report-print-sheet print-adjusted${effectivePrintPageSize === 'half' ? ' half-page' : ''}`} sx={{ width: '100%' }}>
-                    <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} {...reportColumnProps} />
+                    <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} {...reportColumnProps} />
                   </Box>
                 </Box>
               )}

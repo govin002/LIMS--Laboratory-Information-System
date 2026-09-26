@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import dayjs from 'dayjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -30,7 +34,9 @@ export class PatientsService {
     const currentIdStr = latestPatient.patientId || '';
     const numericPart = currentIdStr.slice(yearPrefix.length) || '100000';
     const latestId = parseInt(numericPart, 10);
-    const nextId = (isNaN(latestId) ? 100000 : latestId + 1).toString().padStart(6, '0');
+    const nextId = (isNaN(latestId) ? 100000 : latestId + 1)
+      .toString()
+      .padStart(6, '0');
     return `${yearPrefix}${nextId}`;
   }
 
@@ -62,35 +68,54 @@ export class PatientsService {
           create: { ...patientData, refDoctorId },
         });
         // Log activity
-        await this.auditLog.log(
-          data._userId || 'system',
-          data.id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
-          'patient',
-          patient.id,
-          { patientId: patient.patientId, name: `${patient.firstName} ${patient.lastName}` },
-          data._ip,
-        ).catch(() => {});
+        await this.auditLog
+          .log(
+            data._userId || 'system',
+            data.id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
+            'patient',
+            patient.id,
+            {
+              patientId: patient.patientId,
+              name: `${patient.firstName} ${patient.lastName}`,
+            },
+            data._ip,
+          )
+          .catch(() => {});
         return patient;
       } catch (err: any) {
         // P2002 is Prisma error for unique constraint violation
-        if (err.code === 'P2002' && !patientData.id && retries > 1) {
-          patientData.patientId = undefined as any; // Force regeneration
+        if (err.code === 'P2002' && !patientData.id) {
           retries--;
+          if (retries === 0) {
+            throw new Error(
+              'Failed to create patient after multiple retries (patient ID collision)',
+            );
+          }
+          patientData.patientId = undefined as any; // Force regeneration
           continue;
         }
         throw err;
       }
     }
-    throw new Error('Failed to create patient after multiple retries (patient ID collision)');
+    throw new Error(
+      'Failed to create patient after multiple retries (patient ID collision)',
+    );
   }
 
-  async findAll(page = 1, limit = 100, startDate?: string, endDate?: string, clientId?: string) {
+  async findAll(
+    page = 1,
+    limit = 100,
+    startDate?: string,
+    endDate?: string,
+    clientId?: string,
+  ) {
     const skip = (page - 1) * limit;
     const where: Prisma.PatientWhereInput = {};
     // Optional registration-date range filter (e.g. "only today's patients")
     if (startDate || endDate) {
       where.createdAt = {};
-      if (startDate) where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (startDate)
+        where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
       if (endDate) where.createdAt.lte = dayjs(endDate).endOf('day').toDate();
     }
     // Optional referring-client filter
@@ -156,12 +181,19 @@ export class PatientsService {
     return patient;
   }
 
-  async search(query: string, startDate?: string, endDate?: string, searchBy?: string, clientId?: string) {
+  async search(
+    query: string,
+    startDate?: string,
+    endDate?: string,
+    searchBy?: string,
+    clientId?: string,
+  ) {
     const where: Prisma.PatientWhereInput = {};
-    
+
     if (startDate || endDate) {
       where.createdAt = {};
-      if (startDate) where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (startDate)
+        where.createdAt.gte = dayjs(startDate).startOf('day').toDate();
       if (endDate) where.createdAt.lte = dayjs(endDate).endOf('day').toDate();
     }
 
@@ -201,7 +233,7 @@ export class PatientsService {
           select: { patientId: true },
           take: 20,
         });
-        const patientIds = [...new Set(bills.map(b => b.patientId))];
+        const patientIds = [...new Set(bills.map((b) => b.patientId))];
         if (patientIds.length === 0) return [];
         where.id = { in: patientIds };
         break;
@@ -214,7 +246,7 @@ export class PatientsService {
           select: { patientId: true },
           take: 20,
         });
-        const patientIds = [...new Set(bills.map(b => b.patientId))];
+        const patientIds = [...new Set(bills.map((b) => b.patientId))];
         if (patientIds.length === 0) return [];
         where.id = { in: patientIds };
         break;
@@ -256,19 +288,51 @@ export class PatientsService {
       if (doctor) refDoctorId = doctor.id;
     }
 
-    const patient = await this.prisma.patient.update({
-      where: { id },
-      data: { ...patientData, refDoctorId },
+    // ── Optimistic locking ─────────────────────────────────────────
+    // The client sends back the `version` it read. The update only applies
+    // when the DB row still has that version; otherwise someone else saved
+    // in between and we surface a 409 instead of silently overwriting.
+    // (Prisma 5 cannot filter non-unique fields in WhereUniqueInput, so we
+    // use updateMany + count and re-read the row afterwards.)
+    const expectedVersion: number | undefined =
+      typeof data.version === 'number' ? data.version : undefined;
+
+    const { version: _clientVersion, ...updateData } = patientData;
+    const result = await this.prisma.patient.updateMany({
+      where:
+        expectedVersion !== undefined
+          ? { id, version: expectedVersion }
+          : { id },
+      data: { ...updateData, refDoctorId, version: { increment: 1 } },
     });
+
+    if (result.count === 0) {
+      const exists = await this.prisma.patient.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!exists)
+        throw new NotFoundException(`Patient with ID ${id} not found`);
+      throw new ConflictException(
+        'This patient was just modified by someone else. Reload the record and try again.',
+      );
+    }
+
+    const patient = await this.prisma.patient.findUnique({ where: { id } });
     // Log activity
-    await this.auditLog.log(
-      data._userId || 'system',
-      'PATIENT_UPDATED',
-      'patient',
-      patient.id,
-      { patientId: patient.patientId, name: `${patient.firstName} ${patient.lastName}` },
-      data._ip,
-    ).catch(() => {});
+    await this.auditLog
+      .log(
+        data._userId || 'system',
+        'PATIENT_UPDATED',
+        'patient',
+        patient!.id,
+        {
+          patientId: patient!.patientId,
+          name: `${patient!.firstName} ${patient!.lastName}`,
+        },
+        data._ip,
+      )
+      .catch(() => {});
     return patient;
   }
 }

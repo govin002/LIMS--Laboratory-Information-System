@@ -60,6 +60,10 @@ export interface PrintSettings {
   showHeaderBorder?: boolean;
   reportTitle?: string;
   minPrintStatus?: 'result_entered' | 'verified' | 'authorized';
+  /** Signature block placement on printed reports: true (default) repeats the
+      block at the bottom of every printed page; false shows it once, on the
+      last page only. Configured lab-wide in Settings → Print Settings. */
+  repeatSignatures?: boolean;
   /**
    * Sticker / label layout settings for sample collection barcodes.
    * All sizes are in mm, font sizes in pt.
@@ -74,6 +78,29 @@ export interface PrintSettings {
     detailLinePt?: number;  // default 4.5
     barcodeWidthPx?: number;// default 160
     barcodeHeightPx?: number;// default 30
+  };
+  /**
+   * Report page layout: printable-area margins (injected as the @page print
+   * rule) and the blank gap reserved where a pre-printed letterhead sits on
+   * physical stationery when printing "Without Header".
+   */
+  reportPage?: {
+    /** Full-page (A4) top/bottom page margin in mm (default 10) */
+    marginYMm?: number;
+    /** Full-page (A4) left page margin in mm (default 12) */
+    marginLeftMm?: number;
+    /** Full-page (A4) right page margin in mm (default 12) */
+    marginRightMm?: number;
+    /** Half-page (A5 landscape) top/bottom page margin in mm (default 8) */
+    halfMarginYMm?: number;
+    /** Half-page (A5 landscape) left page margin in mm (default 10) */
+    halfMarginLeftMm?: number;
+    /** Half-page (A5 landscape) right page margin in mm (default 10) */
+    halfMarginRightMm?: number;
+    /** Gap (px) reserved below the page edge on A4 when header is omitted (default 110) */
+    noHeaderGapPx?: number;
+    /** Gap (px) reserved on compact half-page sheets when header is omitted (default 40) */
+    noHeaderGapHalfPx?: number;
   };
   /**
    * Client-side cache format marker. Never sent to the server — it exists so
@@ -115,6 +142,7 @@ export function getDefaultPrintSettings(): PrintSettings {
     showHeaderBorder: true,
     reportTitle: 'PATHOLOGY REPORT',
     minPrintStatus: 'verified',
+    repeatSignatures: true,
     sticker: {
       widthMm: 50.8,
       heightMm: 25.4,
@@ -125,6 +153,16 @@ export function getDefaultPrintSettings(): PrintSettings {
       detailLinePt: 4.5,
       barcodeWidthPx: 160,
       barcodeHeightPx: 30,
+    },
+    reportPage: {
+      marginYMm: 10,
+      marginLeftMm: 12,
+      marginRightMm: 12,
+      halfMarginYMm: 8,
+      halfMarginLeftMm: 10,
+      halfMarginRightMm: 10,
+      noHeaderGapPx: 110,
+      noHeaderGapHalfPx: 40,
     },
   };
 }
@@ -161,6 +199,37 @@ export function loadPrintSettings(): PrintSettings {
     }
   } catch { /* ignore */ }
   return getDefaultPrintSettings();
+}
+
+/**
+ * Return report page layout settings (margins + no-header gap), filling in
+ * any missing fields from defaults.
+ */
+export function getReportPageSettings() {
+  const p = loadPrintSettings().reportPage || {};
+  const d = getDefaultPrintSettings().reportPage!;
+  return {
+    marginYMm: p.marginYMm ?? d.marginYMm!,
+    marginLeftMm: p.marginLeftMm ?? d.marginLeftMm!,
+    marginRightMm: p.marginRightMm ?? d.marginRightMm!,
+    halfMarginYMm: p.halfMarginYMm ?? d.halfMarginYMm!,
+    halfMarginLeftMm: p.halfMarginLeftMm ?? d.halfMarginLeftMm!,
+    halfMarginRightMm: p.halfMarginRightMm ?? d.halfMarginRightMm!,
+    noHeaderGapPx: p.noHeaderGapPx ?? d.noHeaderGapPx!,
+    noHeaderGapHalfPx: p.noHeaderGapHalfPx ?? d.noHeaderGapHalfPx!,
+  };
+}
+
+/** Build the injected @page print rule for the selected paper size from the
+    configured margins. CSS shorthand order is top right bottom left — left
+    and right are applied independently. */
+export function buildPrintPageRule(
+  size: 'full' | 'half',
+  s: ReturnType<typeof getReportPageSettings>,
+): string {
+  return size === 'half'
+    ? `@page { size: A5 landscape; margin: ${s.halfMarginYMm}mm ${s.halfMarginRightMm}mm ${s.halfMarginYMm}mm ${s.halfMarginLeftMm}mm; }`
+    : `@page { size: A4; margin: ${s.marginYMm}mm ${s.marginRightMm}mm ${s.marginYMm}mm ${s.marginLeftMm}mm; }`;
 }
 
 /**

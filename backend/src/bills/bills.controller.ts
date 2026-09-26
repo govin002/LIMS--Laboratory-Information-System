@@ -1,7 +1,22 @@
-import { Controller, Get, Post, Body, Patch, Param, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { BillsService } from './bills.service';
 import { CreateBillDto } from './dto/create-bill.dto';
-import { ApiTags, ApiOperation, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiParam,
+  ApiBody,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 
 @ApiTags('Bills')
 @ApiBearerAuth('JWT-auth')
@@ -12,7 +27,8 @@ export class BillsController {
   @Post()
   @ApiOperation({
     summary: 'Create a new bill',
-    description: 'Creates a bill with patient info and line items. Calculates totals and updates inventory.',
+    description:
+      'Creates a bill with patient info and line items. Calculates totals and updates inventory.',
   })
   @ApiBody({ type: CreateBillDto })
   create(@Body() data: CreateBillDto) {
@@ -22,15 +38,47 @@ export class BillsController {
   @Get()
   @ApiOperation({
     summary: 'List all bills (paginated, filterable)',
-    description: 'Returns paginated bills with patient details. Use light=true for faster list view. Filter by patientId to get bills for a specific patient, by startDate/endDate to restrict to a billed-date range, or by clientId to filter by referring client.',
+    description:
+      'Returns paginated bills with patient details. Use light=true for faster list view. Filter by patientId to get bills for a specific patient, by startDate/endDate to restrict to a billed-date range, or by clientId to filter by referring client.',
   })
-  @ApiQuery({ name: 'page', description: 'Page number (1-based)', required: false, example: 1 })
-  @ApiQuery({ name: 'limit', description: 'Records per page (max 200)', required: false, example: 50 })
-  @ApiQuery({ name: 'light', description: 'Lightweight list mode (true for list views)', required: false, example: 'true' })
-  @ApiQuery({ name: 'patientId', description: 'Filter by patient ID', required: false })
-  @ApiQuery({ name: 'startDate', description: 'Filter from billed date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to billed date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'clientId', description: 'Filter by referring client', required: false })
+  @ApiQuery({
+    name: 'page',
+    description: 'Page number (1-based)',
+    required: false,
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    description: 'Records per page (max 200)',
+    required: false,
+    example: 50,
+  })
+  @ApiQuery({
+    name: 'light',
+    description: 'Lightweight list mode (true for list views)',
+    required: false,
+    example: 'true',
+  })
+  @ApiQuery({
+    name: 'patientId',
+    description: 'Filter by patient ID',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from billed date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to billed date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'clientId',
+    description: 'Filter by referring client',
+    required: false,
+  })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -41,18 +89,37 @@ export class BillsController {
     @Query('clientId') clientId?: string,
   ) {
     const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
-    const limitNum = limit ? Math.min(200, Math.max(1, parseInt(limit, 10) || 50)) : 50;
+    const limitNum = limit
+      ? Math.min(200, Math.max(1, parseInt(limit, 10) || 50))
+      : 50;
     const isLight = light === 'true' || light === '1';
-    return this.billsService.findAll(pageNum, limitNum, isLight, patientId, startDate, endDate, clientId);
+    return this.billsService.findAll(
+      pageNum,
+      limitNum,
+      isLight,
+      patientId,
+      startDate,
+      endDate,
+      clientId,
+    );
   }
 
   @Get('cancelled')
   @ApiOperation({
     summary: 'List all cancelled bill items with refund info',
-    description: 'Returns all bill items that have been marked as cancelled, including patient details, refund payments, and cancellation audit trail. Optionally filtered by cancellation date range.',
+    description:
+      'Returns all bill items that have been marked as cancelled, including patient details, refund payments, and cancellation audit trail. Optionally filtered by cancellation date range.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
   findCancelled(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -76,33 +143,57 @@ export class BillsController {
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update bill payment status',
-    description: 'Updates the payment status of a bill (e.g., PAID, PENDING, CANCELLED).',
+    description:
+      'Updates the payment status of a bill (e.g., PAID, PENDING, CANCELLED).',
   })
   @ApiParam({ name: 'id', description: 'Bill UUID' })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        status: { type: 'string', example: 'PAID', description: 'New payment status' },
+        status: {
+          type: 'string',
+          example: 'PAID',
+          description: 'New payment status',
+        },
+        version: {
+          type: 'number',
+          example: 3,
+          description:
+            'Optional optimistic-locking version from the last read. Sends 409 on conflict when provided.',
+        },
       },
     },
   })
-  updateStatus(@Param('id') id: string, @Body('status') status: string) {
-    return this.billsService.updateStatus(id, status);
+  updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: string,
+    @Body('version') version?: number,
+  ) {
+    return this.billsService.updateStatus(id, status, version);
   }
 
   @Post('collect/:itemId')
   @ApiOperation({
     summary: 'Collect sample for a bill item',
-    description: 'Marks a bill item as collected with lab number and collector info.',
+    description:
+      'Marks a bill item as collected with lab number and collector info.',
   })
   @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        labNo: { type: 'string', example: 'LAB001', description: 'Laboratory number' },
-        collectedBy: { type: 'string', example: 'Technician A', description: 'Name of collector' },
+        labNo: {
+          type: 'string',
+          example: 'LAB001',
+          description: 'Laboratory number',
+        },
+        collectedBy: {
+          type: 'string',
+          example: 'Technician A',
+          description: 'Name of collector',
+        },
       },
     },
   })
@@ -117,7 +208,8 @@ export class BillsController {
   @Post('cancel-item/:itemId')
   @ApiOperation({
     summary: 'Cancel a bill item and process refund',
-    description: 'Marks a bill item as cancelled, removes the specimen/result, and optionally creates a negative payment entry for the refund amount. If all items are cancelled, the bill status changes to CANCELLED.',
+    description:
+      'Marks a bill item as cancelled, removes the specimen/result, and optionally creates a negative payment entry for the refund amount. If all items are cancelled, the bill status changes to CANCELLED.',
   })
   @ApiParam({ name: 'itemId', description: 'Bill item UUID' })
   @ApiBody({
@@ -126,7 +218,11 @@ export class BillsController {
       properties: {
         reason: { type: 'string', example: 'Patient cancelled test' },
         cancelledBy: { type: 'string', example: 'Staff Name' },
-        refundAmount: { type: 'number', example: 500, description: 'Refund amount (optional, 0 = no refund)' },
+        refundAmount: {
+          type: 'number',
+          example: 500,
+          description: 'Refund amount (optional, 0 = no refund)',
+        },
       },
       required: ['reason', 'cancelledBy'],
     },
@@ -137,7 +233,12 @@ export class BillsController {
     @Body('cancelledBy') cancelledBy: string,
     @Body('refundAmount') refundAmount?: number,
   ) {
-    return this.billsService.cancelItem(itemId, reason, cancelledBy, refundAmount);
+    return this.billsService.cancelItem(
+      itemId,
+      reason,
+      cancelledBy,
+      refundAmount,
+    );
   }
 
   @Post('undo-collect/:itemId')
@@ -168,8 +269,16 @@ export class BillsController {
     schema: {
       type: 'object',
       properties: {
-        bill_no: { type: 'number', example: 100050, description: 'Next bill number value' },
-        lab_no: { type: 'number', example: 100050, description: 'Next lab number value' },
+        bill_no: {
+          type: 'number',
+          example: 100050,
+          description: 'Next bill number value',
+        },
+        lab_no: {
+          type: 'number',
+          example: 100050,
+          description: 'Next lab number value',
+        },
       },
     },
   })
@@ -180,7 +289,8 @@ export class BillsController {
   @Post(':id/print')
   @ApiOperation({
     summary: 'Register a bill print (copy counter)',
-    description: 'Increments the print/copy counter for a bill and returns the new copy number to display on the printed bill.',
+    description:
+      'Increments the print/copy counter for a bill and returns the new copy number to display on the printed bill.',
   })
   @ApiParam({ name: 'id', description: 'Bill UUID' })
   registerPrint(@Param('id') id: string) {

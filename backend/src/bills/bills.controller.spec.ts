@@ -48,6 +48,6 @@ describe('BillsController', () => {
 
   it('updateStatus should update bill status', async () => {
     await controller.updateStatus('1', 'paid');
-    expect(service.updateStatus).toHaveBeenCalledWith('1', 'paid');
+    expect(service.updateStatus).toHaveBeenCalledWith('1', 'paid', undefined);
   });
 });

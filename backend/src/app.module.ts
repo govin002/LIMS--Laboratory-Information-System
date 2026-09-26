@@ -40,6 +40,7 @@ import { AnalyteMappingsModule } from './analyte-mappings/analyte-mappings.modul
 import { DevModule } from './dev/dev.module';
 import { PdfExportModule } from './pdf-export/pdf-export.module';
 import { PrintSettingsModule } from './print-settings/print-settings.module';
+import { PatientTestDetailsModule } from './patient-test-details/patient-test-details.module';
 
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { PrintSettingsModule } from './print-settings/print-settings.module';
     MonitoringDashboardModule,
     AnalyzersModule,
     ResultsExportModule,
+    PatientTestDetailsModule,
     ApiIntegrationModule,
     EmailModule,
     AnalyteCodesModule,

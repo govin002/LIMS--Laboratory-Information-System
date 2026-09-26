@@ -36,6 +36,8 @@ import type { LetterheadReportData, LetterheadReportDepartment } from '../lib/le
 export default function LetterheadReportPreview({
   data,
   repeatSignatures = false,
+  showLetterhead = true,
+  noHeaderGapPx = 0,
   showFlags = true,
   showUnit = true,
   showRefRange = true,
@@ -48,6 +50,15 @@ export default function LetterheadReportPreview({
       letterhead in <thead>). false → it appears once, flowing after the
       results on the last page. */
   repeatSignatures?: boolean;
+  /** Print option: false → skip the letterhead/organization header block
+      (for printing onto pre-printed letterhead stationery). The patient
+      info grid is always shown. */
+  showLetterhead?: boolean;
+  /** Reserved blank space (px) at the top of the sheet when showLetterhead is
+      false — the gap where the pre-printed letterhead sits on physical
+      stationery. Rendered inside the repeating <thead>, so the gap is kept
+      clear on EVERY printed page, not just the first. */
+  noHeaderGapPx?: number;
   /** Results-table column visibility, driven by the lab-wide Print Settings
       (PrintSettingsPanel). The letterhead sheet renders flags as an inline
       (H)/(L) suffix on the result value, so showFlags toggles that suffix. */
@@ -173,8 +184,11 @@ export default function LetterheadReportPreview({
         <thead>
           <tr>
             <td style={{ padding: 0, verticalAlign: 'top' }}>
-      {/* ── Letterhead / header ───────────────────────────── */}
-      {data.letterheadUrl ? (
+      {/* Reserved gap for pre-printed letterhead stationery ("without header"
+          printing): content starts below the pre-printed header area. */}
+      {!showLetterhead && noHeaderGapPx > 0 && <div aria-hidden="true" style={{ height: noHeaderGapPx }} />}
+      {/* ── Letterhead / header (omitted for "without header" printing) ── */}
+      {showLetterhead && (data.letterheadUrl ? (
         <Box
           component="img"
           src={data.letterheadUrl}
@@ -197,7 +211,7 @@ export default function LetterheadReportPreview({
             </Typography>
           )}
         </Box>
-      )}
+      ))}
 
       {/* ── Patient info grid (4 columns, 2 label/value pairs per row) ── */}
       <Box className="report-patient-grid" sx={{ px: 3, pt: 2 }}>

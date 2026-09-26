@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
 import dayjs from 'dayjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -13,7 +18,10 @@ function computePaymentStatus(
   dbStatus?: string,
 ): string {
   if (dbStatus === 'CANCELLED') return 'CANCELLED';
-  const totalPaid = payments.reduce((sum, p) => sum + Math.max(0, p.amount ?? 0), 0);
+  const totalPaid = payments.reduce(
+    (sum, p) => sum + Math.max(0, p.amount ?? 0),
+    0,
+  );
   if (totalPaid >= totalAmount) return 'PAID';
   if (totalPaid > 0) return 'PARTIAL';
   return 'UNPAID';
@@ -32,8 +40,16 @@ export class BillsService {
     const { patientId, items, payments, clientId, ...billData } = data;
 
     // Compute values that don't need DB access (before the transaction)
-    const totalPaid = (payments || []).reduce((sum, p: any) => sum + Math.max(0, p.amount ?? 0), 0);
-    const computedStatus = totalPaid >= billData.totalAmount ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID';
+    const totalPaid = (payments || []).reduce(
+      (sum, p: any) => sum + Math.max(0, p.amount ?? 0),
+      0,
+    );
+    const computedStatus =
+      totalPaid >= billData.totalAmount
+        ? 'PAID'
+        : totalPaid > 0
+          ? 'PARTIAL'
+          : 'UNPAID';
 
     // Referring client now lives on the patient (set at registration).
     // If no clientId is supplied at billing time, inherit it from the patient.
@@ -45,8 +61,12 @@ export class BillsService {
       });
       resolvedClientId = patient?.clientId || undefined;
     }
-    const clientConnect = resolvedClientId ? { client: { connect: { id: resolvedClientId } } } : {};
-    const billedAt = billData.billedAt ? new Date(billData.billedAt) : new Date();
+    const clientConnect = resolvedClientId
+      ? { client: { connect: { id: resolvedClientId } } }
+      : {};
+    const billedAt = billData.billedAt
+      ? new Date(billData.billedAt)
+      : new Date();
     const billedAtBS = billData.billedAtBS || null;
 
     // ── Atomic transaction: counter increment + bill creation ─────────
@@ -114,28 +134,47 @@ export class BillsService {
     });
 
     // ── Side effects (outside transaction — safe to retry) ─────────
-    await this.workflow.updateWorkflow(bill.id, data.collectedBy || 'System', 'Bill created');
-
-    await this.auditLog.log(
-      data._userId || data.collectedBy || 'system',
-      'BILL_CREATED',
-      'bill',
+    await this.workflow.updateWorkflow(
       bill.id,
-      { billNo: bill.billNo, totalAmount: bill.totalAmount, itemCount: items?.length || 0 },
-      data._ip,
-    ).catch(() => {});
+      data.collectedBy || 'System',
+      'Bill created',
+    );
+
+    await this.auditLog
+      .log(
+        data._userId || data.collectedBy || 'system',
+        'BILL_CREATED',
+        'bill',
+        bill.id,
+        {
+          billNo: bill.billNo,
+          totalAmount: bill.totalAmount,
+          itemCount: items?.length || 0,
+        },
+        data._ip,
+      )
+      .catch(() => {});
 
     return bill;
   }
 
-  async findAll(page = 1, limit = 50, light = false, patientId?: string, startDate?: string, endDate?: string, clientId?: string) {
+  async findAll(
+    page = 1,
+    limit = 50,
+    light = false,
+    patientId?: string,
+    startDate?: string,
+    endDate?: string,
+    clientId?: string,
+  ) {
     const skip = (page - 1) * limit;
     const where: Prisma.BillWhereInput = {};
     if (patientId) where.patientId = patientId;
     // Optional billed-date range filter (e.g. "only today's patients" in Sample Collection)
     if (startDate || endDate) {
       where.billedAt = {};
-      if (startDate) where.billedAt.gte = dayjs(startDate).startOf('day').toDate();
+      if (startDate)
+        where.billedAt.gte = dayjs(startDate).startOf('day').toDate();
       if (endDate) where.billedAt.lte = dayjs(endDate).endOf('day').toDate();
     }
     // Optional referring-client filter — also match the patient's client so bills
@@ -197,7 +236,13 @@ export class BillsService {
               },
             },
           },
-          workflow: { select: { currentStage: true, totalItems: true, completedItems: true } },
+          workflow: {
+            select: {
+              currentStage: true,
+              totalItems: true,
+              completedItems: true,
+            },
+          },
         },
         orderBy: { billedAt: 'desc' },
       });
@@ -205,7 +250,11 @@ export class BillsService {
       // Map to attach computed fields and derive payment status
       return (bills as any[]).map((bill: any) => ({
         ...bill,
-        status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
+        status: computePaymentStatus(
+          bill.totalAmount,
+          bill.payments || [],
+          bill.status,
+        ),
         patient: {
           ...bill.patient,
           refDoctor: null, // refDoctor from legacy text field not available in select
@@ -233,7 +282,13 @@ export class BillsService {
           },
         },
         payments: true,
-        workflow: { select: { currentStage: true, totalItems: true, completedItems: true } },
+        workflow: {
+          select: {
+            currentStage: true,
+            totalItems: true,
+            completedItems: true,
+          },
+        },
         items: {
           orderBy: { test: { sortOrder: 'asc' } },
           include: {
@@ -269,9 +324,13 @@ export class BillsService {
       orderBy: { billedAt: 'desc' },
     });
 
-    return bills.map(bill => ({
+    return bills.map((bill) => ({
       ...bill,
-      status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
+      status: computePaymentStatus(
+        bill.totalAmount,
+        bill.payments || [],
+        bill.status,
+      ),
       patient: {
         ...bill.patient,
         refDoctor: bill.patient.refDoctorRef?.name || null,
@@ -296,7 +355,13 @@ export class BillsService {
           },
         },
         payments: true,
-        workflow: { select: { currentStage: true, totalItems: true, completedItems: true } },
+        workflow: {
+          select: {
+            currentStage: true,
+            totalItems: true,
+            completedItems: true,
+          },
+        },
         items: {
           orderBy: { test: { sortOrder: 'asc' } },
           include: {
@@ -335,7 +400,11 @@ export class BillsService {
     }
     return {
       ...bill,
-      status: computePaymentStatus(bill.totalAmount, bill.payments || [], bill.status),
+      status: computePaymentStatus(
+        bill.totalAmount,
+        bill.payments || [],
+        bill.status,
+      ),
       patient: {
         ...bill.patient,
         refDoctor: bill.patient.refDoctorRef?.name || null,
@@ -350,10 +419,37 @@ export class BillsService {
     };
   }
 
-  async updateStatus(id: string, status: string) {
-    return this.prisma.bill.update({
+  /**
+   * Update the payment status with optimistic locking.
+   * Pass `expectedVersion` (the `version` the caller last read) to fail with
+   * 409 instead of silently overwriting a concurrent change. Callers that
+   * don't send a version keep the old last-write-wins behavior.
+   */
+  async updateStatus(id: string, status: string, expectedVersion?: number) {
+    // (Prisma 5 cannot filter non-unique fields in WhereUniqueInput, so we
+    // use updateMany + count and re-read the row afterwards.)
+    const result = await this.prisma.bill.updateMany({
+      where:
+        typeof expectedVersion === 'number'
+          ? { id, version: expectedVersion }
+          : { id },
+      data: { status, version: { increment: 1 } },
+    });
+
+    if (result.count === 0) {
+      const exists = await this.prisma.bill.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!exists) throw new NotFoundException(`Bill with ID ${id} not found`);
+      throw new ConflictException(
+        'This bill was just modified by someone else. Reload the bill and try again.',
+      );
+    }
+
+    return this.prisma.bill.findUnique({
       where: { id },
-      data: { status },
+      include: { patient: true, payments: true },
     });
   }
 
@@ -383,11 +479,21 @@ export class BillsService {
     }
 
     // Fetch cancellation reasons from result_status_history
-    let reasonMap = new Map<string, { reason: string; cancelledBy: string; cancelledAt: Date }>();
+    const reasonMap = new Map<
+      string,
+      { reason: string; cancelledBy: string; cancelledAt: Date }
+    >();
     try {
-      const cancellationHistory = await (this.prisma as any).resultStatusHistory.findMany({
+      const cancellationHistory = await (
+        this.prisma as any
+      ).resultStatusHistory.findMany({
         where: historyWhere,
-        select: { billItemId: true, reason: true, changedBy: true, createdAt: true },
+        select: {
+          billItemId: true,
+          reason: true,
+          changedBy: true,
+          createdAt: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
 
@@ -401,7 +507,9 @@ export class BillsService {
         }
       }
     } catch (err) {
-      this.logger.error(`Failed to fetch cancellation history: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(
+        `Failed to fetch cancellation history: ${err instanceof Error ? err.message : err}`,
+      );
       // Continue with empty reasonMap — cancelled items will still show
     }
 
@@ -447,7 +555,7 @@ export class BillsService {
       orderBy: { bill: { billedAt: 'desc' } },
     });
 
-    return cancelledItems.map(item => {
+    return cancelledItems.map((item) => {
       const cancelInfo = reasonMap.get(item.id);
       return {
         id: item.id,
@@ -461,14 +569,15 @@ export class BillsService {
         discount: item.discount,
         netAmount: item.netAmount,
         patient: item.bill.patient,
-        patientName: `${item.bill.patient.title || ''} ${item.bill.patient.firstName} ${item.bill.patient.lastName}`.trim(),
+        patientName:
+          `${item.bill.patient.title || ''} ${item.bill.patient.firstName} ${item.bill.patient.lastName}`.trim(),
         reason: cancelInfo?.reason || null,
         cancelledBy: cancelInfo?.cancelledBy || 'Unknown',
         cancelledAt: cancelInfo?.cancelledAt || null,
         // Find refund payments for this bill (negative amount = refund)
         refunds: item.bill.payments
-          .filter(p => p.paymentMode === 'Refund')
-          .map(p => ({
+          .filter((p) => p.paymentMode === 'Refund')
+          .map((p) => ({
             id: p.id,
             amount: Math.abs(p.amount),
             collectedBy: p.collectedBy,
@@ -476,7 +585,7 @@ export class BillsService {
           })),
         // Sum all refund amounts for convenience
         totalRefund: item.bill.payments
-          .filter(p => p.paymentMode === 'Refund')
+          .filter((p) => p.paymentMode === 'Refund')
           .reduce((sum, p) => sum + Math.abs(p.amount), 0),
       };
     });
@@ -485,7 +594,11 @@ export class BillsService {
   // generateNextLabNo and generateNextBillNo are now inlined inside their
   // respective $transaction blocks for atomicity (see create() and collectSample()).
 
-  async collectSample(billItemId: string, labNo?: string, collectedBy?: string) {
+  async collectSample(
+    billItemId: string,
+    labNo?: string,
+    collectedBy?: string,
+  ) {
     const billItem = await this.prisma.billItem.findUnique({
       where: { id: billItemId },
       include: { bill: true },
@@ -550,12 +663,21 @@ export class BillsService {
     });
 
     // ── Side effect: workflow update (outside transaction — uses this.prisma)
-    await this.workflow.updateWorkflow(billItem.billId, collectedBy, `Sample collected: ${billItemId}`);
+    await this.workflow.updateWorkflow(
+      billItem.billId,
+      collectedBy,
+      `Sample collected: ${billItemId}`,
+    );
 
     return collectedItem;
   }
 
-  async cancelItem(billItemId: string, reason: string, cancelledBy: string, refundAmount?: number) {
+  async cancelItem(
+    billItemId: string,
+    reason: string,
+    cancelledBy: string,
+    refundAmount?: number,
+  ) {
     const billItem = await this.prisma.billItem.findUnique({
       where: { id: billItemId },
       include: { bill: true },
@@ -619,7 +741,11 @@ export class BillsService {
     });
 
     // Update workflow after cancellation
-    await this.workflow.updateWorkflow(billItem.billId, cancelledBy, `Item cancelled: ${billItemId} - ${reason}`);
+    await this.workflow.updateWorkflow(
+      billItem.billId,
+      cancelledBy,
+      `Item cancelled: ${billItemId} - ${reason}`,
+    );
 
     return result;
   }
@@ -651,7 +777,11 @@ export class BillsService {
     });
 
     // ── Side effect: workflow update (outside transaction — uses this.prisma)
-    await this.workflow.updateWorkflow(billItem.billId, 'System', `Collection undone: ${billItemId}`);
+    await this.workflow.updateWorkflow(
+      billItem.billId,
+      'System',
+      `Collection undone: ${billItemId}`,
+    );
 
     return undoneItem;
   }
@@ -703,5 +833,4 @@ export class BillsService {
       counters: results,
     };
   }
-
 }

@@ -382,7 +382,7 @@ function CollectionDialog({
                 {stickerItem.testName} · {formatShortDate(bill.billedAt)}
               </Typography>
               <BarcodeRenderer
-                value={stickerItem.id.slice(0, 8) || bill.labNo || "N/A"}
+                value={bill.labNo || "N/A"}
                 widthPx={sticker.barcodeWidthPx ?? 160}
                 heightPx={sticker.barcodeHeightPx ?? 30}
               />
@@ -439,8 +439,9 @@ function CollectionDialog({
             </Typography>
             <Typography sx={{ fontSize: `${sticker.detailLinePt}pt`, color: '#555', lineHeight: 1.1 }}>
               {stickerItem.testName} · {formatShortDate(bill.billedAt)}
-            </Typography>              <BarcodeRenderer
-              value={stickerItem.id.slice(0, 8) || bill.labNo || 'N/A'}
+            </Typography>
+            <BarcodeRenderer
+              value={bill.labNo || "N/A"}
               widthPx={sticker.barcodeWidthPx ?? 160}
               heightPx={sticker.barcodeHeightPx ?? 30}
               sx={{ maxWidth: '100%', height: 'auto' }}

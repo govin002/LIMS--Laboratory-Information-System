@@ -59,6 +59,14 @@ export default function PrintSettingsPanel() {
     setSaved(ok);
   }, []);
 
+  /** Update a single field inside the nested reportPage settings object. */
+  const updatePageSetting = useCallback((field: string, value: number | null) => {
+    setSettings(prev => ({
+      ...prev,
+      reportPage: { ...(prev.reportPage || {}), [field]: value ?? undefined },
+    }));
+  }, []);
+
   const sectionSx = {
     mb: 2.5,
     '&:last-child': { mb: 0 },
@@ -115,6 +123,70 @@ export default function PrintSettingsPanel() {
               flexShrink: 0,
             }} />
           </Box>
+        </CardContent>
+      </Card>
+
+      {/* ── Page Margins & Header Gap ─────────────────────────── */}
+      <Card variant="outlined" sx={{ borderRadius: 2, ...sectionSx }}>
+        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+          <Typography sx={labelSx}>Page Margins & Header Gap</Typography>
+          <Typography sx={descSx}>
+            Margins control the printable area of every printed page (in mm).
+            The header gap is the blank space kept clear where the pre-printed
+            letterhead sits on physical stationery when a report is printed
+            "Without Header" (in px at 96 dpi).
+          </Typography>
+
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5, mt: 1.5 }}>
+            {([
+              ['marginYMm', 'A4 top/bottom margin (mm)', 0, 40, 0.5],
+              ['marginLeftMm', 'A4 left margin (mm)', 0, 40, 0.5],
+              ['marginRightMm', 'A4 right margin (mm)', 0, 40, 0.5],
+              ['halfMarginYMm', 'Half-page top/bottom margin (mm)', 0, 30, 0.5],
+              ['halfMarginLeftMm', 'Half-page left margin (mm)', 0, 30, 0.5],
+              ['halfMarginRightMm', 'Half-page right margin (mm)', 0, 30, 0.5],
+              ['noHeaderGapPx', 'Header gap — A4 (px)', 0, 300, 1],
+              ['noHeaderGapHalfPx', 'Header gap — half page (px)', 0, 200, 1],
+            ] as Array<[string, string, number, number, number]>).map(([field, label, min, max, step]) => (
+              <TextField
+                key={field}
+                type="number"
+                size="small"
+                label={label}
+                value={(settings.reportPage as any)?.[field] ?? ''}
+                onChange={e => {
+                  const v = e.target.value === '' ? null : Number(e.target.value);
+                  if (v === null || (Number.isFinite(v) && v >= min && v <= max)) updatePageSetting(field, v);
+                }}
+                inputProps={{ min, max, step }}
+                sx={{ '& .MuiInputBase-input': { fontSize: '0.8125rem' } }}
+              />
+            ))}
+          </Box>
+          {/* ── Signature placement (moved out of the print dialog) ── */}
+          <FormControlLabel
+            sx={{ mt: 1.5, ml: 0 }}
+            control={
+              <Switch
+                checked={settings.repeatSignatures !== false}
+                onChange={e => updateSetting('repeatSignatures', e.target.checked)}
+                size="small"
+              />
+            }
+            label={
+              <Box>
+                <Typography variant="body2" sx={{ fontSize: '0.8125rem', fontWeight: 500 }}>
+                  Repeat signatures on every page
+                </Typography>
+                <Typography variant="caption" sx={{ color: theme.palette.text.secondary, fontSize: '0.6875rem' }}>
+                  On: signature block prints at the bottom of every page. Off: last page only.
+                </Typography>
+              </Box>
+            }
+          />
+          <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', mt: 1, fontSize: '0.625rem' }}>
+            Leave a field empty to fall back to its default (A4: 10 top/bottom, 12 left, 12 right mm — half page: 8 top/bottom, 10 left, 10 right mm — gaps: 110/40 px).
+          </Typography>
         </CardContent>
       </Card>
 
