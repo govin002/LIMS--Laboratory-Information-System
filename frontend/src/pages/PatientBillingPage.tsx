@@ -331,6 +331,11 @@ function StatTile({ label, value, accent, highlight }: { label: string; value: s
 
 // ─── Main Component ────────────────────────────────────────────
 
+/** Clamp a number into [min, max]. */
+function clampNumber(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
 export function PatientBillingPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -341,6 +346,9 @@ export function PatientBillingPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [tests, setTests] = useState<LaboratoryTest[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // Synchronous re-entrancy guard: Ctrl+S / double click can call
+  // handleSubmit again before React re-renders with submitting=true.
+  const submittingRef = useRef(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -406,7 +414,8 @@ export function PatientBillingPage() {
   // ── Computed Values ──────────────────────────────────────────
 
   const subtotal = billItems.reduce((sum, item) => sum + item.netTotal, 0);
-  const globalDiscValue = parseFloat(discount) || 0;
+  // Extra discount can never be negative nor exceed the subtotal.
+  const globalDiscValue = clampNumber(parseFloat(discount) || 0, 0, Math.max(0, subtotal));
   const itemDiscounts = billItems.reduce((sum, item) => sum + item.discountAmount, 0);
   const totalDiscount = itemDiscounts + globalDiscValue;
   const computedTotal = subtotal - globalDiscValue;
@@ -503,7 +512,7 @@ export function PatientBillingPage() {
     const newSerial = billItems.length + 1;
     const qty = parseInt(quickQty) || 1;
     const price = test.price;
-    const discPct = parseFloat(quickDiscount) || 0;
+    const discPct = clampNumber(parseFloat(quickDiscount) || 0, 0, 100);
     const discAmt = (price * qty * discPct) / 100;
     setBillItems((prev) => [
       ...prev,
@@ -536,9 +545,13 @@ export function PatientBillingPage() {
         if (item.testId !== testId) return item;
         const updated = { ...item, [field]: value };
         if (['price', 'qty', 'discountPercent'].includes(field)) {
-          const p = field === 'price' ? parseFloat(value) || 0 : item.price;
-          const q = field === 'qty' ? parseInt(value) || 0 : item.qty;
-          const dp = field === 'discountPercent' ? parseFloat(value) || 0 : item.discountPercent;
+          // No negative prices, at least 1 unit, discount 0–100 %
+          const p = field === 'price' ? Math.max(0, parseFloat(value) || 0) : item.price;
+          const q = field === 'qty' ? Math.max(1, parseInt(value) || 1) : item.qty;
+          const dp = field === 'discountPercent' ? clampNumber(parseFloat(value) || 0, 0, 100) : item.discountPercent;
+          if (field === 'price') updated.price = p;
+          if (field === 'qty') updated.qty = q;
+          if (field === 'discountPercent') updated.discountPercent = dp;
           updated.discountAmount = (p * q * dp) / 100;
           updated.netTotal = p * q - updated.discountAmount;
         }
@@ -557,6 +570,7 @@ export function PatientBillingPage() {
   // ── Submit ───────────────────────────────────────────────────
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return; // a submit is already in flight
     if (!selectedPatient) {
       setErrorMsg('Please search and select a patient first');
       setPatientError(true);
@@ -566,6 +580,15 @@ export function PatientBillingPage() {
       setErrorMsg('Please add at least one test item');
       return;
     }
+    if (billItems.some((i) => i.price < 0 || i.netTotal < 0) || computedTotal < 0) {
+      setErrorMsg('Amounts cannot be negative — check prices and discounts');
+      return;
+    }
+    if ((parseFloat(discount) || 0) > subtotal) {
+      setErrorMsg('Extra discount cannot be larger than the subtotal');
+      return;
+    }
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const patientId = selectedPatient.id;
@@ -613,6 +636,7 @@ export function PatientBillingPage() {
         setErrorMsg(msg || 'Failed to create bill');
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1129,7 +1153,9 @@ export function PatientBillingPage() {
                 size="small"
                 type="number"
                 value={discount}
-                onChange={(e) => setDiscount(e.target.value)}
+                onChange={(e) => setDiscount(e.target.value.startsWith('-') ? '0' : e.target.value)}
+                error={(parseFloat(discount) || 0) > subtotal}
+                helperText={(parseFloat(discount) || 0) > subtotal ? 'More than the subtotal' : undefined}
                 onKeyDown={preventNumberScroll}
                 disabled={!selectedPatient}
                 placeholder="0"

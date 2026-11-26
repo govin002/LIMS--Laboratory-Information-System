@@ -32,6 +32,7 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import { monitoringApi, monitoringDashboardApi } from '../lib/api-settings';
 import { formatNPR } from '../lib/utils';
+import { downloadFile } from '../lib/download';
 
 interface TabPanelProps { children: React.ReactNode; value: number; index: number; }
 function TabPanel({ children, value, index }: TabPanelProps) {
@@ -82,11 +83,18 @@ export default function MonitoringPage() {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
-  const handleDashboardExport = () => {
-    const params = new URLSearchParams();
-    if (dashboardDateRange.start) params.set('startDate', dashboardDateRange.start);
-    if (dashboardDateRange.end) params.set('endDate', dashboardDateRange.end);
-    window.open(`/api/monitoring-dashboard/csv?${params.toString()}`, '_blank');
+  const handleDashboardExport = async () => {
+    const { start, end } = dashboardDateRange;
+    const suffix = start && end ? `${start}_${end}` : 'all_time';
+    try {
+      // Authenticated blob download (window.open hit the SPA, not the API)
+      await downloadFile('/monitoring-dashboard/csv', `monitoring-dashboard-${suffix}.csv`, {
+        startDate: start || undefined,
+        endDate: end || undefined,
+      });
+    } catch {
+      // the global API error toast already reports the failure
+    }
   };
 
   const thSx = { fontWeight: 700, fontSize: '0.625rem', textTransform: 'uppercase', color: theme.palette.text.secondary, bgcolor: '#F8FAFC' };

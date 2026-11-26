@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { BillsService } from './bills.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
@@ -33,7 +37,28 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
     jest.clearAllMocks();
 
     // ── Transaction mock ──
+    // $queryRaw emulates the SELECT … FOR UPDATE row locks: it answers from
+    // whatever bill item the test configured on prismaMock.billItem.findUnique.
+    const lockedItem = async () => {
+      const it = await prismaMock.billItem.findUnique();
+      return it ? { ...it, status: it.status ?? 'pending' } : null;
+    };
     mockTx = {
+      $queryRaw: jest.fn(async (strings: TemplateStringsArray) => {
+        const sql = strings.join('?');
+        const it = await lockedItem();
+        if (sql.includes('"bill_items"')) {
+          return it
+            ? [{ id: it.id, billId: it.billId, status: it.status }]
+            : [];
+        }
+        if (sql.includes('"bills"'))
+          return [{ labNo: it?.bill?.labNo ?? null }];
+        return [];
+      }),
+      testResult: {
+        count: jest.fn().mockResolvedValue(0),
+      },
       counter: {
         upsert: jest.fn().mockResolvedValue({}),
         update: jest.fn().mockResolvedValue({ value: 100001 }),
@@ -47,15 +72,23 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
       billItem: {
         update: jest.fn(),
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(async () => lockedItem()),
         findMany: jest.fn(),
+        count: jest.fn(
+          async () => ((await mockTx.billItem.findMany()) ?? []).length,
+        ),
       },
       payment: {
         create: jest.fn(),
       },
       specimen: {
         create: jest.fn(),
+        upsert: jest.fn(async (args: any) =>
+          mockTx.specimen.create({ data: args.create }),
+        ),
         findFirst: jest.fn().mockResolvedValue(null),
         deleteMany: jest.fn(),
+        updateMany: jest.fn(),
       },
       resultStatusHistory: {
         create: jest.fn(),
@@ -68,6 +101,9 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
       bill: {
         findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
+        findFirst: jest.fn((...args: any[]) =>
+          prismaMock.bill.findUnique(...args),
+        ),
         count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
       },
@@ -493,6 +529,122 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
       await expect(
         service.cancelItem('nonexistent', 'reason', 'user'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('repeated / concurrent requests', () => {
+    it('collecting an already-collected item is a no-op (no new lab number)', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-a',
+        billId: 'bill-a',
+        status: 'collected',
+        bill: { id: 'bill-a', labNo: null },
+      });
+      const result = await service.collectSample('item-a', undefined, 'Nurse');
+      expect(result.status).toBe('collected');
+      expect(mockTx.counter.update).not.toHaveBeenCalled();
+      expect(mockTx.billItem.update).not.toHaveBeenCalled();
+      expect(mockTx.specimen.create).not.toHaveBeenCalled();
+    });
+
+    it('never moves a resulted item back to collected', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-a',
+        billId: 'bill-a',
+        status: 'verified',
+        bill: { id: 'bill-a', labNo: '000001' },
+      });
+      await service.collectSample('item-a', undefined, 'Nurse');
+      expect(mockTx.billItem.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to collect a cancelled item', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-a',
+        billId: 'bill-a',
+        status: 'cancelled',
+        bill: { id: 'bill-a', labNo: null },
+      });
+      await expect(
+        service.collectSample('item-a', undefined, 'Nurse'),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('a second cancel of the same item is rejected (no double refund)', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        billId: 'bill-1',
+        status: 'cancelled',
+      });
+      await expect(
+        service.cancelItem('item-1', 'again', 'Receptionist', 500),
+      ).rejects.toThrow(ConflictException);
+      expect(mockTx.payment.create).not.toHaveBeenCalled();
+    });
+
+    it('cancelling keeps the specimen and its results (marks it rejected)', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        billId: 'bill-1',
+        status: 'dispatched',
+      });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-1',
+        status: 'cancelled',
+      });
+      await service.cancelItem('item-1', 'wrong test', 'Admin');
+      expect(mockTx.specimen.deleteMany).not.toHaveBeenCalled();
+      expect(mockTx.specimen.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { billItemId: 'item-1' },
+          data: expect.objectContaining({ status: 'REJECTED' }),
+        }),
+      );
+    });
+
+    it('undo collection is refused once results exist', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        billId: 'bill-1',
+        status: 'collected',
+      });
+      mockTx.testResult.count.mockResolvedValue(1);
+      await expect(service.undoCollection('item-1')).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockTx.specimen.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('undo collection is refused for a verified item', async () => {
+      prismaMock.billItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        billId: 'bill-1',
+        status: 'verified',
+      });
+      await expect(service.undoCollection('item-1')).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('rejects a bill whose discount exceeds the subtotal', async () => {
+      prismaMock.patient.findUnique.mockResolvedValue({ clientId: null });
+      await expect(
+        service.create({
+          patientId: 'p',
+          totalAmount: -200,
+          items: [{ testId: 't', price: 100, discount: 0, netAmount: 100 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTx.bill.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects negative item amounts', async () => {
+      await expect(
+        service.create({
+          patientId: 'p',
+          items: [{ testId: 't', price: -100, discount: 0, netAmount: -100 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

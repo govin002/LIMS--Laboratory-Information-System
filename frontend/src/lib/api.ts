@@ -216,8 +216,27 @@ export async function getBills(page = 1, limit = 50, light = true, patientId?: s
   if (startDate) params.startDate = startDate;
   if (endDate) params.endDate = endDate;
   if (clientId) params.clientId = clientId;
-  const { data } = await api.get('/bills', { params });
-  return data;
+  const res = await api.get('/bills', { params });
+  warnIfTruncated(res.headers?.['x-total-count'], res.data, page, limit);
+  return res.data;
+}
+
+// Worklists (Sample Collection, Result Entry) fetch the first 200 bills only.
+// The server reports the real total in X-Total-Count; tell the user when rows
+// were cut off instead of letting pending samples silently disappear.
+let lastTruncationWarning = { key: '', at: 0 };
+function warnIfTruncated(totalHeader: unknown, data: unknown, page: number, limit: number) {
+  const total = Number(totalHeader);
+  if (!Array.isArray(data) || !Number.isFinite(total)) return;
+  const shownUpTo = (page - 1) * limit + data.length;
+  if (total <= shownUpTo) return;
+  const key = `${page}:${limit}:${total}`;
+  const now = Date.now();
+  if (key === lastTruncationWarning.key && now - lastTruncationWarning.at < 60_000) return;
+  lastTruncationWarning = { key, at: now };
+  emitApiError({
+    message: `Showing ${shownUpTo} of ${total} bills — narrow the date range to see the rest.`,
+  });
 }
 
 export async function getBill(id: string) {

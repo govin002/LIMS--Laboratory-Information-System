@@ -48,6 +48,7 @@ import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import NepaliDatePicker from '../components/NepaliDatePicker';
 import { getPatients, searchPatients, getBills, getBill, getPatient, registerBillPrint } from '../lib/api';
+import { emitApiError } from '../lib/api-error-events';
 import { siteApi, clientApi } from '../lib/api-settings';
 import { formatShortDate, getPatientName, getInitials, bsToAdDate, adToBsDate } from '../lib/utils';
 import type { Patient, Bill } from '../types';
@@ -57,6 +58,8 @@ import { InvoicePreview, InvoiceWidthPicker, InvoicePrintArea, type InvoiceWidth
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 350;
+/** Server-side cap of /patients/search (patients.service.ts `take: 20`). */
+const SEARCH_RESULT_CAP = 20;
 
 // ─── Types ─────────────────────────────────────────────────────────
 
@@ -449,6 +452,11 @@ export function PatientListPage() {
       setPatients(patientArray);
       setPagination({ page: 1, total: patientArray.length, loading: false });
       setError('');
+      // /patients/search returns at most SEARCH_RESULT_CAP rows and no total:
+      // say so instead of silently hiding further matches.
+      if (patientArray.length >= SEARCH_RESULT_CAP) {
+        emitApiError({ message: `Showing the first ${SEARCH_RESULT_CAP} matches — refine the search to find others.` });
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Search failed — try again');
     } finally {

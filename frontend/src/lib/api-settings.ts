@@ -96,8 +96,6 @@ export const rbacApi = {
     api.put(`/rbac/roles/${roleId}/permissions`, { permissionIds }),
   assignUserRoles: (userId: string, roleIds: string[]) =>
     api.put(`/rbac/users/${userId}/roles`, { roleIds }),
-  assignUserRoles: (userId: string, roleIds: string[]) =>
-    api.put(`/rbac/users/${userId}/roles`, { roleIds }),
 };
 
 // ─── Audit Logs ─────────────────────────────────────────────

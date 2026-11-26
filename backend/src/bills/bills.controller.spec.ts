@@ -7,6 +7,7 @@ const mockBillsService = {
     return { id: 'test-id', ...dto };
   }),
   findAll: jest.fn(() => []),
+  countAll: jest.fn(() => 0),
   findOne: jest.fn((id) => ({ id })),
   updateStatus: jest.fn((id, status) => ({ id, status })),
   collectSample: jest.fn((itemId) => ({ id: itemId, status: 'collected' })),
@@ -39,6 +40,23 @@ describe('BillsController', () => {
   it('findAll should return an array', async () => {
     expect(await controller.findAll()).toEqual([]);
     expect(service.findAll).toHaveBeenCalled();
+  });
+
+  it('findAll exposes the total in X-Total-Count (body stays an array)', async () => {
+    mockBillsService.countAll.mockReturnValueOnce(250);
+    const res = { setHeader: jest.fn() } as any;
+    const body = await controller.findAll(
+      '1',
+      '200',
+      'true',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      res,
+    );
+    expect(Array.isArray(body)).toBe(true);
+    expect(res.setHeader).toHaveBeenCalledWith('X-Total-Count', '250');
   });
 
   it('findOne should return a bill', async () => {

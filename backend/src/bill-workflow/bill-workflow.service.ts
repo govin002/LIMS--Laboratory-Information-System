@@ -68,57 +68,69 @@ export class BillWorkflowService {
     changedBy?: string,
     reason?: string,
   ): Promise<void> {
-    const items = await this.prisma.billItem.findMany({
-      where: { billId },
-      select: { status: true },
-    });
+    // Runs after the caller's main transaction has committed. It must never
+    // turn a successful save into a 500, so failures are logged, not thrown.
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Serialise workflow recomputation per bill: concurrent saves on
+        // different items of the same bill used to race on find-then-create
+        // (P2002 on billId) and could write a stale stage.
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "bills" WHERE "id" = ${billId} FOR UPDATE`;
+        if (locked.length === 0) return;
 
-    const { stage, totalItems, completedItems } = this.computeStage(items);
-    const now = new Date();
+        const items = await tx.billItem.findMany({
+          where: { billId },
+          select: { status: true },
+        });
+        const { stage, totalItems, completedItems } = this.computeStage(items);
+        const now = new Date();
+        const stageTimestamps: Record<string, Date> = {
+          [this.stageToTimestampField(stage)]: now,
+        };
 
-    // Build timestamp update — only set if transitioning INTO that stage
-    const stageTimestamps: Record<string, Date> = {};
-    stageTimestamps[this.stageToTimestampField(stage)] = now;
+        const existing = await tx.billWorkflow.findUnique({
+          where: { billId },
+        });
+        const prevStage = existing?.currentStage ?? null;
 
-    // Fetch existing workflow
-    const existing = await this.prisma.billWorkflow.findUnique({
-      where: { billId },
-    });
+        const workflow = await tx.billWorkflow.upsert({
+          where: { billId },
+          create: {
+            billId,
+            currentStage: stage,
+            totalItems,
+            completedItems,
+            billedAt: now,
+            ...stageTimestamps,
+          },
+          update: {
+            currentStage: stage,
+            totalItems,
+            completedItems,
+            // Only set the timestamp when transitioning into this stage
+            ...(prevStage !== stage ? stageTimestamps : {}),
+          },
+        });
 
-    if (!existing) {
-      // Create new workflow record
-      await this.prisma.billWorkflow.create({
-        data: {
-          billId,
-          currentStage: stage,
-          totalItems,
-          completedItems,
-          billedAt: now,
-          ...stageTimestamps,
-        },
+        // Log history only when the stage actually changes
+        if (prevStage !== stage) {
+          await tx.billWorkflowHistory.create({
+            data: {
+              workflowId: workflow.id,
+              fromStage: prevStage,
+              toStage: stage,
+              changedBy: changedBy || null,
+              reason: reason || null,
+            },
+          });
+        }
       });
-
-      await this.addHistory(billId, null, stage, changedBy, reason);
-      return;
-    }
-
-    const prevStage = existing.currentStage;
-
-    // Update existing workflow
-    await this.prisma.billWorkflow.update({
-      where: { billId },
-      data: {
-        currentStage: stage,
-        totalItems,
-        completedItems,
-        // Only set the timestamp if transitioning to this stage (not staying)
-        ...(prevStage !== stage ? stageTimestamps : {}),
-      },
-    });
-
-    // Log history only when the stage actually changes
-    if (prevStage !== stage) {
-      await this.addHistory(billId, prevStage, stage, changedBy, reason);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(
+        `Workflow update failed for bill ${billId}: ${message}`,
+      );
     }
   }
 
@@ -186,31 +198,5 @@ export class BillWorkflowService {
       CANCELLED: 'cancelledAt',
     };
     return map[stage] || 'billedAt';
-  }
-
-  /**
-   * Adds a history entry for a workflow stage change.
-   */
-  private async addHistory(
-    billId: string,
-    fromStage: string | null,
-    toStage: string,
-    changedBy?: string,
-    reason?: string,
-  ): Promise<void> {
-    const workflow = await this.prisma.billWorkflow.findUnique({
-      where: { billId },
-    });
-    if (!workflow) return;
-
-    await this.prisma.billWorkflowHistory.create({
-      data: {
-        workflowId: workflow.id,
-        fromStage,
-        toStage,
-        changedBy: changedBy || null,
-        reason: reason || null,
-      },
-    });
   }
 }

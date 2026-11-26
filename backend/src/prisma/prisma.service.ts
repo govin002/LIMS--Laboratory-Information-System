@@ -7,12 +7,23 @@ export class PrismaService extends PrismaClient {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    // Append pool config to DATABASE_URL: start with 1 connection, grow up to 100 on demand.
-    // This prevents opening all default pool connections (~9-13) at once on startup.
+    // Pool size must leave headroom below PostgreSQL's max_connections (100 by
+    // default) for other app instances, migrations, the bootstrap client and
+    // psql sessions. Explicit settings in DATABASE_URL always win; otherwise
+    // use DB_POOL_SIZE (default 20) and wait at most 10 s for a free slot
+    // under load instead of failing immediately.
     const dbUrl = process.env.DATABASE_URL || '';
-    const poolUrl = dbUrl.includes('connection_limit')
-      ? dbUrl
-      : `${dbUrl}${dbUrl.includes('?') ? '&' : '?'}connection_limit=100`;
+    const poolSize = Math.max(
+      1,
+      parseInt(process.env.DB_POOL_SIZE || '20', 10) || 20,
+    );
+    const extra: string[] = [];
+    if (!dbUrl.includes('connection_limit'))
+      extra.push(`connection_limit=${poolSize}`);
+    if (!dbUrl.includes('pool_timeout')) extra.push('pool_timeout=10');
+    const poolUrl = extra.length
+      ? `${dbUrl}${dbUrl.includes('?') ? '&' : '?'}${extra.join('&')}`
+      : dbUrl;
 
     super({
       datasources: { db: { url: poolUrl } },

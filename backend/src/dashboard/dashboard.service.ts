@@ -147,6 +147,7 @@ export class DashboardService {
       // Bills/visits within the active range (defaults to today)
       this.prisma.bill.count({
         where: {
+          deletedAt: null,
           billedAt: { gte: todayStart, lte: todayEnd },
         },
       }),
@@ -224,8 +225,8 @@ export class DashboardService {
       this.prisma.bill.aggregate({
         _sum: { totalAmount: true },
         where: dateFilter(start, end)
-          ? { billedAt: dateFilter(start, end) }
-          : undefined,
+          ? { deletedAt: null, billedAt: dateFilter(start, end) }
+          : { deletedAt: null },
       }),
       // Total bills
       this.prisma.bill.count({
@@ -236,6 +237,7 @@ export class DashboardService {
       // Paid bills count
       this.prisma.bill.count({
         where: {
+          deletedAt: null,
           status: { in: ['PAID', 'paid', 'completed'] },
           ...(dateFilter(start, end)
             ? { billedAt: dateFilter(start, end) }
@@ -245,6 +247,7 @@ export class DashboardService {
       // Unpaid bills count
       this.prisma.bill.count({
         where: {
+          deletedAt: null,
           status: { in: ['UNPAID', 'unpaid', 'pending'] },
           ...(dateFilter(start, end)
             ? { billedAt: dateFilter(start, end) }
@@ -453,7 +456,7 @@ export class DashboardService {
 
     // Fetch bills
     const bills = await this.prisma.bill.findMany({
-      where: { billedAt: dateFilter(start, end) },
+      where: { deletedAt: null, billedAt: dateFilter(start, end) },
       select: { totalAmount: true, billedAt: true },
       orderBy: { billedAt: 'asc' },
     });
@@ -560,10 +563,10 @@ export class DashboardService {
       }),
       this.prisma.bill.aggregate({
         _sum: { totalAmount: true },
-        where: { billedAt: dateFilter(start, end) },
+        where: { deletedAt: null, billedAt: dateFilter(start, end) },
       }),
       this.prisma.bill.count({
-        where: { billedAt: dateFilter(start, end) },
+        where: { deletedAt: null, billedAt: dateFilter(start, end) },
       }),
     ]);
 

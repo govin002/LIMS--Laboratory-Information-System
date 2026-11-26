@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ApiIntegrationService } from './api-integration.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { TestResultStatus } from '../results/workflow-state-machine';
 
 /**
  * Cron-based auto-sync for the API Integration module.
@@ -20,6 +21,16 @@ export class ApiIntegrationScheduler {
   /** Track last run times (epoch ms) per integration key */
   private lastRunAt = new Map<string, number>();
 
+  /**
+   * Watermark for the result sync. Starts at process start, NOT epoch 0:
+   * otherwise the first tick after every restart (and the first one after the
+   * status-casing fix) would re-send every result ever dispatched.
+   */
+  private resultWatermark = new Date();
+
+  /** Keys whose sync is currently running — prevents overlapping ticks. */
+  private inFlight = new Set<string>();
+
   constructor(
     private readonly apiService: ApiIntegrationService,
     private readonly prisma: PrismaService,
@@ -30,7 +41,10 @@ export class ApiIntegrationScheduler {
   @Interval(30_000)
   async autoSyncTick() {
     try {
-      await Promise.all([this.syncResultsIfDue(), this.syncWorkOrdersIfDue()]);
+      await Promise.all([
+        this.runExclusive('result', () => this.syncResultsIfDue()),
+        this.runExclusive('workOrder', () => this.syncWorkOrdersIfDue()),
+      ]);
     } catch (err: any) {
       this.logger.error(`Auto-sync tick error: ${err.message}`, err.stack);
     }
@@ -52,14 +66,18 @@ export class ApiIntegrationScheduler {
     }
 
     this.logger.log('Auto-sync: checking for dispatched results…');
-    const lastRun = this.lastRunAt.get('result') || 0;
+    const since = this.resultWatermark;
+    // Taken BEFORE the query, so rows written while we query/send are picked
+    // up by the next run instead of falling between two watermarks.
+    const runStartedAt = new Date();
 
     try {
-      // Find bill items that transitioned to DISPATCHED after the last run
+      // Find bill items that transitioned to dispatched after the last run.
+      // Statuses are stored lower-case ('dispatched'); accept legacy casing.
       const historyEntries = await this.prisma.resultStatusHistory.findMany({
         where: {
-          toStatus: 'DISPATCHED',
-          createdAt: { gt: new Date(lastRun) },
+          toStatus: { in: [TestResultStatus.DISPATCHED, 'DISPATCHED'] },
+          createdAt: { gt: since },
         },
         select: { billItemId: true },
         distinct: ['billItemId'],
@@ -68,6 +86,7 @@ export class ApiIntegrationScheduler {
       const billItemIds = [...new Set(historyEntries.map((h) => h.billItemId))];
       if (billItemIds.length === 0) {
         this.logger.log('Auto-sync (results): no new dispatched items found');
+        this.resultWatermark = runStartedAt;
         this.lastRunAt.set('result', Date.now());
         return;
       }
@@ -76,12 +95,30 @@ export class ApiIntegrationScheduler {
         `Auto-sync (results): sending ${billItemIds.length} dispatched item(s)`,
       );
       const result = await this.apiService.sendResults(billItemIds);
+      // Advance only after a successful send; a failed run is retried.
+      this.resultWatermark = runStartedAt;
       this.logger.log(`Auto-sync (results): done — ${JSON.stringify(result)}`);
     } catch (err: any) {
       this.logger.error(`Auto-sync (results) failed: ${err.message}`);
     }
 
     this.lastRunAt.set('result', Date.now());
+  }
+
+  /** Skip a tick if the previous run of the same key is still going. */
+  private async runExclusive(key: string, fn: () => Promise<void>) {
+    if (this.inFlight.has(key)) {
+      this.logger.debug(
+        `Auto-sync (${key}): previous run still in progress, skipping`,
+      );
+      return;
+    }
+    this.inFlight.add(key);
+    try {
+      await fn();
+    } finally {
+      this.inFlight.delete(key);
+    }
   }
 
   // ── Work Order API sync ───────────────────────────────────────

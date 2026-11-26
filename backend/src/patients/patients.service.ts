@@ -24,30 +24,34 @@ export class PatientsService {
     private prisma: PrismaService,
     private auditLog: AuditLogsService,
   ) {}
-  async generateNextPatientId() {
+  /**
+   * Atomically reserve the next patient ID ('YY' + 6 digits).
+   *
+   * Uses a single INSERT ... ON CONFLICT DO UPDATE on the counters table, so
+   * concurrent registrations always get distinct numbers (row-level lock on
+   * the counter row). On first use in a year the counter is seeded from the
+   * highest existing ID for that year, so it continues the old MAX+1 series.
+   */
+  async generateNextPatientId(
+    client: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma,
+  ): Promise<string> {
     const yearPrefix = new Date().getFullYear().toString().slice(-2);
-    const latestPatient = await this.prisma.patient.findFirst({
-      where: {
-        patientId: {
-          startsWith: yearPrefix,
-        },
-      },
-      orderBy: {
-        patientId: 'desc',
-      },
-    });
-
-    if (!latestPatient) {
-      return `${yearPrefix}100001`;
-    }
-
-    const currentIdStr = latestPatient.patientId || '';
-    const numericPart = currentIdStr.slice(yearPrefix.length) || '100000';
-    const latestId = parseInt(numericPart, 10);
-    const nextId = (isNaN(latestId) ? 100000 : latestId + 1)
-      .toString()
-      .padStart(6, '0');
-    return `${yearPrefix}${nextId}`;
+    const counterId = `patient_${yearPrefix}`;
+    const pattern = `^${yearPrefix}[0-9]{6}$`;
+    const rows = await client.$queryRaw<{ value: number }[]>`
+      INSERT INTO "counters" ("id", "value")
+      VALUES (
+        ${counterId},
+        COALESCE(
+          (SELECT MAX(substring("patientId" FROM 3)::int)
+             FROM "patients" WHERE "patientId" ~ ${pattern}),
+          100000
+        ) + 1
+      )
+      ON CONFLICT ("id") DO UPDATE SET "value" = "counters"."value" + 1
+      RETURNING "value"`;
+    const next = Number(rows[0].value);
+    return `${yearPrefix}${next.toString().padStart(6, '0')}`;
   }
 
   async create(data: PatientInputData) {
@@ -56,10 +60,18 @@ export class PatientsService {
       refDoctor,
       _userId,
       _ip,
-      id,
+      // Never trust client-controlled identity / bookkeeping fields on create.
+      id: _ignoredId,
+      version: _ignoredVersion,
       refDoctorId: initialRefDoctorId,
       ...restData
     } = data;
+    void _ignoredId;
+    void _ignoredVersion;
+    const unsafe = restData as Record<string, unknown>;
+    delete unsafe.createdAt;
+    delete unsafe.updatedAt;
+
     let refDoctorId = initialRefDoctorId || undefined;
     if (refDoctor && !refDoctorId) {
       const doctor = await this.prisma.doctor.findFirst({
@@ -73,27 +85,26 @@ export class PatientsService {
       delete restData.dobBS;
     }
 
-    let retries = 3;
-    let currentPatientId = restData.patientId;
-    while (retries > 0) {
+    const requestedPatientId = restData.patientId || undefined;
+    // Always INSERT (never upsert): an upsert on a colliding ID would silently
+    // overwrite another patient's demographics. Updates go through PATCH.
+    // A generated ID can only collide if someone created that exact ID by
+    // hand, so a couple of retries with a fresh counter value is enough.
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const patientId =
+        requestedPatientId ?? (await this.generateNextPatientId());
       try {
-        if (!currentPatientId) {
-          currentPatientId = await this.generateNextPatientId();
-        }
-        const patient = await this.prisma.patient.upsert({
-          where: { patientId: currentPatientId },
-          update: { ...restData, refDoctorId } as Prisma.PatientUpdateInput,
-          create: {
+        const patient = await this.prisma.patient.create({
+          data: {
             ...restData,
-            patientId: currentPatientId,
+            patientId,
             refDoctorId,
-          } as Prisma.PatientCreateInput,
+          } as Prisma.PatientUncheckedCreateInput,
         });
-        // Log activity
         await this.auditLog
           .log(
             _userId || 'system',
-            id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
+            'PATIENT_CREATED',
             'patient',
             patient.id,
             {
@@ -105,28 +116,21 @@ export class PatientsService {
           .catch(() => {});
         return patient;
       } catch (err: unknown) {
-        // P2002 is Prisma error for unique constraint violation
-        if (
+        const isUniqueViolation =
           typeof err === 'object' &&
           err !== null &&
-          'code' in err &&
-          (err as { code?: string }).code === 'P2002' &&
-          !id
-        ) {
-          retries--;
-          if (retries === 0) {
-            throw new Error(
-              'Failed to create patient after multiple retries (patient ID collision)',
-            );
-          }
-          currentPatientId = undefined;
-          continue;
+          (err as { code?: string }).code === 'P2002';
+        if (!isUniqueViolation) throw err;
+        if (requestedPatientId) {
+          throw new ConflictException(
+            `Patient ID ${requestedPatientId} already exists`,
+          );
         }
-        throw new Error(String(err));
+        // generated ID taken by a manually-entered one: draw the next number
       }
     }
-    throw new Error(
-      'Failed to create patient after multiple retries (patient ID collision)',
+    throw new ConflictException(
+      'Could not allocate a unique patient ID, please retry',
     );
   }
 
@@ -311,6 +315,12 @@ export class PatientsService {
       version,
       ...restData
     } = data;
+    // Identity / bookkeeping columns are never client-writable.
+    const unsafe = restData as Record<string, unknown>;
+    delete unsafe.id;
+    delete unsafe.patientId;
+    delete unsafe.createdAt;
+    delete unsafe.updatedAt;
     // Ensure dobBS is stored if provided
     if (restData.dobBS === '') {
       delete restData.dobBS;

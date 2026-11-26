@@ -16,11 +16,9 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 //      serialized section. Verifies every bill gets a UNIQUE,
 //      gap-free bill number.
 //
-//   2. Patients: read-then-use ID generation races. All 20 callers
-//      read the same "latest" patient ID before any insert lands;
-//      `upsert` rejects duplicates with P2002 and the service must
-//      regenerate via its retry loop. Verifies all 20 patients end up
-//      with unique patient IDs and no call throws.
+//   2. Patients: IDs come from an atomic counter (INSERT … ON CONFLICT
+//      DO UPDATE … RETURNING) and are inserted with create(), never
+//      upsert, so a collision can never overwrite another patient.
 //
 //   3. Optimistic locking: stale `version` → 409 Conflict; matching
 //      version → success + version bump; no version → legacy behavior.
@@ -145,107 +143,139 @@ describe('Concurrency — 20 parallel registrations and billings', () => {
   });
 
   // ─────────────────────────────────────────────────────────────
-  // 2. Patients — P2002 race + retry loop
+  // 2. Patients — atomic counter, never upsert
   // ─────────────────────────────────────────────────────────────
   describe('PatientsService.create() × 20 parallel (ID race)', () => {
-    it('recovers from ID collisions and assigns 20 unique patient IDs', async () => {
-      // In-memory patient store keyed by patientId
-      const store = new Map<string, { patientId: string; name: string }>();
-
+    /**
+     * Emulates PostgreSQL: the counter upsert (INSERT … ON CONFLICT DO UPDATE
+     * … RETURNING) is atomic per row, and patients.patientId is UNIQUE so a
+     * duplicate INSERT fails with P2002 instead of overwriting.
+     */
+    function makePrisma(
+      seed: Map<string, { patientId: string; firstName: string }>,
+    ) {
+      let counter: number | null = null;
       const prismaMock = {
-        // generateNextPatientId(): read current max (un-serialized — this is the race)
+        $queryRaw: jest.fn(async () => {
+          await new Promise((r) =>
+            setTimeout(r, Math.floor(Math.random() * 5)),
+          );
+          if (counter === null) {
+            const yy = new Date().getFullYear().toString().slice(-2);
+            const nums = [...seed.keys()]
+              .filter((k) => new RegExp(`^${yy}\\d{6}$`).test(k))
+              .map((k) => parseInt(k.slice(2), 10));
+            counter = (nums.length ? Math.max(...nums) : 100000) + 1;
+          } else {
+            counter += 1;
+          }
+          return [{ value: counter }];
+        }),
         patient: {
-          findFirst: jest.fn(async () => {
-            const ids = [...store.keys()].sort();
-            const latest = ids[ids.length - 1];
-            return latest ? { patientId: latest } : null;
-          }),
-          // Simulate the race window: two callers computed the same ID from
-          // the same snapshot; the second INSERT hits the unique index.
-          // (The service's upsert would otherwise merge rows — the retry
-          // loop around P2002 is the documented safety net.)
-          upsert: jest.fn(async ({ where: { patientId }, create }: any) => {
-            if (store.has(patientId)) throw p2002();
-            const row = {
-              patientId,
-              name: `${create.firstName} ${create.lastName}`,
-              id: `row-${patientId}`,
-            };
-            store.set(patientId, row);
+          create: jest.fn(async ({ data }: any) => {
+            if (seed.has(data.patientId)) throw p2002();
+            const row = { ...data, id: `row-${data.patientId}` };
+            seed.set(data.patientId, row);
             return row;
           }),
+          upsert: jest.fn(),
         },
-      } as unknown as PrismaService;
+        doctor: { findFirst: jest.fn() },
+      };
+      return prismaMock as unknown as PrismaService & typeof prismaMock;
+    }
 
+    it('assigns 20 unique patient IDs to 20 simultaneous registrations', async () => {
+      const store = new Map<string, { patientId: string; firstName: string }>();
+      const prismaMock = makePrisma(store);
       const service = new PatientsService(prismaMock, auditLogMock);
 
-      // All 20 register simultaneously with slight jitter — everyone reads
-      // the same "max" snapshot before any insert lands (the race), but
-      // retries resolve at slightly different times like real clicks.
       const results = await Promise.all(
         Array.from({ length: N }, (_, i) =>
-          (async () => {
-            await new Promise((r) =>
-              setTimeout(r, Math.floor(Math.random() * 15)),
-            );
-            return service.create({
-              firstName: `First${i}`,
-              lastName: `Last${i}`,
-              age: 30,
-              sex: 'M',
-              mobile: '9800000000',
-              _userId: `user-${i}`,
-            } as any);
-          })(),
+          service.create({
+            firstName: `First${i}`,
+            lastName: `Last${i}`,
+            age: 30,
+            sex: 'M',
+            mobile: '9800000000',
+          } as any),
         ),
       );
 
-      const patientIds = results.map((r) => r.patientId);
-      expect(patientIds).toHaveLength(N);
-      // The critical assertion: no two patients share an ID
-      expect(new Set(patientIds).size).toBe(N);
-      // All follow the yy + 6-digit format
-      for (const id of patientIds) {
-        expect(id).toMatch(/^\d{2}\d{6}$/);
-      }
-      // Retries actually happened (collision path was exercised)
-      expect(
-        (prismaMock.patient.upsert as jest.Mock).mock.calls.length,
-      ).toBeGreaterThanOrEqual(N);
+      const ids = results.map((r) => r.patientId);
+      expect(new Set(ids).size).toBe(N);
+      for (const id of ids) expect(id).toMatch(/^\d{2}\d{6}$/);
+      // never upsert: an upsert on a colliding ID overwrote another patient
+      expect(prismaMock.patient.upsert).not.toHaveBeenCalled();
+      expect(store.size).toBe(N);
     });
 
-    it('throws after exhausting retries when collisions persist', async () => {
-      // Store pre-seeded so every generated ID collides forever
-      const store = new Map<string, unknown>([
-        ['26100001', { patientId: '26100001' }],
-        ['26100002', { patientId: '26100002' }],
-        ['26100003', { patientId: '26100003' }],
-        ['26100004', { patientId: '26100004' }],
+    it('continues the existing MAX+1 series on first use of the counter', async () => {
+      const yy = new Date().getFullYear().toString().slice(-2);
+      const store = new Map([
+        [`${yy}100041`, { patientId: `${yy}100041`, firstName: 'Old' }],
       ]);
+      const service = new PatientsService(makePrisma(store), auditLogMock);
+      const p = await service.create({
+        firstName: 'A',
+        lastName: 'B',
+        age: 1,
+        sex: 'F',
+        mobile: '1',
+      } as any);
+      expect(p.patientId).toBe(`${yy}100042`);
+    });
 
-      const prismaMock = {
-        patient: {
-          findFirst: jest.fn(async () => {
-            const ids = [...store.keys()].sort();
-            return { patientId: ids[ids.length - 1] };
-          }),
-          upsert: jest.fn(async ({ where: { patientId } }: any) => {
-            if (store.has(patientId)) throw p2002();
-            return { patientId };
-          }),
+    it('skips a generated ID that was already taken manually (retry)', async () => {
+      const yy = new Date().getFullYear().toString().slice(-2);
+      const store = new Map([
+        [`${yy}100001`, { patientId: `${yy}100001`, firstName: 'X' }],
+      ]);
+      const prismaMock = makePrisma(new Map());
+      // counter seeded from an empty table -> first draw collides with store
+      (prismaMock.patient.create as jest.Mock).mockImplementation(
+        async ({ data }: any) => {
+          if (store.has(data.patientId)) throw p2002();
+          store.set(data.patientId, data);
+          return data;
         },
-      } as unknown as PrismaService;
-
+      );
       const service = new PatientsService(prismaMock, auditLogMock);
+      const p = await service.create({
+        firstName: 'A',
+        lastName: 'B',
+        age: 1,
+        sex: 'F',
+        mobile: '1',
+      } as any);
+      expect(p.patientId).toBe(`${yy}100002`);
+      expect(store.get(`${yy}100001`)).toMatchObject({ firstName: 'X' });
+    });
 
-      // The only "free" IDs would be > 26100004 — but findFirst keeps
-      // reporting 26100004 as max, so retries generate the same free ID
-      // that a mock competitor immediately takes. Force permanent collision
-      // by making upsert reject even new IDs:
-      (prismaMock.patient.upsert as jest.Mock).mockImplementation(async () => {
+    it('rejects (409) instead of overwriting when a supplied patientId exists', async () => {
+      const store = new Map([
+        ['26999999', { patientId: '26999999', firstName: 'Original' }],
+      ]);
+      const service = new PatientsService(makePrisma(store), auditLogMock);
+      await expect(
+        service.create({
+          patientId: '26999999',
+          firstName: 'Intruder',
+          lastName: 'B',
+          age: 1,
+          sex: 'F',
+          mobile: '1',
+        } as any),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(store.get('26999999')).toMatchObject({ firstName: 'Original' });
+    });
+
+    it('gives up with 409 when every generated ID keeps colliding', async () => {
+      const prismaMock = makePrisma(new Map());
+      (prismaMock.patient.create as jest.Mock).mockImplementation(async () => {
         throw p2002();
       });
-
+      const service = new PatientsService(prismaMock, auditLogMock);
       await expect(
         service.create({
           firstName: 'A',
@@ -254,7 +284,7 @@ describe('Concurrency — 20 parallel registrations and billings', () => {
           sex: 'F',
           mobile: '1',
         } as any),
-      ).rejects.toThrow('patient ID collision');
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 

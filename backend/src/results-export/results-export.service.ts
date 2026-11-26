@@ -18,50 +18,67 @@ export class ResultsExportService implements OnModuleInit {
   private async ensureViewExists() {
     try {
       // Drop any pre-existing object (table or view) with this name
-      await this.prisma.$executeRawUnsafe(`DO $$ BEGIN
-        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind = 'v') THEN
-          DROP VIEW lab_result_export;
-        ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind IN ('r','p')) THEN
-          DROP TABLE lab_result_export;
-        END IF;
-      END $$`);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE OR REPLACE VIEW lab_result_export AS
-        SELECT
-          p.id AS patient_id,
-          p."patientId" AS patient_code,
-          CONCAT_WS(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
-          p.age, p."ageUnit" AS age_unit, p.sex,
-          p.mobile AS patient_mobile, p.address AS patient_address,
-          b.id AS bill_id, b."billNo" AS bill_no, b."labNo" AS lab_no, b."billedAt" AS billed_at,
-          bi.id AS bill_item_id, lt.code AS test_code, lt.name AS test_name,
-          d.name AS department_name,
-          s.id AS specimen_id, s.barcode AS specimen_barcode,
-          s."specimenType" AS specimen_type, s."collectedAt" AS collected_at,
-          s."receivedAt" AS received_at,
-          tr.id AS test_result_id, tr.status AS result_status,
-          tr."performedBy" AS performed_by, tr."verifiedBy" AS verified_by,
-          tr."verifiedAt" AS verified_at, tr."authorizedBy" AS authorized_by,
-          tr."authorizedAt" AS authorized_at, tr."dispatchedBy" AS dispatched_by,
-          tr."dispatchedAt" AS dispatched_at, tr.remarks AS result_remarks,
-          tr."isRetest" AS is_retest, tr."parentResultId" AS parent_result_id,
-          tr."createdAt" AS result_created_at,
-          tpr.id AS parameter_result_id, tp.name AS parameter_name,
-          tp.code AS analyte_code, tpr.value AS parameter_value,
-          tpr."isAbnormal" AS is_abnormal, tpr.remarks AS parameter_remarks,
-          tp."referenceRange" AS reference_range, tu.name AS unit_name
-        FROM test_results tr
-        JOIN specimens s ON s.id = tr."specimenId"
-        JOIN bill_items bi ON bi.id = s."billItemId"
-        JOIN bills b ON b.id = bi."billId"
-        JOIN patients p ON p.id = b."patientId"
-        JOIN laboratory_tests lt ON lt.id = bi."testId"
-        LEFT JOIN departments d ON d.id = lt."departmentId"
-        LEFT JOIN test_parameter_results tpr ON tpr."testResultId" = tr.id
-        LEFT JOIN test_parameters tp ON tp.id = tpr."parameterId"
-        LEFT JOIN test_units tu ON tu.id = tp."unitId"
-        WHERE tr.status = 'DISPATCHED' AND tr."isRetest" = false
-      `);
+      // DROP + CREATE run in ONE transaction under a cluster-wide advisory
+      // lock: concurrent readers never see the view missing, and several
+      // app instances booting at once do not race each other.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `DO $$ BEGIN PERFORM pg_advisory_xact_lock(hashtext('lims_view_ddl')); END $$`,
+        );
+        await tx.$executeRawUnsafe(`DO $$ BEGIN
+          IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind = 'v') THEN
+            DROP VIEW lab_result_export;
+          ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'lab_result_export' AND relkind IN ('r','p')) THEN
+            DROP TABLE lab_result_export;
+          END IF;
+        END $$`);
+        await tx.$executeRawUnsafe(`
+          CREATE OR REPLACE VIEW lab_result_export AS
+          SELECT
+            p.id AS patient_id,
+            p."patientId" AS patient_code,
+            CONCAT_WS(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
+            p.age, p."ageUnit" AS age_unit, p.sex,
+            p.mobile AS patient_mobile, p.address AS patient_address,
+            b.id AS bill_id, b."billNo" AS bill_no, b."labNo" AS lab_no, b."billedAt" AS billed_at,
+            bi.id AS bill_item_id, lt.code AS test_code, lt.name AS test_name,
+            d.name AS department_name,
+            s.id AS specimen_id, s.barcode AS specimen_barcode,
+            s."specimenType" AS specimen_type, s."collectedAt" AS collected_at,
+            s."receivedAt" AS received_at,
+            tr.id AS test_result_id, tr.status AS result_status,
+            tr."performedBy" AS performed_by, tr."verifiedBy" AS verified_by,
+            tr."verifiedAt" AS verified_at, tr."authorizedBy" AS authorized_by,
+            tr."authorizedAt" AS authorized_at, tr."dispatchedBy" AS dispatched_by,
+            tr."dispatchedAt" AS dispatched_at, tr.remarks AS result_remarks,
+            tr."isRetest" AS is_retest, tr."parentResultId" AS parent_result_id,
+            tr."createdAt" AS result_created_at,
+            tpr.id AS parameter_result_id, tp.name AS parameter_name,
+            tp.code AS analyte_code, tpr.value AS parameter_value,
+            tpr."isAbnormal" AS is_abnormal, tpr.remarks AS parameter_remarks,
+            tp."referenceRange" AS reference_range, tu.name AS unit_name
+          FROM test_results tr
+          JOIN specimens s ON s.id = tr."specimenId"
+          JOIN bill_items bi ON bi.id = s."billItemId"
+          JOIN bills b ON b.id = bi."billId"
+          JOIN patients p ON p.id = b."patientId"
+          JOIN laboratory_tests lt ON lt.id = bi."testId"
+          LEFT JOIN departments d ON d.id = lt."departmentId"
+          LEFT JOIN test_parameter_results tpr ON tpr."testResultId" = tr.id
+          LEFT JOIN test_parameters tp ON tp.id = tpr."parameterId"
+          LEFT JOIN test_units tu ON tu.id = tp."unitId"
+          -- Statuses are stored lower-case. Export only the CURRENT result per
+          -- specimen (the newest row, i.e. the retest when one exists), and
+          -- never rows of soft-deleted bills.
+          WHERE lower(tr.status) = 'dispatched'
+            AND b."deletedAt" IS NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM test_results newer
+              WHERE newer."specimenId" = tr."specimenId"
+                AND newer."createdAt" > tr."createdAt"
+            )
+        `);
+      });
       this.logger.log('lab_result_export view ready');
     } catch (err: any) {
       this.logger.warn(

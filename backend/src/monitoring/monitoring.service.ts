@@ -5,6 +5,18 @@ import { PrismaService } from '../prisma/prisma.service';
 export class MonitoringService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Date range used by the heavy reports. Without an explicit range the
+   * report covers the last 31 days instead of every row ever written.
+   */
+  private boundedRange(startDate?: string, endDate?: string) {
+    const lte = endDate ? new Date(endDate) : new Date();
+    const gte = startDate
+      ? new Date(startDate)
+      : new Date(lte.getTime() - 31 * 24 * 60 * 60 * 1000);
+    return { gte, lte };
+  }
+
   private dateFilter(startDate?: string, endDate?: string) {
     const filter: any = {};
     if (startDate || endDate) {
@@ -23,13 +35,14 @@ export class MonitoringService {
     endDate?: string,
     groupBy: string = 'date',
   ) {
-    const where = this.dateFilter(startDate, endDate);
-
-    // Get bill items that have been dispatched (completed tests)
+    void groupBy;
+    // Get bill items collected in the range (previously unfiltered: every
+    // collected item ever, with nested results, loaded into memory)
     const items = await this.prisma.billItem.findMany({
       where: {
-        status: { not: 'pending' },
-        collectedAt: { not: null },
+        status: { notIn: ['pending', 'cancelled'] },
+        collectedAt: this.boundedRange(startDate, endDate),
+        bill: { deletedAt: null },
       },
       include: {
         test: {
@@ -120,12 +133,17 @@ export class MonitoringService {
           resultId: r.id,
           testName: r.specimen?.billItem?.test?.name || 'Unknown',
           department: r.specimen?.billItem?.test?.dept?.name || 'Unknown',
+          departmentId: r.specimen?.billItem?.test?.dept?.id || null,
           collectedAt: r.specimen?.collectedAt,
           dispatchedAt: r.dispatchedAt,
           tatHours: Math.round(tatHours * 100) / 100,
         };
       })
-      .filter((e) => (departmentId ? e.department === departmentId : true));
+      .filter((e) =>
+        departmentId
+          ? e.departmentId === departmentId || e.department === departmentId
+          : true,
+      );
 
     const avgTat = tatEntries.length
       ? tatEntries.reduce((sum, e) => sum + e.tatHours, 0) / tatEntries.length
@@ -142,12 +160,11 @@ export class MonitoringService {
    * 3. Patient Delta Analysis
    */
   async getPatientDelta(startDate?: string, endDate?: string) {
-    const where: any = {};
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
-      if (endDate) where.createdAt.lte = new Date(endDate);
-    }
+    // Bill has no createdAt column (filtering on it was a validation error)
+    const where: any = {
+      deletedAt: null,
+      billedAt: this.boundedRange(startDate, endDate),
+    };
 
     const bills = await this.prisma.bill.findMany({
       where,
@@ -206,12 +223,10 @@ export class MonitoringService {
    * 4. Microbiology Culture Report
    */
   async getCultureReport(startDate?: string, endDate?: string) {
-    const where: any = {};
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
-      if (endDate) where.createdAt.lte = new Date(endDate);
-    }
+    // CultureFinding has no createdAt column: filter on its test result
+    const where: any = {
+      testResult: { createdAt: this.boundedRange(startDate, endDate) },
+    };
 
     const cultures = await this.prisma.cultureFinding.findMany({
       where,
@@ -351,19 +366,11 @@ export class MonitoringService {
    * 6. Department-wise Collection
    */
   async getDeptCollection(startDate?: string, endDate?: string) {
-    const dateFilter: any = {};
-    if (startDate || endDate) {
-      dateFilter.collectedAt = {};
-      if (startDate) dateFilter.collectedAt.gte = new Date(startDate);
-      if (endDate) dateFilter.collectedAt.lte = new Date(endDate);
-    }
-
     const items = await this.prisma.billItem.findMany({
       where: {
-        collectedAt: { not: null },
-        ...(startDate || endDate
-          ? { collectedAt: dateFilter.collectedAt }
-          : {}),
+        collectedAt: this.boundedRange(startDate, endDate),
+        status: { not: 'cancelled' },
+        bill: { deletedAt: null },
       },
       include: {
         test: {
@@ -503,6 +510,7 @@ export class MonitoringService {
         sex: true,
         age: true,
         bills: {
+          where: { deletedAt: null },
           select: { id: true, totalAmount: true },
         },
       },

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   NotFoundException,
   Logger,
@@ -37,7 +38,71 @@ export class BillsService {
   ) {}
 
   async create(data: any) {
-    const { patientId, items, payments, clientId, ...billData } = data;
+    const {
+      patientId,
+      items,
+      payments,
+      clientId,
+      // Server-owned columns: never accept them from the request body.
+      status: _clientStatus,
+      printCount: _printCount,
+      reportPrintCount: _reportPrintCount,
+      version: _version,
+      deletedAt: _deletedAt,
+      labNo: _labNo,
+      ...billData
+    } = data;
+    void _clientStatus;
+    void _printCount;
+    void _reportPrintCount;
+    void _version;
+    void _deletedAt;
+    void _labNo;
+
+    // ── Validate money server-side (the client form can produce negatives) ──
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new BadRequestException('A bill needs at least one test item');
+    }
+    for (const it of items) {
+      const price = Number(it.price);
+      const disc = Number(it.discount ?? 0);
+      const net = Number(it.netAmount);
+      if (![price, disc, net].every(Number.isFinite)) {
+        throw new BadRequestException('Item amounts must be numbers');
+      }
+      if (price < 0 || disc < 0 || net < 0) {
+        throw new BadRequestException(
+          'Item price, discount and net amount cannot be negative',
+        );
+      }
+    }
+    for (const p of payments || []) {
+      if (!Number.isFinite(Number(p.amount)) || Number(p.amount) < 0) {
+        throw new BadRequestException('Payment amounts cannot be negative');
+      }
+    }
+    // Subtotal is always the sum of item net amounts.
+    billData.subTotal = round2(
+      items.reduce((s: number, it: any) => s + Number(it.netAmount), 0),
+    );
+    const requestedTotal =
+      billData.totalAmount === undefined || billData.totalAmount === null
+        ? billData.subTotal
+        : round2(Number(billData.totalAmount));
+    if (
+      !Number.isFinite(requestedTotal) ||
+      requestedTotal < 0 ||
+      requestedTotal > billData.subTotal + 0.005
+    ) {
+      throw new BadRequestException(
+        'Total amount must be between 0 and the subtotal (discount larger than the bill?)',
+      );
+    }
+    billData.totalAmount = requestedTotal;
+    if (billData.discount !== undefined && Number(billData.discount) < 0) {
+      throw new BadRequestException('Discount cannot be negative');
+    }
 
     // Compute values that don't need DB access (before the transaction)
     const totalPaid = (payments || []).reduce(
@@ -168,7 +233,30 @@ export class BillsService {
     clientId?: string,
   ) {
     const skip = (page - 1) * limit;
-    const where: Prisma.BillWhereInput = {};
+    const where = this.buildListWhere(patientId, startDate, endDate, clientId);
+    return this.findAllWhere(where, skip, limit, light);
+  }
+
+  /** Total number of bills matching the list filters (for pagination). */
+  countAll(
+    patientId?: string,
+    startDate?: string,
+    endDate?: string,
+    clientId?: string,
+  ) {
+    return this.prisma.bill.count({
+      where: this.buildListWhere(patientId, startDate, endDate, clientId),
+    });
+  }
+
+  private buildListWhere(
+    patientId?: string,
+    startDate?: string,
+    endDate?: string,
+    clientId?: string,
+  ): Prisma.BillWhereInput {
+    // Soft-deleted bills are hidden everywhere (the reporting views already do this).
+    const where: Prisma.BillWhereInput = { deletedAt: null };
     if (patientId) where.patientId = patientId;
     // Optional billed-date range filter (e.g. "only today's patients" in Sample Collection)
     if (startDate || endDate) {
@@ -182,7 +270,15 @@ export class BillsService {
     if (clientId) {
       where.OR = [{ clientId }, { patient: { clientId } }];
     }
+    return where;
+  }
 
+  private async findAllWhere(
+    where: Prisma.BillWhereInput,
+    skip: number,
+    limit: number,
+    light: boolean,
+  ) {
     if (light) {
       // ── Lightweight list mode ───────────────────────────────────
       // Used by Sample Collection & Result Entry pages — avoids deep includes
@@ -346,8 +442,8 @@ export class BillsService {
   }
 
   async findOne(id: string) {
-    const bill = await this.prisma.bill.findUnique({
-      where: { id },
+    const bill = await this.prisma.bill.findFirst({
+      where: { id, deletedAt: null },
       include: {
         patient: {
           include: {
@@ -594,23 +690,53 @@ export class BillsService {
   // generateNextLabNo and generateNextBillNo are now inlined inside their
   // respective $transaction blocks for atomicity (see create() and collectSample()).
 
+  /**
+   * Lock a bill item row (and return its current state) for the rest of the
+   * transaction. Concurrent collect / cancel / undo calls on the same item are
+   * serialised here, so every decision below is made on fresh data.
+   */
+  private async lockBillItem(tx: Prisma.TransactionClient, billItemId: string) {
+    const rows = await tx.$queryRaw<
+      { id: string; billId: string; status: string }[]
+    >`SELECT "id", "billId", "status" FROM "bill_items" WHERE "id" = ${billItemId} FOR UPDATE`;
+    if (rows.length === 0) throw new NotFoundException('Bill item not found');
+    return rows[0];
+  }
+
   async collectSample(
     billItemId: string,
     labNo?: string,
     collectedBy?: string,
   ) {
-    const billItem = await this.prisma.billItem.findUnique({
-      where: { id: billItemId },
-      include: { bill: true },
-    });
+    const {
+      item: collectedItem,
+      changed,
+      billId,
+    } = await this.prisma.$transaction(async (tx) => {
+      const item = await this.lockBillItem(tx, billItemId);
 
-    if (!billItem) throw new NotFoundException('Bill item not found');
+      if (item.status === 'cancelled') {
+        throw new ConflictException(
+          'This test has been cancelled and cannot be collected',
+        );
+      }
+      if (item.status !== 'pending') {
+        // Already collected (double click, two technicians, retried request):
+        // idempotent no-op. Never move a resulted item back to "collected".
+        const current = await tx.billItem.findUniqueOrThrow({
+          where: { id: billItemId },
+        });
+        return { item: current, changed: false, billId: item.billId };
+      }
 
-    const collectedItem = await this.prisma.$transaction(async (tx) => {
-      // ═══════ LAB NUMBER GENERATION IS NOW INSIDE THE TRANSACTION ═══════
-      let finalLabNo = labNo || billItem.bill.labNo;
+      // Lock the bill row so parallel collections of different items on the
+      // same new bill share ONE lab number instead of each burning a counter
+      // value and the last writer winning.
+      const [bill] = await tx.$queryRaw<{ labNo: string | null }[]>`
+          SELECT "labNo" FROM "bills" WHERE "id" = ${item.billId} FOR UPDATE`;
+
+      let finalLabNo = bill?.labNo || labNo;
       if (!finalLabNo) {
-        // Counter upsert + increment is atomic with the specimen creation
         await tx.counter.upsert({
           where: { id: 'lab_no' },
           create: { id: 'lab_no', value: 100000 },
@@ -622,52 +748,48 @@ export class BillsService {
         });
         finalLabNo = counterResult.value.toString().padStart(6, '0');
       }
-
-      // Update bill item
-      const updatedItem = await tx.billItem.update({
-        where: { id: billItemId },
-        data: {
-          status: 'collected',
-          collectedAt: new Date(),
-          collectedBy: collectedBy || 'System',
-        },
-      });
-
-      // Update bill with lab number if it wasn't there
-      if (!billItem.bill.labNo) {
+      if (!bill?.labNo) {
         await tx.bill.update({
-          where: { id: billItem.billId },
+          where: { id: item.billId },
           data: { labNo: finalLabNo },
         });
       }
 
-      // Create specimen record for this collected sample
-      const existingSpecimen = await tx.specimen.findFirst({
-        where: { billItemId },
+      const now = new Date();
+      const updatedItem = await tx.billItem.update({
+        where: { id: billItemId },
+        data: {
+          status: 'collected',
+          collectedAt: now,
+          collectedBy: collectedBy || 'System',
+        },
       });
 
-      if (!existingSpecimen) {
-        await tx.specimen.create({
-          data: {
-            billItemId,
-            barcode: `${finalLabNo}-${billItemId.slice(0, 8)}`,
-            specimenType: 'Unknown',
-            status: 'COLLECTED',
-            collectedAt: new Date(),
-            collectedBy: collectedBy || 'System',
-          },
-        });
-      }
+      // billItemId is unique on specimens: upsert can never duplicate.
+      await tx.specimen.upsert({
+        where: { billItemId },
+        update: {},
+        create: {
+          billItemId,
+          barcode: `${finalLabNo}-${billItemId.slice(0, 8)}`,
+          specimenType: 'Unknown',
+          status: 'COLLECTED',
+          collectedAt: now,
+          collectedBy: collectedBy || 'System',
+        },
+      });
 
-      return updatedItem;
+      return { item: updatedItem, changed: true, billId: item.billId };
     });
 
-    // ── Side effect: workflow update (outside transaction — uses this.prisma)
-    await this.workflow.updateWorkflow(
-      billItem.billId,
-      collectedBy,
-      `Sample collected: ${billItemId}`,
-    );
+    if (changed) {
+      // Side effect: workflow update (outside transaction — uses this.prisma)
+      await this.workflow.updateWorkflow(
+        billId,
+        collectedBy,
+        `Sample collected: ${billItemId}`,
+      );
+    }
 
     return collectedItem;
   }
@@ -678,27 +800,23 @@ export class BillsService {
     cancelledBy: string,
     refundAmount?: number,
   ) {
-    const billItem = await this.prisma.billItem.findUnique({
-      where: { id: billItemId },
-      include: { bill: true },
-    });
+    const { updated, billId } = await this.prisma.$transaction(async (tx) => {
+      const item = await this.lockBillItem(tx, billItemId);
 
-    if (!billItem) throw new NotFoundException('Bill item not found');
+      // Second cancel (double click / retry) must not create a second refund.
+      if (item.status === 'cancelled') {
+        throw new ConflictException('This test is already cancelled');
+      }
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Mark the bill item as cancelled
       const updated = await tx.billItem.update({
         where: { id: billItemId },
-        data: {
-          status: 'cancelled',
-        },
+        data: { status: 'cancelled' },
       });
 
-      // If there's a refund, create a negative payment entry
       if (refundAmount && refundAmount > 0) {
         await tx.payment.create({
           data: {
-            billId: billItem.billId,
+            billId: item.billId,
             amount: -Math.abs(refundAmount),
             paymentMode: 'Refund',
             transactionId: `REFUND-${billItemId.slice(0, 8)}`,
@@ -706,84 +824,89 @@ export class BillsService {
           },
         });
 
-        const remainingItems = await tx.billItem.findMany({
-          where: {
-            billId: billItem.billId,
-            status: { not: 'cancelled' },
-          },
+        const remaining = await tx.billItem.count({
+          where: { billId: item.billId, status: { not: 'cancelled' } },
         });
-
-        if (remainingItems.length === 0) {
+        if (remaining === 0) {
           await tx.bill.update({
-            where: { id: billItem.billId },
+            where: { id: item.billId },
             data: { status: 'CANCELLED' },
           });
         }
       }
 
-      // Log the cancellation in result status history
       await tx.resultStatusHistory.create({
         data: {
           billItemId,
-          fromStatus: billItem.status,
+          fromStatus: item.status,
           toStatus: 'cancelled',
           changedBy: cancelledBy,
           reason: reason || null,
         },
       });
 
-      // Remove associated specimen and test results
-      await tx.specimen.deleteMany({
+      // Keep the specimen and any entered/verified/dispatched results: they are
+      // clinical records. Deleting the specimen used to CASCADE away every
+      // result value. Mark the specimen rejected instead.
+      await tx.specimen.updateMany({
         where: { billItemId },
+        data: {
+          status: 'REJECTED',
+          rejectionReason: `Test cancelled${reason ? `: ${reason}` : ''}`,
+        },
       });
 
-      return updated;
+      return { updated, billId: item.billId };
     });
 
-    // Update workflow after cancellation
     await this.workflow.updateWorkflow(
-      billItem.billId,
+      billId,
       cancelledBy,
       `Item cancelled: ${billItemId} - ${reason}`,
     );
 
-    return result;
+    return updated;
   }
 
   async undoCollection(billItemId: string) {
-    const billItem = await this.prisma.billItem.findUnique({
-      where: { id: billItemId },
-    });
+    const { undone, billId } = await this.prisma.$transaction(async (tx) => {
+      const item = await this.lockBillItem(tx, billItemId);
 
-    if (!billItem) throw new NotFoundException('Bill item not found');
+      if (item.status !== 'collected') {
+        throw new ConflictException(
+          item.status === 'pending'
+            ? 'Sample has not been collected'
+            : `Cannot undo collection: test is already ${item.status.replace('_', ' ')}`,
+        );
+      }
 
-    const undoneItem = await this.prisma.$transaction(async (tx) => {
-      // Remove the specimen record
-      await tx.specimen.deleteMany({
-        where: { billItemId },
+      // Only an empty specimen may be removed. If anyone has started entering
+      // results, refuse instead of cascading them away.
+      const resultCount = await tx.testResult.count({
+        where: { specimen: { billItemId } },
       });
+      if (resultCount > 0) {
+        throw new ConflictException(
+          'Cannot undo collection: results have already been entered for this sample',
+        );
+      }
 
-      // Reset the bill item
-      const updated = await tx.billItem.update({
+      await tx.specimen.deleteMany({ where: { billItemId } });
+
+      const undone = await tx.billItem.update({
         where: { id: billItemId },
-        data: {
-          status: 'pending',
-          collectedAt: null,
-          collectedBy: null,
-        },
+        data: { status: 'pending', collectedAt: null, collectedBy: null },
       });
-
-      return updated;
+      return { undone, billId: item.billId };
     });
 
-    // ── Side effect: workflow update (outside transaction — uses this.prisma)
     await this.workflow.updateWorkflow(
-      billItem.billId,
+      billId,
       'System',
       `Collection undone: ${billItemId}`,
     );
 
-    return undoneItem;
+    return undone;
   }
 
   /**

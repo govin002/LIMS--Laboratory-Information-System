@@ -15,7 +15,6 @@ import GlobalErrorSnackbar from './components/GlobalErrorSnackbar';
 
 import { useAuthStore } from './stores/auth-store';
 import { loadPrintSettingsFromServer } from './lib/reportDataMapper';
-import { superadminApi } from './lib/api-settings';
 
 // ── Lazy-loaded page chunks (code-split on route) ────────
 const LazyDashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -28,6 +27,7 @@ const LazyResultVerificationPage = lazy(() => import('./pages/ResultVerification
 const LazySettingsPage = lazy(() => import('./pages/SettingsPage'));
 const LazyPermissionsPage = lazy(() => import('./pages/PermissionsPage'));
 const LazyMonitoringPage = lazy(() => import('./pages/MonitoringPage'));
+const LazySuperadminLoginPage = lazy(() => import('./pages/SuperadminLoginPage').then(m => ({ default: m.SuperadminLoginPage })));
 
 export default function App() {
   const [mode, setMode] = useState<'light' | 'dark'>(() => {
@@ -86,13 +86,13 @@ export default function App() {
           <Route path="/" element={<Navigate to="/login" replace />} />
 
           {/* Superadmin login (public, no ProtectedRoute/SuperadminGuard) */}
-          <Route path="/superadmin/login" element={<Suspense fallback={<LoadingScreen message="Loading…" />}><SuperadminLoginPage /></Suspense>} />
+          <Route path="/superadmin/login" element={<Suspense fallback={<LoadingScreen message="Loading…" />}><LazySuperadminLoginPage /></Suspense>} />
 
-          {/* Superadmin dashboard (requires Superadmin role via SuperadminGuard) */}
+          {/* Superadmin dashboard — requires the Superadmin ROLE (dashboard:read is held by every role) */}
           <Route
             path="/superadmin/dashboard"
             element={
-              <ProtectedRoute permission="dashboard:read">
+              <ProtectedRoute role="Superadmin" loginPath="/superadmin/login">
                 <Suspense fallback={<LoadingScreen message="Loading dashboard…" />}>
                   <SuperadminDashboardPage />
                 </Suspense>
@@ -105,15 +105,15 @@ export default function App() {
             {/* Each child route is lazy-loaded and wrapped in Suspense for smooth transitions */}
             <Route path="/dashboard" element={<Suspense fallback={<LoadingScreen message="Loading dashboard..." />}><ProtectedRoute permission="dashboard:read"><LazyDashboardPage /></ProtectedRoute></Suspense>} />
             <Route path="/registration" element={<Suspense fallback={<LoadingScreen message="Loading registration..." />}><ProtectedRoute permission="patients:create"><LazyPatientRegistrationPage /></ProtectedRoute></Suspense>} />
-            <Route path="/billing" element={<Suspense fallback={<LoadingScreen message="Loading billing..." />}><ProtectedRoute permission="patients:create"><LazyPatientBillingPage /></ProtectedRoute></Suspense>} />
+            <Route path="/billing" element={<Suspense fallback={<LoadingScreen message="Loading billing..." />}><ProtectedRoute permission="billing:create"><LazyPatientBillingPage /></ProtectedRoute></Suspense>} />
             <Route path="/billing/cancelled" element={<Suspense fallback={<LoadingScreen message="Loading..." />}><ProtectedRoute permission="patients:read"><LazyCancelledItemsPage /></ProtectedRoute></Suspense>} />
             <Route path="/patients" element={<Suspense fallback={<LoadingScreen message="Loading patients..." />}><ProtectedRoute permission="patients:read"><LazyPatientListPage /></ProtectedRoute></Suspense>} />
             <Route path="/patients/:id" element={<Suspense fallback={<LoadingScreen message="Loading patient..." />}><ProtectedRoute permission="patients:read"><LazyPatientListPage /></ProtectedRoute></Suspense>} />
             <Route path="/samples" element={<Suspense fallback={<LoadingScreen message="Loading samples..." />}><ProtectedRoute permission="samples:read"><LazySampleCollectionPage /></ProtectedRoute></Suspense>} />
             <Route path="/results" element={<Suspense fallback={<LoadingScreen message="Loading results..." />}><ProtectedRoute permission="results:entry"><LazyResultVerificationPage /></ProtectedRoute></Suspense>} />
-            <Route path="/settings" element={<Suspense fallback={<LoadingScreen message="Loading settings..." />}><ProtectedRoute><LazySettingsPage /></ProtectedRoute></Suspense>} />
+            <Route path="/settings" element={<Suspense fallback={<LoadingScreen message="Loading settings..." />}><ProtectedRoute permission="settings:read"><LazySettingsPage /></ProtectedRoute></Suspense>} />
             <Route path="/settings/permissions" element={<Suspense fallback={<LoadingScreen message="Loading permissions..." />}><ProtectedRoute permission="roles:read"><LazyPermissionsPage /></ProtectedRoute></Suspense>} />
-            <Route path="/monitoring" element={<Suspense fallback={<LoadingScreen message="Loading monitoring..." />}><ProtectedRoute><LazyMonitoringPage /></ProtectedRoute></Suspense>} />
+            <Route path="/monitoring" element={<Suspense fallback={<LoadingScreen message="Loading monitoring..." />}><ProtectedRoute permission="monitoring:read"><LazyMonitoringPage /></ProtectedRoute></Suspense>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/login" replace />} />

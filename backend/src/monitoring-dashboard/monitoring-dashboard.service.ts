@@ -18,33 +18,50 @@ export class MonitoringDashboardService implements OnModuleInit {
   private async ensureViewExists() {
     try {
       // Drop any pre-existing object (table or view) with this name
-      await this.prisma.$executeRawUnsafe(`DO $$ BEGIN
-        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind = 'v') THEN
-          DROP VIEW monitoring_dashboard;
-        ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind IN ('r','p')) THEN
-          DROP TABLE monitoring_dashboard;
-        END IF;
-      END $$`);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE OR REPLACE VIEW monitoring_dashboard AS
-        SELECT
-          d.id AS department_id,
-          d.name AS department_name,
-          DATE(b."billedAt") AS date,
-          COUNT(DISTINCT bi.id)::int AS test_count,
-          COUNT(DISTINCT tr.id) FILTER (WHERE tr.status = 'DISPATCHED')::int AS completed_count,
-          COUNT(DISTINCT bi.id)::int - COUNT(DISTINCT tr.id) FILTER (WHERE tr.status = 'DISPATCHED')::int AS pending_count,
-          COALESCE(SUM(bi."netAmount") FILTER (WHERE tr.status = 'DISPATCHED'), 0) AS revenue
-        FROM departments d
-        LEFT JOIN laboratory_tests lt ON lt."departmentId" = d.id
-        LEFT JOIN bill_items bi ON bi."testId" = lt.id AND bi.status != 'cancelled'
-        LEFT JOIN bills b ON b.id = bi."billId" AND b."deletedAt" IS NULL
-        LEFT JOIN specimens s ON s."billItemId" = bi.id
-        LEFT JOIN test_results tr ON tr."specimenId" = s.id AND tr."isRetest" = false
-        GROUP BY d.id, d.name, DATE(b."billedAt")
-        HAVING COUNT(bi.id) > 0
-        ORDER BY date DESC NULLS LAST, d.name ASC
-      `);
+      // DROP + CREATE run in ONE transaction under a cluster-wide advisory
+      // lock: concurrent readers never see the view missing, and several
+      // app instances booting at once do not race each other.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `DO $$ BEGIN PERFORM pg_advisory_xact_lock(hashtext('lims_view_ddl')); END $$`,
+        );
+        await tx.$executeRawUnsafe(`DO $$ BEGIN
+          IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind = 'v') THEN
+            DROP VIEW monitoring_dashboard;
+          ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'monitoring_dashboard' AND relkind IN ('r','p')) THEN
+            DROP TABLE monitoring_dashboard;
+          END IF;
+        END $$`);
+        await tx.$executeRawUnsafe(`
+          CREATE OR REPLACE VIEW monitoring_dashboard AS
+          SELECT
+            d.id AS department_id,
+            d.name AS department_name,
+            DATE(b."billedAt") AS date,
+            COUNT(DISTINCT bi.id)::int AS test_count,
+            COUNT(DISTINCT tr.id) FILTER (WHERE lower(tr.status) = 'dispatched')::int AS completed_count,
+            COUNT(DISTINCT bi.id)::int - COUNT(DISTINCT tr.id) FILTER (WHERE lower(tr.status) = 'dispatched')::int AS pending_count,
+            COALESCE(SUM(bi."netAmount") FILTER (WHERE lower(tr.status) = 'dispatched'), 0) AS revenue
+          FROM departments d
+          LEFT JOIN laboratory_tests lt ON lt."departmentId" = d.id
+          LEFT JOIN bill_items bi ON bi."testId" = lt.id AND bi.status != 'cancelled'
+          LEFT JOIN bills b ON b.id = bi."billId"
+          LEFT JOIN specimens s ON s."billItemId" = bi.id
+          -- current (latest, incl. retest) result per specimen only
+          LEFT JOIN test_results tr ON tr."specimenId" = s.id
+            AND NOT EXISTS (
+              SELECT 1 FROM test_results newer
+              WHERE newer."specimenId" = tr."specimenId"
+                AND newer."createdAt" > tr."createdAt"
+            )
+          -- soft-deleted bills are excluded here (in the JOIN ... ON they were
+          -- still counted, under date = NULL)
+          WHERE bi.id IS NULL OR b."deletedAt" IS NULL
+          GROUP BY d.id, d.name, DATE(b."billedAt")
+          HAVING COUNT(bi.id) > 0
+          ORDER BY date DESC NULLS LAST, d.name ASC
+        `);
+      });
       this.logger.log('monitoring_dashboard view ready');
     } catch (err: any) {
       this.logger.warn(
@@ -155,15 +172,20 @@ export class MonitoringDashboardService implements OnModuleInit {
         lt.name AS test_name,
         lt.code AS test_code,
         COUNT(DISTINCT bi.id)::int AS total_count,
-        COUNT(DISTINCT tr.id) FILTER (WHERE tr.status = 'DISPATCHED')::int AS completed_count,
-        COALESCE(SUM(bi."netAmount") FILTER (WHERE tr.status = 'DISPATCHED'), 0) AS revenue
+        COUNT(DISTINCT tr.id) FILTER (WHERE lower(tr.status) = 'dispatched')::int AS completed_count,
+        COALESCE(SUM(bi."netAmount") FILTER (WHERE lower(tr.status) = 'dispatched'), 0) AS revenue
       FROM departments d
       LEFT JOIN laboratory_tests lt ON lt."departmentId" = d.id
       LEFT JOIN bill_items bi ON bi."testId" = lt.id AND bi.status != 'cancelled'
-      LEFT JOIN bills b ON b.id = bi."billId" AND b."deletedAt" IS NULL
+      LEFT JOIN bills b ON b.id = bi."billId"
       LEFT JOIN specimens s ON s."billItemId" = bi.id
-      LEFT JOIN test_results tr ON tr."specimenId" = s.id AND tr."isRetest" = false
-      WHERE 1=1`;
+      LEFT JOIN test_results tr ON tr."specimenId" = s.id
+        AND NOT EXISTS (
+          SELECT 1 FROM test_results newer
+          WHERE newer."specimenId" = tr."specimenId"
+            AND newer."createdAt" > tr."createdAt"
+        )
+      WHERE (bi.id IS NULL OR b."deletedAt" IS NULL)`;
     const params: any[] = [];
     let paramIdx = 0;
 
@@ -185,7 +207,7 @@ export class MonitoringDashboardService implements OnModuleInit {
 
     sql += ` GROUP BY d.id, d.name, lt.id, lt.name, lt.code HAVING COUNT(DISTINCT bi.id) > 0 ORDER BY d.name ASC, lt.name ASC`;
 
-    const rows = await this.prisma.$queryRawUnsafe(sql, ...params) as Array<{
+    const rows = (await this.prisma.$queryRawUnsafe(sql, ...params)) as Array<{
       department_id: string;
       department_name: string;
       total_count: number | string;

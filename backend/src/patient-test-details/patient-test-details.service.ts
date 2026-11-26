@@ -19,66 +19,87 @@ export class PatientTestDetailsService implements OnModuleInit {
   private async ensureViewExists() {
     try {
       // Drop any pre-existing object (table or view) with this name
-      await this.prisma.$executeRawUnsafe(`DO $$ BEGIN
-        IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'patient_test_details' AND relkind = 'v') THEN
-          DROP VIEW patient_test_details;
-        ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'patient_test_details' AND relkind IN ('r','p')) THEN
-          DROP TABLE patient_test_details;
-        END IF;
-      END $$`);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE OR REPLACE VIEW patient_test_details AS
-        SELECT
-          bi.id AS bill_item_id,
-          b.id AS bill_id,
-          b."billNo" AS bill_no,
-          b."labNo" AS lab_no,
-          b."billedAt" AS billed_at,
-          p.id AS patient_id,
-          p."patientId" AS patient_code,
-          concat_ws(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
-          p.age,
-          p."ageUnit" AS age_unit,
-          p.sex,
-          p.mobile AS patient_mobile,
-          doc.name AS ref_doctor_name,
-          lt.id AS test_id,
-          lt.code AS test_code,
-          lt.name AS test_name,
-          d.name AS department_name,
-          bi.status AS item_status,
-          s.id AS specimen_id,
-          s.barcode AS specimen_barcode,
-          s."specimenType" AS specimen_type,
-          s.status::text AS specimen_status,
-          s."collectedAt" AS collected_at,
-          s."receivedAt" AS received_at,
-          tr.id AS test_result_id,
-          tr.status AS result_status,
-          tr."performedBy" AS performed_by,
-          tr."verifiedBy" AS verified_by,
-          tr."verifiedAt" AS verified_at,
-          tr."authorizedBy" AS authorized_by,
-          tr."authorizedAt" AS authorized_at,
-          tr."dispatchedBy" AS dispatched_by,
-          tr."dispatchedAt" AS dispatched_at,
-          tr."isRetest" AS is_retest,
-          wf."currentStage" AS workflow_stage,
-          (os.id IS NOT NULL) AS is_outsourced,
-          ol.name AS outsource_lab_name,
-          os.status::text AS outsource_status
-        FROM bill_items bi
-        JOIN bills b ON b.id = bi."billId" AND b."deletedAt" IS NULL
-        JOIN patients p ON p.id = b."patientId"
-        JOIN laboratory_tests lt ON lt.id = bi."testId"
-        LEFT JOIN departments d ON d.id = lt."departmentId"
-        LEFT JOIN doctors doc ON doc.id = p."refDoctorId"
-        LEFT JOIN specimens s ON s."billItemId" = bi.id
-        LEFT JOIN test_results tr ON tr."specimenId" = s.id AND tr."isRetest" = false
-        LEFT JOIN bill_workflow wf ON wf."billId" = b.id
-        LEFT JOIN outsource_samples os ON os."billItemId" = bi.id
-        LEFT JOIN outsource_labs ol ON ol.id = os."outsourceLabId"
-      `);
+      // DROP + CREATE run in ONE transaction under a cluster-wide advisory
+      // lock: concurrent readers never see the view missing, and several
+      // app instances booting at once do not race each other.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `DO $$ BEGIN PERFORM pg_advisory_xact_lock(hashtext('lims_view_ddl')); END $$`,
+        );
+        await tx.$executeRawUnsafe(`DO $$ BEGIN
+          IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'patient_test_details' AND relkind = 'v') THEN
+            DROP VIEW patient_test_details;
+          ELSIF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'patient_test_details' AND relkind IN ('r','p')) THEN
+            DROP TABLE patient_test_details;
+          END IF;
+        END $$`);
+        await tx.$executeRawUnsafe(`
+          CREATE OR REPLACE VIEW patient_test_details AS
+          SELECT
+            bi.id AS bill_item_id,
+            b.id AS bill_id,
+            b."billNo" AS bill_no,
+            b."labNo" AS lab_no,
+            b."billedAt" AS billed_at,
+            p.id AS patient_id,
+            p."patientId" AS patient_code,
+            concat_ws(' ', p.title, p."firstName", p."middleName", p."lastName") AS patient_name,
+            p.age,
+            p."ageUnit" AS age_unit,
+            p.sex,
+            p.mobile AS patient_mobile,
+            doc.name AS ref_doctor_name,
+            lt.id AS test_id,
+            lt.code AS test_code,
+            lt.name AS test_name,
+            d.name AS department_name,
+            bi.status AS item_status,
+            s.id AS specimen_id,
+            s.barcode AS specimen_barcode,
+            s."specimenType" AS specimen_type,
+            s.status::text AS specimen_status,
+            s."collectedAt" AS collected_at,
+            s."receivedAt" AS received_at,
+            tr.id AS test_result_id,
+            tr.status AS result_status,
+            tr."performedBy" AS performed_by,
+            tr."verifiedBy" AS verified_by,
+            tr."verifiedAt" AS verified_at,
+            tr."authorizedBy" AS authorized_by,
+            tr."authorizedAt" AS authorized_at,
+            tr."dispatchedBy" AS dispatched_by,
+            tr."dispatchedAt" AS dispatched_at,
+            tr."isRetest" AS is_retest,
+            wf."currentStage" AS workflow_stage,
+            (os.id IS NOT NULL) AS is_outsourced,
+            ol.name AS outsource_lab_name,
+            os.status::text AS outsource_status,
+            d.id AS department_id
+          FROM bill_items bi
+          JOIN bills b ON b.id = bi."billId" AND b."deletedAt" IS NULL
+          JOIN patients p ON p.id = b."patientId"
+          JOIN laboratory_tests lt ON lt.id = bi."testId"
+          LEFT JOIN departments d ON d.id = lt."departmentId"
+          LEFT JOIN doctors doc ON doc.id = p."refDoctorId"
+          LEFT JOIN specimens s ON s."billItemId" = bi.id
+          -- current result per specimen (newest row, i.e. the retest if any)
+          LEFT JOIN LATERAL (
+            SELECT * FROM test_results t
+            WHERE t."specimenId" = s.id
+            ORDER BY t."createdAt" DESC
+            LIMIT 1
+          ) tr ON true
+          LEFT JOIN bill_workflow wf ON wf."billId" = b.id
+          -- latest outsource record only, so one row per bill item
+          LEFT JOIN LATERAL (
+            SELECT * FROM outsource_samples o
+            WHERE o."billItemId" = bi.id
+            ORDER BY o."sentAt" DESC NULLS LAST
+            LIMIT 1
+          ) os ON true
+          LEFT JOIN outsource_labs ol ON ol.id = os."outsourceLabId"
+        `);
+      });
       this.logger.log('patient_test_details view ready');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);

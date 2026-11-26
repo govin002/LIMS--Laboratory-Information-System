@@ -7,11 +7,58 @@
  */
 import { PrismaClient } from '@prisma/client';
 
+/**
+ * Safety guard. This script irreversibly wipes ALL clinical data, so it only
+ * runs when every one of these holds:
+ *   - NODE_ENV is not "production"
+ *   - ALLOW_DATA_WIPE=yes is set
+ *   - the CLI flag --confirm=<database name> matches the target database
+ * e.g.  ALLOW_DATA_WIPE=yes npx ts-node prisma/cleanup-patients.ts --confirm=lims_db
+ */
+function assertWipeAllowed(): void {
+  const url = process.env.DATABASE_URL || '';
+  let dbName = '';
+  try {
+    dbName = new URL(url).pathname.replace(/^\//, '');
+  } catch {
+    /* fall through with empty name */
+  }
+  const confirmArg = process.argv.find((a) => a.startsWith('--confirm='));
+  const confirmed = confirmArg?.split('=')[1];
+
+  const problems: string[] = [];
+  if (process.env.NODE_ENV === 'production')
+    problems.push('NODE_ENV=production');
+  if (process.env.ALLOW_DATA_WIPE !== 'yes')
+    problems.push('ALLOW_DATA_WIPE=yes is not set');
+  if (!dbName || confirmed !== dbName)
+    problems.push(`pass --confirm=${dbName || '<database name>'}`);
+  if (problems.length) {
+    console.error(
+      '❌ Refusing to wipe clinical data:\n  - ' + problems.join('\n  - '),
+    );
+    process.exit(1);
+  }
+}
+
+assertWipeAllowed();
+
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🧹 Cleaning up patient-related dummy data...\n');
+  // All-or-nothing: a failure half way must not leave orphaned/partial data.
+  await prisma.$transaction(
+    async (tx) => {
+      await wipe(tx as unknown as PrismaClient);
+    },
+    { timeout: 10 * 60 * 1000 },
+  );
+  console.log('\n✅ Cleanup complete!');
+  console.log('   Master data (tests, departments, users, roles) preserved.');
+}
 
+async function wipe(prisma: PrismaClient) {
   // Order matters — delete children first
 
   // 1. AST Results (deepest child)
@@ -69,9 +116,6 @@ async function main() {
   // 14. API Integration Logs (if any test records exist)
   const apiLogDeleted = await prisma.apiIntegrationLog.deleteMany({});
   console.log(`  ✓ ${apiLogDeleted.count} API integration logs deleted`);
-
-  console.log('\n✅ Cleanup complete!');
-  console.log('   Master data (tests, departments, users, roles) preserved.');
 }
 
 main()

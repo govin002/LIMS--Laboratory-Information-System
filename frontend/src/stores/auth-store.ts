@@ -13,7 +13,13 @@ interface AuthState {
   initialize: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
   hasAnyPermission: (permissions: string[]) => boolean;
+  hasRole: (role: string) => boolean;
 }
+
+/** Roles that implicitly hold every permission. */
+const ALL_ACCESS_ROLES = ['Admin', 'Superadmin'];
+const isAllAccess = (roles: string[] | undefined) =>
+  !!roles?.some((r) => ALL_ACCESS_ROLES.includes(r));
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
@@ -75,14 +81,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasPermission: (permission: string) => {
     const { user } = get();
     if (!user) return false;
-    if (user.roles.includes('Admin')) return true;
+    if (isAllAccess(user.roles)) return true;
     return user.permissions.includes(permission);
   },
 
   hasAnyPermission: (permissions: string[]) => {
     const { user } = get();
     if (!user) return false;
-    if (user.roles.includes('Admin')) return true;
+    if (isAllAccess(user.roles)) return true;
     return permissions.some((p) => user.permissions.includes(p));
+  },
+
+  hasRole: (role: string) => {
+    const { user } = get();
+    return !!user?.roles?.includes(role);
   },
 }));

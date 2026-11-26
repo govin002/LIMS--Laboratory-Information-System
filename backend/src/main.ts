@@ -78,6 +78,8 @@ async function bootstrap() {
       }
     },
     credentials: true,
+    // let the browser read list totals (bills worklist truncation notice)
+    exposedHeaders: ['X-Total-Count'],
   });
   console.log(`🔓 CORS enabled for: ${corsOrigins}`);
 

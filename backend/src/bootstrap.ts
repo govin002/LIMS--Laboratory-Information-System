@@ -45,6 +45,8 @@ const PERMISSION_MATRIX = [
     actions: ['create', 'read', 'update', 'delete', 'export', 'sign'],
   },
   { resource: 'dashboard', actions: ['read', 'export'] },
+  { resource: 'settings', actions: ['read', 'update'] },
+  { resource: 'monitoring', actions: ['read'] },
   { resource: 'audit_logs', actions: ['read', 'export'] },
   {
     resource: 'results',
@@ -246,23 +248,14 @@ function applyMigrations(): void {
       err instanceof Error
         ? err.message.split('\n')[0] || err.message
         : String(err);
-    console.error('  ⚠ migrate deploy failed:', migrateErr);
-    console.log('  → Trying "prisma db push" as fallback...');
-    try {
-      const output = execSync(
-        `"${prismaCli}" db push --schema "${schemaPath}" --accept-data-loss`,
-        { encoding: 'utf8' },
-      );
-      console.log(output);
-      console.log('  ✓ Database schema pushed successfully');
-    } catch (pushErr: unknown) {
-      const pushErrMsg =
-        pushErr instanceof Error
-          ? pushErr.message.split('\n')[0] || pushErr.message
-          : String(pushErr);
-      console.error('  ❌ Failed to create database schema:', pushErrMsg);
-      throw pushErr;
-    }
+    // Never fall back to `prisma db push --accept-data-loss`: on a drifted
+    // database it silently drops columns holding clinical data. Fail loudly so
+    // an operator can run `npx prisma migrate status` and fix the history.
+    console.error('  ❌ migrate deploy failed:', migrateErr);
+    console.error(
+      '  → Run "npx prisma migrate status" and resolve the failing migration before restarting.',
+    );
+    throw err;
   }
 }
 

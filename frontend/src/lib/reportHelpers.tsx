@@ -363,15 +363,17 @@ export interface CultureAstTableProps {
 }
 
 export function CultureAstTable({ findings, title = 'CULTURE / ANTIBIOTIC SENSITIVITY TEST' }: CultureAstTableProps) {
-  if (!findings || findings.length === 0) return null;
-
+  // Hooks must run on every render: keep useMemo ABOVE the early return, or
+  // going from empty -> non-empty findings crashes ("Rendered more hooks").
   const allAntibiotics = useMemo(() => {
     const set = new Set<string>();
-    for (const f of findings)
-      for (const ast of f.astResults)
+    for (const f of findings ?? [])
+      for (const ast of f.astResults ?? [])
         if (ast.antibioticName) set.add(ast.antibioticName);
     return Array.from(set);
   }, [findings]);
+
+  if (!findings || findings.length === 0) return null;
 
   const suscStyle = (s: string) => {
     switch (s?.toUpperCase()) {

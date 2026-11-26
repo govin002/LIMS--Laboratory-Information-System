@@ -96,7 +96,6 @@ function buildQueryString(start: string, end: string): string {
 }
 
 const API_PATH = '/monitoring-dashboard/csv';
-const BROWSER_URL = '/api/monitoring-dashboard/csv';
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr + 'T00:00:00');
@@ -133,10 +132,10 @@ export default function MonitoringExportsSettings() {
       window.URL.revokeObjectURL(blobUrl);
 
       setSnackbar({ message: `Downloaded: ${preset.label} report`, severity: 'success' });
-    } catch (err: any) {
-      // Fallback: open in new window with browser URL (includes /api/ prefix)
-      window.open(`${BROWSER_URL}${qs}`, '_blank');
-      setSnackbar({ message: `Opening ${preset.label} report in new tab`, severity: 'success' });
+    } catch {
+      // No window.open fallback: that URL is relative to the SPA (the backend
+      // has no /api prefix) and bypasses auth, so it only ever showed /login.
+      setSnackbar({ message: `Could not download the ${preset.label} report`, severity: 'error' });
     } finally {
       setDownloading(null);
     }

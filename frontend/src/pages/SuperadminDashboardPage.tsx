@@ -15,14 +15,9 @@ import PersonIcon from '@mui/icons-material/Person';
 import { useAuthStore } from '../stores/auth-store';
 import { superadminApi } from '../lib/api-settings';
 
-const PLATFORM_COLORS: Record<string, { label: string; color: string; bg: string }> = {
-  cloud: { label: 'Cloud (SaaS)', color: '#059669', bg: '#ECFDF5' },
-  self_hosted: { label: 'Self-hosted (server)', color: '#b91c1c', bg: '#FEF2F2' },
-};
-
 export function SuperadminDashboardPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, logout, user } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
 
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -41,8 +36,9 @@ export function SuperadminDashboardPage() {
     setLoading(true);
     setMsg(null);
     try {
-      const data = await superadminApi.summary();
-      setSummary(data);
+      // summary() returns the axios response; the payload is in .data
+      const res = await superadminApi.summary();
+      setSummary(res.data);
     } catch (e: any) {
       setMsg(e?.response?.data?.message || e.message || 'Failed to load.');
     } finally {
@@ -54,7 +50,7 @@ export function SuperadminDashboardPage() {
   const activeClients = summary?.activeClients ?? 0;
   const cloud = summary?.cloudClients ?? 0;
   const selfHosted = summary?.selfHostedClients ?? 0;
-  const clients = summary?.clients ?? [];
+  const clients = useMemo<any[]>(() => summary?.clients ?? [], [summary]);
 
   const byPlatform = useMemo(() => {
     const map = { cloud: 0, self_hosted: 0, other: 0 };
@@ -196,17 +192,16 @@ export function SuperadminDashboardPage() {
                     }}
                   />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, color: '#fff', noWrap: true }}>
+                    <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: '#fff' }}>
                       {c.name}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.55)', noWrap: true }}>
+                    <Typography variant="caption" noWrap sx={{ color: 'rgba(255,255,255,0.55)' }}>
                       {c.code} · {c.platform || 'self_hosted'} · {c.activeClients} active
                     </Typography>
                   </Box>
                   <Chip
                     size="small"
                     label={c.isCloud ? 'Cloud' : 'Self-hosted'}
-                    size="small"
                     sx={{
                       fontSize: '0.65rem',
                       fontWeight: 700,

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Query,
+  Res,
 } from '@nestjs/common';
 import { BillsService } from './bills.service';
 import { CreateBillDto } from './dto/create-bill.dto';
@@ -18,6 +19,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 
 /** Billing is bursty (front desk rushes, bulk item edits, E2E runs): lift
     the per-IP global throttle. Auth/login keeps the strict global limits. */
@@ -86,7 +88,7 @@ export class BillsController {
     description: 'Filter by referring client',
     required: false,
   })
-  findAll(
+  async findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('light') light?: string,
@@ -94,21 +96,29 @@ export class BillsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('clientId') clientId?: string,
+    @Res({ passthrough: true }) res?: Response,
   ) {
     const pageNum = page ? Math.max(1, parseInt(page, 10) || 1) : 1;
     const limitNum = limit
       ? Math.min(200, Math.max(1, parseInt(limit, 10) || 50))
       : 50;
     const isLight = light === 'true' || light === '1';
-    return this.billsService.findAll(
-      pageNum,
-      limitNum,
-      isLight,
-      patientId,
-      startDate,
-      endDate,
-      clientId,
-    );
+    const [bills, total] = await Promise.all([
+      this.billsService.findAll(
+        pageNum,
+        limitNum,
+        isLight,
+        patientId,
+        startDate,
+        endDate,
+        clientId,
+      ),
+      this.billsService.countAll(patientId, startDate, endDate, clientId),
+    ]);
+    // The body stays a bare array (backward compatible); the total lets the
+    // UI tell users when a worklist was cut off at `limit`.
+    res?.setHeader('X-Total-Count', String(total));
+    return bills;
   }
 
   @Get('cancelled')

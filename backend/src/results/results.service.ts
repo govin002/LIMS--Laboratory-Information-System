@@ -1,6 +1,7 @@
 import {
   Injectable,
   NotFoundException,
+  ConflictException,
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
@@ -59,7 +60,23 @@ export class ResultsService {
     });
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // 0. Resolve or create specimen from billItemId
+      // 0a. Serialise every save for this bill item. Two technicians (or a
+      //     double-submitted request) saving the same test now run one after
+      //     the other, so neither creates a duplicate specimen/result nor
+      //     validates a state transition against stale data.
+      const locked = await tx.$queryRaw<{ status: string }[]>`
+        SELECT "status" FROM "bill_items" WHERE "id" = ${billItemId} FOR UPDATE`;
+      if (locked.length === 0) {
+        throw new NotFoundException(`Bill item ${billItemId} not found`);
+      }
+      if (locked[0].status === 'cancelled') {
+        throw new ConflictException(
+          'This test has been cancelled; results cannot be saved',
+        );
+      }
+
+      // 0b. Resolve or create specimen from billItemId (safe: the row lock
+      //     above means only one transaction at a time gets here per item)
       let specimen = await tx.specimen.findFirst({
         where: { billItemId },
       });
@@ -87,9 +104,12 @@ export class ResultsService {
         });
       }
 
-      // 1. Fetch existing result (if any) by specimenId
+      // 1. Fetch the CURRENT result: after a retest that is the newest row,
+      //    not an arbitrary one (findFirst without orderBy picked the original).
+      //    Same ordering as reopen/retest/getResultStatus.
       const existing = await tx.testResult.findFirst({
         where: { specimenId: specimen.id },
+        orderBy: { createdAt: 'desc' },
       });
 
       const currentStatus = WorkflowStateMachine.parse(existing?.status);
@@ -416,6 +436,17 @@ export class ResultsService {
           : 'Report re-opened for editing after dispatch';
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // Compare-and-set: only reopen if nobody changed the status since we read
+      // it (e.g. a concurrent verify/dispatch or a second reopen click).
+      const cas = await tx.testResult.updateMany({
+        where: { id: result.id, status: result.status },
+        data: { status: result.status },
+      });
+      if (cas.count === 0) {
+        throw new ConflictException(
+          'This report was just changed by someone else. Reload and try again.',
+        );
+      }
       // Update the result status back to completed (re-opened for editing)
       const updatedResult = await tx.testResult.update({
         where: { id: result.id },
@@ -475,6 +506,17 @@ export class ResultsService {
     });
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Serialise with saveResult/other retests on the same item so the
+      // "current result" read below cannot be stale.
+      const locked = await tx.$queryRaw<{ status: string }[]>`
+        SELECT "status" FROM "bill_items" WHERE "id" = ${billItemId} FOR UPDATE`;
+      if (locked.length === 0) {
+        throw new NotFoundException(`Bill item ${billItemId} not found`);
+      }
+      if (locked[0].status === 'cancelled') {
+        throw new ConflictException('This test has been cancelled');
+      }
+
       // Resolve specimen
       const specimen = await tx.specimen.findFirst({
         where: { billItemId },

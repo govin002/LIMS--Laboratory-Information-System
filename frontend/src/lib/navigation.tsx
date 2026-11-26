@@ -39,7 +39,7 @@ export const navModules: NavModule[] = [
   {
     label: 'Billing',
     items: [
-      { label: 'Billing', path: '/billing', icon: <PointOfSaleIcon />, permission: 'patients:create' },
+      { label: 'Billing', path: '/billing', icon: <PointOfSaleIcon />, permission: 'billing:create' },
     ],
   },
   {
@@ -52,7 +52,7 @@ export const navModules: NavModule[] = [
   {
     label: 'Administration',
     items: [
-      { label: 'Settings', path: '/settings', icon: <TuneIcon />, permission: 'settings' },
+      { label: 'Settings', path: '/settings', icon: <TuneIcon />, permission: 'settings:read' },
     ],
   },
 ];

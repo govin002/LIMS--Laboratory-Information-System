@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useAuthStore } from '../stores/auth-store';
 
@@ -16,19 +17,20 @@ const ORGANISATIONS = [
 
 export function SuperadminLoginPage() {
   const navigate = useNavigate();
-  const { login, isLoading, error, isAuthenticated } = useAuthStore();
+  const { login, logout, isLoading, error, isAuthenticated, hasRole } = useAuthStore();
+  const [roleError, setRoleError] = useState<string | null>(null);
 
   const [org, setOrg] = useState(ORGANISATIONS[0].value);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [pendingLogin, setPendingLogin] = useState(false);
 
-  // If already authenticated, skip straight to the dashboard.
+  // Already signed in as a Superadmin: skip straight to the dashboard.
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && hasRole('Superadmin')) {
       navigate('/superadmin/dashboard', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, hasRole, navigate]);
 
   if (isLoading) {
     return (
@@ -46,13 +48,21 @@ export function SuperadminLoginPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (pendingLogin) return; // ignore double submit
     setPendingLogin(true);
+    setRoleError(null);
     try {
-      await login(username, password, org);
+      // The organisation picker is informational; auth is per user.
+      await login(username, password);
+      if (!useAuthStore.getState().hasRole('Superadmin')) {
+        // Valid user, but not a Superadmin: do not keep a session here.
+        await logout();
+        setRoleError('This account is not a Superadmin.');
+        return;
+      }
       navigate('/superadmin/dashboard', { replace: true });
-    } catch (e) {
-      // error is set by the store; re-throw is handled by the catch
-      throw e;
+    } catch {
+      // The store has already put the message in `error`; nothing to rethrow.
     } finally {
       setPendingLogin(false);
     }
@@ -191,7 +201,7 @@ export function SuperadminLoginPage() {
             sx={{ '& .MuiOutlinedInput-root': { color: '#fff' }, '& .MuiOutlinedInput-input': { color: '#fff' } }}
           />
 
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {(roleError || error) && <Alert severity="error" sx={{ mb: 2 }}>{roleError || error}</Alert>}
 
           <Button
             type="submit"

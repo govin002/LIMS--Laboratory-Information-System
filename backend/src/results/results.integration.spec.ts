@@ -67,6 +67,8 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       billId: 'bill-uuid',
     });
     mockTx = {
+      // SELECT … FOR UPDATE on bill_items (row lock) — item exists, not cancelled
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'collected' }]),
       specimen: {
         findFirst: jest.fn(),
         create: jest.fn(),
@@ -85,6 +87,8 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
         create: jest.fn(),
         update: jest.fn(),
         upsert: jest.fn(),
+        // reopen compare-and-set on the status it read
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       testParameterResult: {
         deleteMany: jest.fn(),

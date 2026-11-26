@@ -30,6 +30,8 @@ const PERMISSION_MATRIX = [
     actions: ['create', 'read', 'update', 'delete', 'export', 'sign'],
   },
   { resource: 'dashboard', actions: ['read', 'export'] },
+  { resource: 'settings', actions: ['read', 'update'] },
+  { resource: 'monitoring', actions: ['read'] },
   { resource: 'audit_logs', actions: ['read', 'export'] },
   {
     resource: 'results',

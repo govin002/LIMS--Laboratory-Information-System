@@ -7,13 +7,17 @@ import {
   Body,
   Param,
   UseGuards,
+  SetMetadata,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
-import { SuperadminGuard } from '../rbac/guards/superadmin.guard';
+import {
+  SuperadminGuard,
+  SUPERADMIN_KEY,
+} from '../rbac/guards/superadmin.guard';
 
 @ApiTags('Clients')
 @ApiBearerAuth('JWT-auth')
@@ -29,7 +33,13 @@ export class ClientsController {
   }
 
   @Get('superadmin-summary')
-  @ApiOperation({ summary: 'Superadmin overview: client count, active clients, platform deployment' })
+  // SuperadminGuard is opt-in by metadata: without this mark ANY logged-in
+  // user could read the cross-client overview.
+  @SetMetadata(SUPERADMIN_KEY, ['superadmin'])
+  @ApiOperation({
+    summary:
+      'Superadmin overview: client count, active clients, platform deployment',
+  })
   superadminSummary() {
     return this.service.getSuperadminSummary();
   }

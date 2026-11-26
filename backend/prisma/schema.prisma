@@ -223,6 +223,8 @@ model Patient {
   @@index([firstName, lastName])
   @@index([createdAt])
   @@index([updatedAt])
+  @@index([clientId])
+  @@index([refDoctorId])
   @@map("patients")
 }
 
@@ -295,6 +297,8 @@ model TestParameter {
   antibioticIds  String? // comma-separated antibiotic IDs for AST
   trackGrowth    Boolean   @default(true) // show growth/colony fields in result entry
   organismIds    String? // comma-separated list of pre-configured organism IDs for this parameter
+  ageMinMonths   Int? // inclusive lower age bound (months) for this reference-range row
+  ageMaxMonths   Int? // inclusive upper age bound (months) for this reference-range row
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -415,6 +419,7 @@ model Bill {
   billedAt    DateTime  @default(now())
   billedAtBS  String?   // BS date as YYYY-MM-DD
   printCount  Int       @default(0) // Number of printed copies of this bill
+  reportPrintCount Int  @default(0) // Number of printed copies of the result report
   version     Int       @default(1) // Optimistic locking — bumped on every update
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
@@ -527,7 +532,7 @@ model TestResult {
   cultureFindings  CultureFinding[]
   statusHistory    ResultStatusHistory[]
 
-  @@index([specimenId])
+  @@index([specimenId, createdAt])
   @@index([status])
   @@index([parentResultId])
   @@map("test_results")
@@ -696,13 +701,13 @@ model Client {
   address        String?
   commissionRate Float? // Commission/discount rate for referral (percentage)
   isActive       Boolean  @default(true)
-  /** Platform deployment mode for this client */
+  // Platform deployment mode for this client
   platform       String   @default("self_hosted")
-  /** 1 = hosted on our cloud (SaaS), 0 = self-hosted on client's own server */
+  // 1 = hosted on our cloud (SaaS), 0 = self-hosted on client's own server
   isCloud        Boolean  @default(false)
-  /** Active client count (bills open / patients active) */
+  // Active client count (bills open / patients active)
   activeClients  Int      @default(0)
-  /** Number of currently open/active bills */
+  // Number of currently open/active bills
   activeBills    Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
