@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAnalyzerDto } from './dto/create-analyzer.dto';
 import { UpdateAnalyzerDto } from './dto/update-analyzer.dto';
@@ -12,7 +16,10 @@ export class AnalyzersService {
   async findAll() {
     return this.prisma.analyzer.findMany({
       orderBy: { name: 'asc' },
-      include: { department: true, _count: { select: { analyteMappings: true } } },
+      include: {
+        department: true,
+        _count: { select: { analyteMappings: true } },
+      },
     });
   }
 
@@ -36,7 +43,9 @@ export class AnalyzersService {
   }
 
   async create(dto: CreateAnalyzerDto) {
-    const existing = await this.prisma.analyzer.findUnique({ where: { code: dto.code } });
+    const existing = await this.prisma.analyzer.findUnique({
+      where: { code: dto.code },
+    });
     if (existing) throw new ConflictException('Analyzer code already exists');
     return this.prisma.analyzer.create({ data: dto });
   }

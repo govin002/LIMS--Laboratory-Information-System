@@ -252,7 +252,20 @@ function CollectionDialog({
     if (printRequested.current) {
       printRequested.current = false;
       const t = setTimeout(() => {
+        // @page margin comes from Settings → Print Settings → sticker
+        // "Page Margin": 0 (default) prints edge-to-edge for die-cut labels
+        // and removes the space the browser would otherwise fill with its own
+        // date/title header-footer; raise it for stock whose driver needs an
+        // unprintable-area buffer. Cleaned up when the print dialog closes.
+        const marginMm = Math.max(0, sticker.pageMarginMm ?? 0);
+        const existing = document.getElementById('sticker-print-page');
+        if (existing) existing.remove();
+        const style = document.createElement('style');
+        style.id = 'sticker-print-page';
+        style.textContent = `@page { size: auto; margin: ${marginMm}mm; }`;
+        document.head.appendChild(style);
         window.print();
+        window.addEventListener('afterprint', () => style.remove(), { once: true });
       }, 200);
       return () => clearTimeout(t);
     }
@@ -383,6 +396,7 @@ function CollectionDialog({
               </Typography>
               <BarcodeRenderer
                 value={bill.labNo || "N/A"}
+                format={sticker.barcodeFormat ?? 'CODE128'}
                 widthPx={sticker.barcodeWidthPx ?? 160}
                 heightPx={sticker.barcodeHeightPx ?? 30}
               />
@@ -398,8 +412,12 @@ function CollectionDialog({
               '@media print': {
                 display: 'flex !important',
                 position: 'fixed',
-                top: '5mm',
-                left: '5mm',
+                // With page margin 0 (die-cut labels) nudge the label 5mm from
+                // the corner so most drivers' unprintable strip can't clip it.
+                // With a configured page margin, @page already insets the
+                // printable area — sit at its origin (no double offset).
+                top: (sticker.pageMarginMm ?? 0) > 0 ? '0' : '5mm',
+                left: (sticker.pageMarginMm ?? 0) > 0 ? '0' : '5mm',
                 width: `${sticker.widthMm}mm`,
                 height: `${sticker.heightMm}mm`,
                 flexDirection: 'column',
@@ -442,6 +460,7 @@ function CollectionDialog({
             </Typography>
             <BarcodeRenderer
               value={bill.labNo || "N/A"}
+              format={sticker.barcodeFormat ?? 'CODE128'}
               widthPx={sticker.barcodeWidthPx ?? 160}
               heightPx={sticker.barcodeHeightPx ?? 30}
               sx={{ maxWidth: '100%', height: 'auto' }}

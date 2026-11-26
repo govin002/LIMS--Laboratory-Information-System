@@ -2,7 +2,11 @@ import { IsString, IsOptional, IsNotEmpty, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUnitDto {
-  @ApiPropertyOptional({ description: 'Short code', maxLength: 20, example: 'MGDL' })
+  @ApiPropertyOptional({
+    description: 'Short code',
+    maxLength: 20,
+    example: 'MGDL',
+  })
   @IsString()
   @IsOptional()
   @MaxLength(20)

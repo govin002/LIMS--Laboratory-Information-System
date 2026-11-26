@@ -37,6 +37,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Switch from '@mui/material/Switch';
 
 import { useTheme } from '@mui/material/styles';
 
@@ -84,6 +85,7 @@ import { A4_WIDTH, A4_HEIGHT, HALF_HEIGHT } from '../components/InvoiceSummary';
 import { buildLetterheadPreviewData, resolveSignatories, type LetterheadReportData } from '../lib/letterheadPreview';
 import type { Bill, BillItem, Department, TestParameter } from '../types';
 import { buildResultsTableTSV, buildCultureAstData, buildCultureAstString, buildReportObject, isParameterVisibleForSex } from '../lib/reportHelpers';
+import { selectApplicableParameters, type DemographicContext } from '../lib/lab';
 import { canTransitionToStatus, canAdvanceToStatus } from '../../../shared/workflow';
 
 // ─── NepaliDatePicker ────────────────────────────────────────────
@@ -294,6 +296,7 @@ export default function ResultVerificationPage() {
   const [resultValues, setResultValues] = useState<Record<string, string>>({});
   const [resultRemarks, setResultRemarks] = useState<Record<string, string>>({});
   const [statusHistory, setStatusHistory] = useState<any[]>([]);
+  const [statusHistoryExpanded, setStatusHistoryExpanded] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
@@ -316,15 +319,20 @@ export default function ResultVerificationPage() {
     else inputRefsMap.current.delete(paramId);
   }, []);
 
+  /** Demographic context (sex + age) of the patient on the open dialog's bill. */
+  const dialogPatientCtx = useCallback((): DemographicContext | null => {
+    const patient = (dialogBill?.patient as any) || {};
+    if (!patient.sex && patient.age == null) return null;
+    return { sex: patient.sex || '', age: Number(patient.age) || 0, ageUnit: patient.ageUnit || 'YRS' };
+  }, [dialogBill]);
+
   /** Move focus to the next or previous non-heading parameter input */
   const moveFocus = useCallback((currentParamId: string, direction: 'next' | 'prev') => {
     // Get the current item's visible params to determine order
     const item = dialogItem;
     if (!item) return;
-    const allParams = item.test?.parameters || [];
-    const patientSex = (dialogBill?.patient as any)?.sex || '';
-    const visibleParams = allParams.filter((p: any) =>
-      p.isHeading || isParameterVisibleForSex(p.gender, patientSex)
+    const visibleParams = selectApplicableParameters(item.test?.parameters || [], dialogPatientCtx()).filter((p: any) =>
+      p.isHeading || isParameterVisibleForSex(p.gender, (dialogBill?.patient as any)?.sex || '')
     );
     // Find current index (only non-heading params have inputs)
     const inputParams = visibleParams.filter((p: any) => !p.isHeading);
@@ -501,6 +509,19 @@ export default function ResultVerificationPage() {
   }, 'result-verification');
   const colKeys = ['test', 'refRange', 'result', 'unit', 'method', 'flag', 'remarks'] as const;
 
+  const {
+    colPxWidths: patientColWidths,
+    startResize: startPatientResize,
+  } = useResizableColumns({
+    patient_serial: 34,
+    patient_id: 80,
+    patient_name: 175,
+    patient_billNo: 95,
+    patient_labNo: 85,
+    patient_mobile: 95,
+    patient_ageSex: 70,
+  }, 'result-patients');
+
   // ── Report Preview State ────────────────────────────────────────
   const [reportData, setReportData] = useState<Record<string, string>>({});
   const [previewReport, setPreviewReport] = useState<any>(null);
@@ -517,8 +538,10 @@ export default function ResultVerificationPage() {
       placement here and the report-table columns further below. */
   const printSettings = loadPrintSettings();
   /** Repeat the signature block at the bottom of every printed page vs. last
-      page only. Configured lab-wide in Settings → Print Settings. */
-  const repeatSignatures = printSettings.repeatSignatures !== false;
+      page only. Defaults to the lab-wide Settings → Print Settings value;
+      overridable per print run from the print dialog sidebar. */
+  const [repeatSignaturesOverride, setRepeatSignaturesOverride] = useState<boolean | null>(null);
+  const repeatSignatures = repeatSignaturesOverride ?? (printSettings.repeatSignatures !== false);
 
   // ── Derived Data ───────────────────────────────────────────────
 
@@ -728,7 +751,11 @@ export default function ResultVerificationPage() {
     const patient = bill.patient || {};
     const patientName = getPatientName(patient);
     const patientSex = (patient.sex || '').toLowerCase();
-    const params = item.test?.parameters || [];
+    // Demographic selection: pick the sex/age-appropriate row of each parameter group
+    const params = selectApplicableParameters(
+      item.test?.parameters || [],
+      { sex: patient.sex || '', age: Number(patient.age) || 0, ageUnit: patient.ageUnit || 'YRS' },
+    );
 
     // Build tab-separated results table using shared utility
     const methodId = item.test?.methodId || '';
@@ -832,6 +859,8 @@ export default function ResultVerificationPage() {
   }, [methods, antibiotics, organisms]);
 
   const openDialog = useCallback(async (type: DialogType, itemId?: string) => {
+    // Print options start from the lab-wide defaults on every fresh print run
+    if (type === 'print') setRepeatSignaturesOverride(null);
     // For 'edit' with multiple tests: load ALL selected items at once
     if (type === 'edit' && selectedTests.size > 1) {
       // Items may come from different bills for the same patient
@@ -1061,9 +1090,7 @@ export default function ResultVerificationPage() {
             const combinedValues: Record<string, string> = {};
             const combinedRemarks: Record<string, string> = {};
             const combinedCFs: any[] = [];
-            const combinedTables: string[] = [];
-
-            for (const it of allItems) {
+            const combinedTables: string[] = [];              for (const it of allItems) {
               if (it.specimen?.testResults?.[0]?.parameterResults) {
                 for (const pr of it.specimen.testResults[0].parameterResults) {
                   combinedValues[pr.parameterId] = pr.value || '';
@@ -1072,7 +1099,11 @@ export default function ResultVerificationPage() {
               }
               // Add test name as a header before its parameters
               const testParamMethodId = it.test?.methodId || '';
-              const testParams = it.test?.parameters || [];
+              const testParams = selectApplicableParameters(it.test?.parameters || [], {
+                sex: billDetail.patient?.sex || '',
+                age: Number(billDetail.patient?.age) || 0,
+                ageUnit: billDetail.patient?.ageUnit || 'YRS',
+              });
               const testResultsTsv = buildResultsTableTSV(testParams, combinedValues, combinedRemarks, (billDetail.patient?.sex || '').toLowerCase(), methods, testParamMethodId);
               if (testResultsTsv) {
                 combinedTables.push(`${it.test?.name || 'Test'}\n${testResultsTsv}`);
@@ -1121,7 +1152,11 @@ export default function ResultVerificationPage() {
             const multiTests = allItems.map((it: any) => ({
               name: it.test?.name || 'Test',
               department: it.test?.department || '',
-              results: (it.test?.parameters || []).map((p: any) => {
+              results: selectApplicableParameters(it.test?.parameters || [], {
+                sex: patient.sex || '',
+                age: Number(patient.age) || 0,
+                ageUnit: patient.ageUnit || 'YRS',
+              }).map((p: any) => {
                 if (p.isHeading) return { isHeader: true, name: p.name };
                 const val = combinedValues[p.id] || '';
                 return { isHeader: false, name: p.name, result: val, unit: p.unit || '', normalRange: p.referenceRange || '', flag: null };
@@ -1156,7 +1191,14 @@ export default function ResultVerificationPage() {
                     itRems[pr.parameterId] = pr.remarks || '';
                   }
                 }
-                const tsv = buildResultsTableTSV(it.test?.parameters || [], itVals, itRems, patientSex, methods, it.test?.methodId || '');
+                const tsv = buildResultsTableTSV(
+                  selectApplicableParameters(it.test?.parameters || [], {
+                    sex: patient.sex || '',
+                    age: Number(patient.age) || 0,
+                    ageUnit: patient.ageUnit || 'YRS',
+                  }),
+                  itVals, itRems, patientSex, methods, it.test?.methodId || '',
+                );
                 if (tsv) combinedTables.push(`${it.test?.name || 'Test'}\n${tsv}`);
                 if (it.specimen?.testResults?.[0]?.cultureFindings) {
                   combinedCFs.push(...it.specimen.testResults[0].cultureFindings);
@@ -1259,6 +1301,15 @@ export default function ResultVerificationPage() {
     : effectivePrintPageSize === 'half'
       ? reportPageSettings.noHeaderGapHalfPx
       : reportPageSettings.noHeaderGapPx;
+
+  /** Blank space above the signature block for handwritten comments/endnotes
+      (Settings → Print Settings). Smaller on compact half-page sheets. */
+  const signatureGapPx = Math.max(
+    0,
+    effectivePrintPageSize === 'half'
+      ? Math.round((reportPageSettings.signatureGapPx || 0) * 0.5)
+      : reportPageSettings.signatureGapPx || 0,
+  );
 
   /** Lab-wide print settings — drives which columns appear on the report sheet. */
   const reportColumnProps = {
@@ -1457,12 +1508,16 @@ export default function ResultVerificationPage() {
         // (e.g. already authorized) so one item can't fail the whole batch.
         if (!canTransition(fullItem.status, 'verified')) { failCount++; continue; }
 
-        const params = fullItem.test?.parameters || [];
-        const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+        const pat = (billDetail.patient || {}) as any;
+        const params = selectApplicableParameters<TestParameter>(fullItem.test?.parameters || [], {
+          sex: pat.sex || '', age: Number(pat.age) || 0, ageUnit: pat.ageUnit || 'YRS',
+        });
+        const prsAny = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+        const prs = (prsAny as Array<{ parameterId: string; value: string | null; remarks: string | null }>) || [];
         const results = params
           .filter((p: TestParameter) => !p.isHeading)
           .map((p: TestParameter) => {
-            const existingPr = prs.find((pr: any) => pr.parameterId === p.id);
+            const existingPr = prs.find((pr) => pr.parameterId === p.id);
             return {
               parameterId: p.id,
               value: existingPr?.value || '',
@@ -1511,12 +1566,16 @@ export default function ResultVerificationPage() {
         // (e.g. still verifying) so one item can't fail the whole batch.
         if (!canTransition(fullItem.status, 'dispatched')) { failCount++; continue; }
 
-        const params = fullItem.test?.parameters || [];
-        const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+        const pat = (billDetail.patient || {}) as any;
+        const params = selectApplicableParameters<TestParameter>(fullItem.test?.parameters || [], {
+          sex: pat.sex || '', age: Number(pat.age) || 0, ageUnit: pat.ageUnit || 'YRS',
+        });
+        const prsAny = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
+        const prs = (prsAny as Array<{ parameterId: string; value: string | null; remarks: string | null }>) || [];
         const results = params
           .filter((p: TestParameter) => !p.isHeading)
           .map((p: TestParameter) => {
-            const existingPr = prs.find((pr: any) => pr.parameterId === p.id);
+            const existingPr = prs.find((pr) => pr.parameterId === p.id);
             return {
               parameterId: p.id,
               value: existingPr?.value || '',
@@ -1594,7 +1653,7 @@ export default function ResultVerificationPage() {
           return;
         }
         const savePromises = eligible.map(async (item) => {
-          const params = item.test?.parameters || [];
+          const params = selectApplicableParameters(item.test?.parameters || [], dialogPatientCtx());
           const itemCFs = editCultureFindings[item.id] || [];
           const payload: any = {
             status: targetStatus,
@@ -1635,7 +1694,7 @@ export default function ResultVerificationPage() {
 
       // Single-item save (preview, cancel, etc.)
       if (!dialogItem) return;
-      const params = dialogItem.test?.parameters || [];
+      const params = selectApplicableParameters(dialogItem.test?.parameters || [], dialogPatientCtx());
       const payload: any = {
         status: targetStatus,
         results: params
@@ -1827,7 +1886,10 @@ export default function ResultVerificationPage() {
               const fullItem = billDetail.items.find((i: any) => i.id === id);
               if (!fullItem) continue;
 
-              const params = fullItem.test?.parameters || [];
+              const pat = (billDetail.patient || {}) as any;
+              const params = selectApplicableParameters(fullItem.test?.parameters || [], {
+                sex: pat.sex || '', age: Number(pat.age) || 0, ageUnit: pat.ageUnit || 'YRS',
+              });
               const prs = fullItem.specimen?.testResults?.[0]?.parameterResults || [];
               const results = params
                 .filter((p: any) => !p.isHeading)
@@ -1937,15 +1999,15 @@ export default function ResultVerificationPage() {
   });
 
   const thSx = {
-    fontWeight: 700, fontSize: '0.625rem', textTransform: 'uppercase' as const,
-    letterSpacing: '0.04em', color: theme.palette.text.secondary,
+    fontWeight: 700, fontSize: '0.58rem', textTransform: 'uppercase' as const,
+    letterSpacing: '0.02em', color: theme.palette.text.secondary,
     bgcolor: isDark ? theme.palette.background.default : '#F8FAFC',
-    borderBottom: '2px solid', borderBottomColor: theme.palette.primary.main,
-    py: 0.5, px: 0.75, whiteSpace: 'nowrap' as const,
+    borderBottom: '1.5px solid', borderBottomColor: theme.palette.primary.main,
+    py: 0.28, px: 0.5, whiteSpace: 'nowrap' as const,
   };
 
   const tdSx = {
-    py: 0.5, px: 0.75, fontSize: '0.6875rem',
+    py: 0.32, px: 0.6, fontSize: '0.65rem',
     borderBottom: '1px solid', borderColor: isDark ? theme.palette.divider : '#F1F5F9',
   };
 
@@ -1970,9 +2032,9 @@ export default function ResultVerificationPage() {
   // ── Render ─────────────────────────────────────────────────────
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>      {/* ═══════════════════ FILTER PANEL ══════════════════════ */}
-      <Card variant="outlined" sx={{ borderRadius: 1.5, flexShrink: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ p: 0.75, '&:last-child': { pb: 0.75 }, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, height: '100%' }}>      {/* ═══════════════════ FILTER PANEL ══════════════════════ */}
+      <Card variant="outlined" sx={{ borderRadius: 1.25, flexShrink: 0, overflow: 'hidden' }}>
+        <CardContent sx={{ p: 0.5, '&:last-child': { pb: 0.5 }, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
           {/* Row 1 — Search | Date */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'stretch' }}>
             {/* ── SEARCH ZONE ── */}
@@ -2132,22 +2194,22 @@ export default function ResultVerificationPage() {
 
       {/* ═══════════════════ ACTIONS BAR ════════════════════════ */}
       <Box sx={{
-        display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center',
-        p: 1, borderRadius: 2,
+        display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center',
+        p: 0.5, borderRadius: 1.25,
         bgcolor: isDark ? 'rgba(30,58,95,0.12)' : '#F0F4F8',
         border: '1px solid', borderColor: isDark ? 'rgba(30,58,95,0.3)' : '#E2E8F0',
       }}>
-        <Button variant="outlined" size="small" onClick={refreshAfterSave} sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 1, py: 0.25 }}><RefreshIcon sx={{ fontSize: 14 }} /></Button>
+        <Button variant="outlined" size="small" onClick={refreshAfterSave} sx={{ borderRadius: 1, textTransform: 'none', fontWeight: 600, fontSize: '0.6875rem', minWidth: 0, px: 0.75, py: 0.2 }}><RefreshIcon sx={{ fontSize: 13 }} /></Button>
 
         {/* Active-filter count + clear-all — stay on the left next to Refresh */}
         {activeFilterCount > 0 && (
           <Chip label={`${activeFilterCount} active`} size="small"
-            sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, bgcolor: theme.palette.primary.main + '15', color: theme.palette.primary.main }} />
+            sx={{ height: 16, fontSize: '0.5rem', fontWeight: 700, bgcolor: theme.palette.primary.main + '15', color: theme.palette.primary.main, mr: 0.25 }} />
         )}
         {hasActiveFilters && (
           <Tooltip title="Clear all filters">
-            <IconButton size="small" onClick={handleClearFilters} sx={{ color: theme.palette.primary.main, '&:hover': { bgcolor: theme.palette.primary.main + '15' } }}>
-              <FilterListOffIcon sx={{ fontSize: 16 }} />
+            <IconButton size="small" onClick={handleClearFilters} sx={{ color: theme.palette.primary.main, '&:hover': { bgcolor: theme.palette.primary.main + '15' }, p: 0.25 }}>
+              <FilterListOffIcon sx={{ fontSize: 14 }} />
             </IconButton>
           </Tooltip>
         )}
@@ -2155,14 +2217,16 @@ export default function ResultVerificationPage() {
         {/* Push the action buttons to the right side of the bar */}
         <Box sx={{ flex: 1 }} />
 
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
-        {/* Primary Actions Row: Preview, Edit, Verify, Authorize — right-aligned */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
-          {PRIMARY_ACTIONS
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.15 }} />
+        {/* Actions — compact single packed row; primary first, then secondary */}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25, alignItems: 'center', justifyContent: 'flex-end' }}>
+          {[...PRIMARY_ACTIONS, ...SECONDARY_ACTIONS]
             .filter(btn => {
+              if (!btn.permission) return true;
+              if (btn.key === 'reopen') {
+                return user?.permissions?.includes('results:reopen') || user?.permissions?.includes('results:edit_locked');
+              }
               if (btn.permission && !user?.permissions?.includes(btn.permission)) return false;
-              // Workflow-config gating — hide buttons whose stage is disabled in
-              // Settings → Lab Workflow so this page works in parallel with it.
               const stageGate: Record<string, string> = { edit: 'entry', verify: 'verification', authorize: 'authorization', dispatch: 'dispatch' };
               const stage = stageGate[btn.key];
               return !stage || activeStages.includes(stage);
@@ -2170,26 +2234,14 @@ export default function ResultVerificationPage() {
             .map((btn) => (
               <Tooltip key={btn.key} title={btn.label}>
                 <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
-                  sx={actionBtnSx(btn.color)}>{btn.label}</Button>
-              </Tooltip>
-            ))}
-        </Box>
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
-        {/* Secondary Actions Row: Print, Cancel, PDF, Email, SMS, Detail, Special Cancel — right-aligned */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
-          {SECONDARY_ACTIONS
-            .filter(btn => {
-              if (!btn.permission) return true;
-              // Reopen is also available to the controller override role
-              if (btn.key === 'reopen') {
-                return user?.permissions?.includes('results:reopen') || user?.permissions?.includes('results:edit_locked');
-              }
-              return user?.permissions?.includes(btn.permission);
-            })
-            .map((btn) => (
-              <Tooltip key={btn.key} title={btn.label}>
-                <Button size="small" variant="text" startIcon={btn.icon} onClick={() => handleActionButton(btn.key)}
-                  sx={actionBtnSx(btn.color)}>{btn.label}</Button>
+                  sx={{
+                    ...actionBtnSx(btn.color),
+                    fontSize: '0.625rem',
+                    px: 0.75,
+                    py: 0.2,
+                    minWidth: 0,
+                    '& .MuiButton-startIcon': { fontSize: 13 },
+                  }}>{btn.label}</Button>
               </Tooltip>
             ))}
         </Box>
@@ -2215,65 +2267,89 @@ export default function ResultVerificationPage() {
                   <Chip label={`${filteredPatients.length}`} size="small"
                     sx={{ height: 18, fontSize: '0.5625rem', fontWeight: 700, bgcolor: theme.palette.primary.main + '15', color: theme.palette.primary.main }} />
                 </Box>
-                <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
-                  <Table stickyHeader size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={thSx}>#</TableCell>
-                        <TableCell sx={thSx}>ID</TableCell>
-                        <TableCell sx={thSx}>Name</TableCell>
-                        <TableCell sx={thSx}>Bill No</TableCell>
-                        <TableCell sx={thSx}>Lab No</TableCell>
-                        <TableCell sx={thSx}>Mobile</TableCell>
-                        <TableCell sx={thSx}>Age/Sex</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {filteredPatients.length === 0 ? (
-                        <TableRow><TableCell colSpan={7} sx={{ textAlign: 'center', py: 4 }}>
-                          <Typography variant="body2" sx={{ color: theme.palette.text.disabled }}>No patients match your filters</Typography>
-                          {!hasActiveFilters && (
-                            <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', mt: 0.5 }}>
-                              No results for this date range — try widening it via the Days back field
-                            </Typography>
-                          )}
-                        </TableCell></TableRow>
-                      ) : filteredPatients.map((patient, idx) => {
-                        const isSel = selectedRowKey === patient.rowKey;
-                        return (
-                          <TableRow key={patient.rowKey} hover onClick={() => handleSelectPatient(patient.id, patient.rowKey)}
-                            sx={{
-                              cursor: 'pointer',
-                              bgcolor: isSel ? (isDark ? 'rgba(30,58,95,0.3)' : theme.palette.primary.main + '12') : idx % 2 === 1 ? (isDark ? 'rgba(255,255,255,0.02)' : '#FAFBFC') : 'transparent',
-                              '&:hover': { bgcolor: isSel ? (isDark ? 'rgba(30,58,95,0.35)' : theme.palette.primary.main + '18') : (isDark ? 'rgba(30,58,95,0.12)' : '#F0F9FF') },
-                              transition: 'background-color 0.1s ease',
-                            }}>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: isSel ? 700 : 400, color: isSel ? theme.palette.primary.main : theme.palette.text.secondary }}>{patient.serial}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#60A5FA' : '#1E40AF' }}>{patient.patientId}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: theme.palette.text.primary }}>{patient.name}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: theme.palette.text.secondary }}>{patient.billNo}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#34D399' : '#0F766E' }}>{patient.labNo}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.secondary }}>{patient.mobile}</Typography>
-                            </TableCell>
-                            <TableCell sx={tdSx}>
-                              <Typography sx={{ fontSize: '0.6875rem', color: theme.palette.text.secondary }}>{patient.ageSex}</Typography>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                <TableContainer sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                  {/* Draggable header strip synced to patientColWidths — shares the
+                      same scroll container and paddings as the rows below so the
+                      header and body move and align as one grid. */}
+                  <ResizableColumnHeaders
+                    headers={[
+                      { key: 'patient_serial', label: '#' },
+                      { key: 'patient_id', label: 'ID' },
+                      { key: 'patient_name', label: 'NAME' },
+                      { key: 'patient_billNo', label: 'BILL NO' },
+                      { key: 'patient_labNo', label: 'LAB NO' },
+                      { key: 'patient_mobile', label: 'MOBILE' },
+                      { key: 'patient_ageSex', label: 'AGE/SEX' },
+                    ]}
+                    colWidthsCss={`${patientColWidths.patient_serial}px ${patientColWidths.patient_id}px ${patientColWidths.patient_name}px ${patientColWidths.patient_billNo}px ${patientColWidths.patient_labNo}px ${patientColWidths.patient_mobile}px ${patientColWidths.patient_ageSex}px`}
+                    onStartResize={startPatientResize}
+                    gap={0}
+                    px={0.5}
+                    cellPx={0.6}
+                    sticky
+                  />
+                  {filteredPatients.length === 0 ? (
+                      <Box sx={{ textAlign: 'center', py: 4 }}>
+                        <Typography variant="body2" sx={{ color: theme.palette.text.disabled }}>No patients match your filters</Typography>
+                        {!hasActiveFilters && (
+                          <Typography variant="caption" sx={{ color: theme.palette.text.disabled, display: 'block', mt: 0.5 }}>
+                            No results for this date range — try widening it via the Days back field
+                          </Typography>
+                        )}
+                      </Box>
+                    ) : (
+                      <>
+                        {filteredPatients.map((patient, idx) => {
+                          const isSel = selectedRowKey === patient.rowKey;
+                          return (
+                            <Box
+                              key={patient.rowKey}
+                              onClick={() => handleSelectPatient(patient.id, patient.rowKey)}
+                              sx={{
+                                display: 'grid',
+                                gridTemplateColumns: getColWidths(
+                                  ['patient_serial', 'patient_id', 'patient_name', 'patient_billNo', 'patient_labNo', 'patient_mobile', 'patient_ageSex'],
+                                  {
+                                    patient_serial: true, patient_id: true, patient_name: true,
+                                    patient_billNo: true, patient_labNo: true, patient_mobile: true, patient_ageSex: true,
+                                  },
+                                ),
+                                gap: 0,
+                                cursor: 'pointer',
+                                bgcolor: isSel ? (isDark ? 'rgba(30,58,95,0.3)' : theme.palette.primary.main + '12') : idx % 2 === 1 ? (isDark ? 'rgba(255,255,255,0.02)' : '#FAFBFC') : 'transparent',
+                                '&:hover': { bgcolor: isSel ? (isDark ? 'rgba(30,58,95,0.35)' : theme.palette.primary.main + '18') : (isDark ? 'rgba(30,58,95,0.12)' : '#F0F9FF') },
+                                transition: 'background-color 0.1s ease',
+                                px: 0.5,
+                                borderBottom: '1px solid',
+                                borderColor: isDark ? theme.palette.divider : '#F1F5F9',
+                              }}
+                            >
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', fontWeight: isSel ? 700 : 400, color: isSel ? theme.palette.primary.main : theme.palette.text.secondary }}>{patient.serial}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#60A5FA' : '#1E40AF' }}>{patient.patientId}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.7rem', fontWeight: 600, color: theme.palette.text.primary }}>{patient.name}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, fontFamily: 'monospace', color: theme.palette.text.secondary }}>{patient.billNo}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', fontWeight: 600, fontFamily: 'monospace', color: isDark ? '#34D399' : '#0F766E' }}>{patient.labNo}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', color: theme.palette.text.secondary }}>{patient.mobile}</Typography>
+                              </Box>
+                              <Box sx={{ ...tdSx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: '0.65rem', color: theme.palette.text.secondary }}>{patient.ageSex}</Typography>
+                              </Box>
+                            </Box>
+                          );
+                        })}
+                      </>
+                    )}
                 </TableContainer>
               </Card>
 
@@ -2385,52 +2461,148 @@ export default function ResultVerificationPage() {
                 <CloseIcon fontSize="small" />
               </IconButton>
             </DialogTitle>
-            <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', bgcolor: isDark ? '#0F172A' : '#F1F5F9' }}>
-              <Box sx={{ '@media print': { display: 'none !important' } }}>
-                {dialogType === 'print' && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', mb: 1.5 }}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6875rem' }}>
-                      Paper size:
+            {dialogType === 'print' ? (
+              /* ── Print: sidebar options + preview + footer bar ── */
+              <DialogContent sx={{ p: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', bgcolor: isDark ? '#0F172A' : '#F1F5F9' }}>
+                <Box sx={{ display: 'flex', flex: 1, minHeight: 0, '@media print': { display: 'none !important' } }}>
+                  {/* ── Options sidebar ── */}
+                  <Box sx={{
+                    width: 250, flexShrink: 0, borderRight: '1px solid', borderColor: 'divider',
+                    bgcolor: isDark ? '#1E293B' : '#FFFFFF', px: 2, py: 2,
+                    display: 'flex', flexDirection: 'column', gap: 2.25, overflow: 'auto',
+                    '@media print': { display: 'none !important' },
+                  }}>
+                    <Typography sx={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'text.secondary' }}>
+                      Print Options
                     </Typography>
-                    <ToggleButtonGroup
-                      size="small"
-                      exclusive
-                      value={printPageSize}
-                      aria-label="Report paper size"
-                      onChange={(_, v) => { if (v !== null) setPrintPageSize(v as 'full' | 'half'); }}
-                      sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
-                    >
-                      <ToggleButton value="full">Full Page (A4)</ToggleButton>
-                      <ToggleButton value="half">Half Page</ToggleButton>
-                    </ToggleButtonGroup>
-                    <Box sx={{ width: 1, height: 20, bgcolor: 'divider', mx: 0.5, display: { xs: 'none', sm: 'block' } }} />
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: '0.6875rem' }}>
-                      Header:
-                    </Typography>
-                    <ToggleButtonGroup
-                      size="small"
-                      exclusive
-                      value={printHeader ? 'with' : 'without'}
-                      aria-label="Report letterhead header"
-                      onChange={(_, v) => { if (v !== null) setPrintHeader(v === 'with'); }}
-                      sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.6875rem', fontWeight: 600, px: 1.5, py: 0.5 } }}
-                    >
-                      <ToggleButton value="with">With Header</ToggleButton>
-                      <ToggleButton value="without">Without Header</ToggleButton>
-                    </ToggleButtonGroup>
+
+                    <Box>
+                      <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, mb: 0.75, color: 'text.primary' }}>Paper size</Typography>
+                      <ToggleButtonGroup
+                        fullWidth
+                        size="small"
+                        exclusive
+                        value={printPageSize}
+                        aria-label="Report paper size"
+                        onChange={(_, v) => { if (v !== null) setPrintPageSize(v as 'full' | 'half'); }}
+                        sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.75rem', fontWeight: 600, px: 1, py: 0.5 } }}
+                      >
+                        <ToggleButton value="full">Full Page (A4)</ToggleButton>
+                        <ToggleButton value="half">Half Page</ToggleButton>
+                      </ToggleButtonGroup>
+                    </Box>
+
+                    <Box>
+                      <Typography sx={{ fontSize: 11, fontWeight: 600, mb: 0.75, color: 'text.primary' }}>Header</Typography>
+                      <ToggleButtonGroup
+                        fullWidth
+                        size="small"
+                        exclusive
+                        value={printHeader ? 'with' : 'without'}
+                        aria-label="Report letterhead header"
+                        onChange={(_, v) => { if (v !== null) setPrintHeader(v === 'with'); }}
+                        sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: '0.75rem', fontWeight: 600, px: 1, py: 0.5 } }}
+                      >
+                        <ToggleButton value="with">With Header</ToggleButton>
+                        <ToggleButton value="without">Without Header</ToggleButton>
+                      </ToggleButtonGroup>
+                      <Typography variant="caption" sx={{ display: 'block', mt: 0.5, fontSize: '0.625rem', color: 'text.secondary', lineHeight: 1.4 }}>
+                        {printHeader
+                          ? 'Prints the letterhead at the top of every page.'
+                          : `Leaves a ${noHeaderGapPx}px blank gap for pre-printed stationery.`}
+                      </Typography>
+                    </Box>
+
+                    <Box>
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={repeatSignatures}
+                            onChange={e => setRepeatSignaturesOverride(e.target.checked)}
+                            size="small"
+                          />
+                        }
+                        label={
+                          <Box>
+                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'text.primary' }}>Repeat signatures</Typography>
+                            <Typography variant="caption" sx={{ display: 'block', fontSize: '0.625rem', color: 'text.secondary', lineHeight: 1.4 }}>
+                              On: signature block at the bottom of every page. Off: last page only.
+                            </Typography>
+                          </Box>
+                        }
+                        sx={{ ml: 0, alignItems: 'flex-start', '& .MuiSwitch-root': { mt: -0.25 } }}
+                      />
+                    </Box>
+
+                    <Box sx={{ mt: 'auto', pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                      <Typography variant="caption" sx={{ display: 'block', fontSize: '0.625rem', color: 'text.secondary', lineHeight: 1.5 }}>
+                        Defaults come from Settings → Print Settings. Column visibility (flags, unit, range, method, serial #) is configured there.
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  {/* ── Preview pane ── */}
+                  <Box sx={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', px: 3, py: 2 }}>
+                    {previewLetterhead ? (
+                      <Box sx={{ width: A4_WIDTH, height: effectivePrintPageSize === 'half' ? HALF_HEIGHT : A4_HEIGHT, flexShrink: 0, overflow: 'auto', bgcolor: '#FFFFFF', borderRadius: 1 }}>
+                        <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} signatureGapPx={signatureGapPx} {...reportColumnProps} />
+                      </Box>
+                    ) : (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 10 }}>
+                        <CircularProgress size={22} />
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                          Building report preview…
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+
+                {/* ── Sticky footer bar ── */}
+                <Box sx={{
+                  flexShrink: 0, px: 3, py: 1.25, borderTop: '1px solid', borderColor: 'divider',
+                  bgcolor: isDark ? '#1E293B' : '#FFFFFF',
+                  display: 'flex', alignItems: 'center', gap: 1,
+                  '@media print': { display: 'none !important' },
+                }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.6875rem', flex: 1 }}>
+                    {effectivePrintPageSize === 'half' ? 'Half page (A5 landscape)' : 'Full page (A4)'} · {printHeader ? 'with letterhead' : 'without letterhead'}
+                  </Typography>
+                  <Button
+                    onClick={closeDialog}
+                    sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25, color: theme.palette.text.secondary }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="contained"
+                    startIcon={!previewLetterhead || actionLoading ? <CircularProgress size={14} /> : <PrintIcon />}
+                    disabled={!previewLetterhead || actionLoading}
+                    onClick={handlePrintReport}
+                    sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}
+                  >
+                    Print
+                  </Button>
+                </Box>
+
+                {/* Hidden print area — only this sheet is printed (via @media print CSS) */}
+                {previewLetterhead && (
+                  <Box id="report-print-area" sx={{ display: 'none' }}>
+                    <Box className={`report-print-sheet print-adjusted${effectivePrintPageSize === 'half' ? ' half-page' : ''}`} sx={{ width: '100%' }}>
+                      <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} signatureGapPx={signatureGapPx} {...reportColumnProps} />
+                    </Box>
                   </Box>
                 )}
+              </DialogContent>
+            ) : (
+              /* ── Preview / Save-as-PDF keep the classic single-column layout ── */
+              <DialogContent sx={{ px: 3, py: 2, overflow: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', bgcolor: isDark ? '#0F172A' : '#F1F5F9' }}>
+              <Box sx={{ '@media print': { display: 'none !important' } }}>
                 {previewLetterhead ? (
-                  dialogType === 'print' ? (
-                    <Box sx={{ width: A4_WIDTH, height: effectivePrintPageSize === 'half' ? HALF_HEIGHT : A4_HEIGHT, flexShrink: 0, overflow: 'auto', bgcolor: '#FFFFFF', borderRadius: 1 }}>
-                      <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} {...reportColumnProps} />
-                    </Box>
-                  ) : (
-                    /* Non-print previews (plain Preview / Save As PDF) show the
-                       default layout: signatures once at the end, matching the
-                       server-side PDF. The repeat option is a print-only choice. */
-                    <LetterheadReportPreview data={previewLetterhead} {...reportColumnProps} />
-                  )
+                  /* Non-print previews (plain Preview / Save As PDF) show the
+                     default layout: signatures once at the end, matching the
+                     server-side PDF. The repeat option is a print-only choice. */
+                  <LetterheadReportPreview data={previewLetterhead} signatureGapPx={signatureGapPx} {...reportColumnProps} />
                 ) : (
                   <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 10 }}>
                     <CircularProgress size={22} />
@@ -2440,15 +2612,8 @@ export default function ResultVerificationPage() {
                   </Box>
                 )}
               </Box>
-              {/* Hidden print area — only this sheet is printed (via @media print CSS) */}
-              {dialogType === 'print' && previewLetterhead && (
-                <Box id="report-print-area" sx={{ display: 'none' }}>
-                  <Box className={`report-print-sheet print-adjusted${effectivePrintPageSize === 'half' ? ' half-page' : ''}`} sx={{ width: '100%' }}>
-                    <LetterheadReportPreview data={previewLetterhead} repeatSignatures={repeatSignatures} showLetterhead={printHeader} noHeaderGapPx={noHeaderGapPx} {...reportColumnProps} />
-                  </Box>
-                </Box>
-              )}
             </DialogContent>
+            )}
             {dialogType === 'save_pdf' && (
               <DialogActions sx={{ px: 3, pb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                 <Button
@@ -2465,6 +2630,7 @@ export default function ResultVerificationPage() {
                         reportingDate: previewLetterhead?.reportingDate,
                         printedBy: previewLetterhead?.printedBy,
                         printedAt: previewLetterhead?.printedAt,
+                        signatureGapPx: signatureGapPx,
                         signatures: (previewLetterhead?.signatures || []).map(s => ({
                           name: s.name,
                           designation: s.designation,
@@ -2492,19 +2658,6 @@ export default function ResultVerificationPage() {
                   sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}
                 >
                   Download PDF
-                </Button>
-              </DialogActions>
-            )}
-            {dialogType === 'print' && (
-              <DialogActions sx={{ px: 3, pb: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                <Button
-                  variant="contained"
-                  startIcon={!previewLetterhead || actionLoading ? <CircularProgress size={14} /> : <PrintIcon />}
-                  disabled={!previewLetterhead || actionLoading}
-                  onClick={handlePrintReport}
-                  sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.25 }}
-                >
-                  Print
                 </Button>
               </DialogActions>
             )}
@@ -2605,7 +2758,7 @@ export default function ResultVerificationPage() {
                     <Divider sx={{ mb: 0.5 }} />
                     {(() => {
                       const patientSex = (dialogBill?.patient as any)?.sex || '';
-                      const allParams = item.test?.parameters || [];
+                      const allParams = selectApplicableParameters<TestParameter>(item.test?.parameters || [], dialogPatientCtx());
                       const visibleParams = allParams.filter((p: any) =>
                         p.isHeading || isParameterVisibleForSex(p.gender, patientSex)
                       );
@@ -2892,13 +3045,59 @@ export default function ResultVerificationPage() {
                       </>);
                     })()}
 
-                    {/* Status History */}
-                    {statusHistory.length > 0 && (
-                      <Box sx={{ mt: 2.5, px: 0.5 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: theme.palette.text.secondary, mb: 1, display: 'block' }}>Status History</Typography>
-                        <StatusHistoryTimeline history={statusHistory} />
-                      </Box>
-                    )}
+                    {/* Status History (collapsible) */}
+                    {statusHistory.length > 0 &&
+                      (() => {
+                        return (
+                          <Box sx={{ mt: 2.5, px: 0.5 }}>
+                            <Box
+                              onClick={() => setStatusHistoryExpanded((v) => !v)}
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                cursor: 'pointer',
+                                borderRadius: 1.25,
+                                border: '1px solid',
+                                borderColor: theme.palette.divider,
+                                bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#F8FAFC',
+                                px: 1.25,
+                                py: 1,
+                                '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#F1F5F9' },
+                              }}
+                            >
+                              <Box>
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: theme.palette.text.primary, display: 'block', fontSize: '0.75rem' }}>
+                                  Status History ({statusHistory.length})
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: theme.palette.text.secondary, display: 'block', fontSize: '0.625rem', lineHeight: 1.25 }}>
+                                  {statusHistory[statusHistory.length - 1]?.reason
+                                    ? `Last action: ${statusHistory[statusHistory.length - 1].reason}`
+                                    : `Last: ${statusHistory[statusHistory.length - 1]?.toStatus || '—'}`}
+                                </Typography>
+                              </Box>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  color: theme.palette.text.secondary,
+                                  transition: 'transform 0.15s ease',
+                                  transform: statusHistoryExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                ▲
+                              </Typography>
+                            </Box>
+
+                            {statusHistoryExpanded && (
+                              <Box sx={{ mt: 1, pl: 0.5, pr: 0.75, borderRadius: 1.25, border: '1px solid', borderColor: theme.palette.divider, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#FAFBFC' }}>
+                                <StatusHistoryTimeline history={statusHistory} />
+                              </Box>
+                            )}
+                          </Box>
+                        );
+                      })()}
                   </Fragment>
                 );
               })}

@@ -1,13 +1,23 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
+import { SuperadminGuard } from '../rbac/guards/superadmin.guard';
 
 @ApiTags('Clients')
 @ApiBearerAuth('JWT-auth')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), SuperadminGuard)
 @Controller('clients')
 export class ClientsController {
   constructor(private readonly service: ClientsService) {}
@@ -16,6 +26,12 @@ export class ClientsController {
   @ApiOperation({ summary: 'List all clients (referring organizations)' })
   findAll() {
     return this.service.findAll();
+  }
+
+  @Get('superadmin-summary')
+  @ApiOperation({ summary: 'Superadmin overview: client count, active clients, platform deployment' })
+  superadminSummary() {
+    return this.service.getSuperadminSummary();
   }
 
   @Get(':id')

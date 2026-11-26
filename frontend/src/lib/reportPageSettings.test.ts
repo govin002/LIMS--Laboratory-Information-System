@@ -23,6 +23,7 @@ describe('getReportPageSettings', () => {
       halfMarginRightMm: 10,
       noHeaderGapPx: 110,
       noHeaderGapHalfPx: 40,
+      signatureGapPx: 60,
     });
   });
 
@@ -40,6 +41,7 @@ describe('getReportPageSettings', () => {
     expect(s.marginRightMm).toBe(12);
     expect(s.halfMarginYMm).toBe(8);
     expect(s.noHeaderGapHalfPx).toBe(40);
+    expect(s.signatureGapPx).toBe(60);
   });
 
   it('treats an unset reportPage block as "all defaults"', () => {

@@ -696,6 +696,14 @@ model Client {
   address        String?
   commissionRate Float? // Commission/discount rate for referral (percentage)
   isActive       Boolean  @default(true)
+  /** Platform deployment mode for this client */
+  platform       String   @default("self_hosted")
+  /** 1 = hosted on our cloud (SaaS), 0 = self-hosted on client's own server */
+  isCloud        Boolean  @default(false)
+  /** Active client count (bills open / patients active) */
+  activeClients  Int      @default(0)
+  /** Number of currently open/active bills */
+  activeBills    Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -704,6 +712,8 @@ model Client {
 
   @@index([name])
   @@index([isActive])
+  @@index([platform])
+  @@index([isCloud])
   @@map("clients")
 }
 

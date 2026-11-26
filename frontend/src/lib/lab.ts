@@ -52,6 +52,96 @@ export function getFlagDisplay(level: FlagLevel): FlagDisplay {
 
 // ─── Parameter Helpers ───────────────────────────────────────────
 
+/** Sex/age context used to pick the applicable parameter row. */
+export interface DemographicContext {
+  /** Patient sex: 'Male' | 'Female' (case-insensitive; first letter is used) */
+  sex: string;
+  /** Patient age as a number + unit ('DAYS'|'WEEKS'|'MONTHS'|'YRS'|'YEARS', case-insensitive) */
+  age: number;
+  ageUnit: string;
+}
+
+const AGE_UNIT_TO_MONTHS: Record<string, number> = {
+  d: 0, day: 0, days: 0,
+  w: 1 / 4, wk: 1 / 4, week: 1 / 4, weeks: 1 / 4,
+  m: 1, mo: 1, month: 1, months: 1,
+  y: 12, yr: 12, yrs: 12, year: 12, years: 12,
+};
+
+/** Convert an age + unit to months (days are sub-month precision → 0). */
+export function ageToMonths(age: number, ageUnit: string): number {
+  const per = AGE_UNIT_TO_MONTHS[String(ageUnit || '').trim().toLowerCase()] ?? 12;
+  return age * per;
+}
+
+/** Normalise legacy/DB gender values into the four canonical buckets. */
+function canonicalGender(g: string): 'General' | 'Male' | 'Female' | 'Children' {
+  const t = (g || '').trim().toLowerCase();
+  if (t === 'male' || t === 'm') return 'Male';
+  if (t === 'female' || t === 'f') return 'Female';
+  if (t === 'children' || t === 'child' || t === 'p' || t === 'pediatric') return 'Children';
+  return 'General'; // 'General', 'Both', '' and anything else
+}
+
+/**
+ * Pick the parameter row applicable to a patient's sex and age.
+ *
+ * Rows are tagged: gender = General (default) / Male / Female / Children, plus
+ * optional ageMinMonths/ageMaxMonths bounds. Selection priority within a group
+ * of sibling rows (same parameter name):
+ *   1. row matching the patient's sex (or their Children age band) with age in range
+ *   2. row matching sex / Children without age bounds
+ *   3. General row (fallback — always defined so every patient has a row)
+ * Headings pass through untouched; null/undefined context returns all rows.
+ */
+export function selectApplicableParameters<T extends { name?: string; isHeading?: boolean; gender?: string; ageMinMonths?: number | null; ageMaxMonths?: number | null }>(
+  parameters: T[],
+  ctx: DemographicContext | null | undefined,
+): T[] {
+  if (!ctx) return parameters;
+  const sex = canonicalGender(ctx.sex);
+  const patientSex = sex === 'Male' || sex === 'Female' ? sex : null;
+  const ageMonths = ageToMonths(ctx.age, ctx.ageUnit);
+
+  // Group sibling rows of the SAME parameter (same name, consecutive) so each
+  // variant group (e.g. Hemoglobin M/F) resolves independently.
+  const out: T[] = [];
+  let group: T[] = [];
+  const flush = () => {
+    if (!group.length) return;
+    out.push(pickApplicable(group, patientSex, ageMonths));
+    group = [];
+  };
+  for (const p of parameters) {
+    if (p.isHeading) { flush(); out.push(p); continue; }
+    if (group.length && p.name !== group[0].name) flush();
+    group.push(p);
+  }
+  flush();
+  return out;
+}
+
+function pickApplicable<T extends { gender?: string; ageMinMonths?: number | null; ageMaxMonths?: number | null }>(
+  group: T[],
+  patientSex: 'Male' | 'Female' | null,
+  ageMonths: number,
+): T {
+  const tag = (r: T) => canonicalGender(r.gender || 'General');
+  const ageOk = (r: T) => {
+    const min = r.ageMinMonths, max = r.ageMaxMonths;
+    if (min == null && max == null) return true;
+    if (min != null && ageMonths < min) return false;
+    if (max != null && ageMonths > max) return false;
+    return true;
+  };
+
+  const sameSex = patientSex ? group.filter(r => tag(r) === patientSex && ageOk(r)) : [];
+  const childBand = group.filter(r => tag(r) === 'Children' && ageOk(r));
+  const general = group.filter(r => tag(r) === 'General' && ageOk(r));
+
+  return sameSex[0] || childBand[0] || general[0] || group[0];
+}
+
 export function parseOptions(opts: string | null): string[] {
   if (!opts) return [];
   try { const p = JSON.parse(opts); if (Array.isArray(p)) return p; } catch { /* fall through */ }

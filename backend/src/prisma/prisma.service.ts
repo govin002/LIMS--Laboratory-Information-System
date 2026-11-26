@@ -25,14 +25,16 @@ export class PrismaService extends PrismaClient {
     // ── Slow query logging middleware ───────────────────────────
     // Logs any query that takes longer than SLOW_QUERY_MS (default 500ms)
     // to help identify performance bottlenecks in development.
-    const slowQueryThresholdMs = parseInt(process.env.SLOW_QUERY_MS || '500', 10);
+    const slowQueryThresholdMs = parseInt(
+      process.env.SLOW_QUERY_MS || '500',
+      10,
+    );
 
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     (this as any).$on('query', (event: Prisma.QueryEvent) => {
       if (event.duration >= slowQueryThresholdMs) {
         this.logger.warn(
           `⏱  SLOW QUERY (${event.duration}ms): ${event.query.substring(0, 200)}` +
-          (event.params ? ` | Params: ${event.params}` : '')
+            (event.params ? ` | Params: ${event.params}` : ''),
         );
       }
     });
@@ -55,9 +57,13 @@ export class PrismaService extends PrismaClient {
     }
 
     // Use (ANALYZE, BUFFERS) to get buffer hit/miss info for index diagnostics
-    const result: any[] = params && params.length > 0
-      ? await this.$queryRawUnsafe(`EXPLAIN (ANALYZE, BUFFERS) ${query}`, ...params)
-      : await this.$queryRawUnsafe(`EXPLAIN (ANALYZE, BUFFERS) ${query}`);
+    const result: any[] =
+      params && params.length > 0
+        ? await this.$queryRawUnsafe(
+            `EXPLAIN (ANALYZE, BUFFERS) ${query}`,
+            ...params,
+          )
+        : await this.$queryRawUnsafe(`EXPLAIN (ANALYZE, BUFFERS) ${query}`);
 
     return result.map((row: any) => Object.values(row).join(' | '));
   }

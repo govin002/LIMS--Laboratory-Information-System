@@ -38,6 +38,9 @@ export default function LetterheadReportPreview({
   repeatSignatures = false,
   showLetterhead = true,
   noHeaderGapPx = 0,
+  /** Blank space (px) reserved above the signature block for handwritten
+      comments / endnotes. 0 → no gap (sheet hugs the results table). */
+  signatureGapPx = 0,
   showFlags = true,
   showUnit = true,
   showRefRange = true,
@@ -59,6 +62,9 @@ export default function LetterheadReportPreview({
       stationery. Rendered inside the repeating <thead>, so the gap is kept
       clear on EVERY printed page, not just the first. */
   noHeaderGapPx?: number;
+  /** Blank space (px) above the signature block, for handwritten comments
+      and endnotes (configured in Settings → Print Settings). */
+  signatureGapPx?: number;
   /** Results-table column visibility, driven by the lab-wide Print Settings
       (PrintSettingsPanel). The letterhead sheet renders flags as an inline
       (H)/(L) suffix on the result value, so showFlags toggles that suffix. */
@@ -101,12 +107,16 @@ export default function LetterheadReportPreview({
     fontFamily: 'Arial, Helvetica, sans-serif',
   };
 
-  const patientRows: Array<[string, string, string, string]> = [
+  /* Patient grid rows. Date/ageSex/contactNo cells are blanked by the
+     reportLayout settings at data-assembly time — rows whose BOTH cells end
+     up empty are dropped entirely so the grid stays balanced. */
+  const allPatientRows: Array<[string, string, string, string]> = [
     ['Patient ID', data.patientId || '', 'Lab Number', data.labNo || ''],
     ['Patient Name', data.patientName || '', 'Collected Date', data.collectedDate || ''],
     ['Age/Sex', data.ageSex || '', 'Verified Date', data.verifiedDate || ''],
     ['Contact No', data.contactNo || '', 'Reporting Date', data.reportingDate || ''],
   ];
+  const patientRows = allPatientRows.filter(([, v1, , v2]) => v1 || v2);
 
   const signatures = (data.signatures || []).slice(0, 5);
 
@@ -116,8 +126,10 @@ export default function LetterheadReportPreview({
      the last page. */
   const signatureFooter = (
     <Box className="report-signature-footer">
+      {/* Blank space reserved above the signature block for handwritten
+          comments / endnotes (configured in Settings → Print Settings). */}
+      {signatureGapPx > 0 && <Box aria-hidden="true" className="report-signature-gap" sx={{ height: signatureGapPx }} />}
       <Box sx={{ px: 3, mt: 1 }}>
-        <Box sx={{ borderTop: '1.5px solid #334155', mb: 1.5 }} />
         <Box sx={{ display: 'flex', justifyContent: 'space-evenly', gap: 2, flexWrap: 'wrap' }}>
           {signatures.length > 0 ? (
             signatures.map((sig, si) => (
@@ -255,9 +267,12 @@ export default function LetterheadReportPreview({
             // Skip the whole department when nothing is entered in it (matches the PDF)
             if (visibleTests.length === 0) return null;
             return (
-            <Box key={dept.name} sx={{ mb: di < depts.length - 1 ? 2 : 0 }}>
+            <Box key={dept.name || `group-${di}`} sx={{ mb: di < depts.length - 1 ? 2 : 0 }}>
               {/* Department heading — e.g. "BIOCHEMISTRY". Class is used by
-                  print CSS to keep the heading attached to the first test. */}
+                  print CSS to keep the heading attached to the first test.
+                  Suppressed when grouping is off (data assembly then emits a
+                  single anonymous group with an empty name). */}
+              {dept.name && (
               <Typography
                 className="report-dept-heading"
                 sx={{
@@ -269,6 +284,7 @@ export default function LetterheadReportPreview({
               >
                 {dept.name}
               </Typography>
+              )}
 
               {visibleTests.map(({ test, results }, ti) => {
                 return (

@@ -64,7 +64,9 @@ export class ResultsExportService implements OnModuleInit {
       `);
       this.logger.log('lab_result_export view ready');
     } catch (err: any) {
-      this.logger.warn(`Could not create lab_result_export view: ${err.message}`);
+      this.logger.warn(
+        `Could not create lab_result_export view: ${err.message}`,
+      );
     }
   }
 
@@ -82,7 +84,10 @@ export class ResultsExportService implements OnModuleInit {
       params.push(new Date(startDate));
     }
     if (endDate) {
-      sql += params.length > 0 ? ` AND dispatched_at <= $${params.length + 1}` : ' AND dispatched_at <= $1';
+      sql +=
+        params.length > 0
+          ? ` AND dispatched_at <= $${params.length + 1}`
+          : ' AND dispatched_at <= $1';
       params.push(new Date(endDate));
     }
 
@@ -95,7 +100,10 @@ export class ResultsExportService implements OnModuleInit {
    * Get export as a flat CSV string
    */
   async exportCsv(startDate?: string, endDate?: string): Promise<string> {
-    const rows = (await this.findAll(startDate, endDate)) as Record<string, any>[];
+    const rows = (await this.findAll(startDate, endDate)) as Record<
+      string,
+      any
+    >[];
 
     if (rows.length === 0) return 'No results found';
 

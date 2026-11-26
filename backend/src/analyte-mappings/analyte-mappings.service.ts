@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAnalyteMappingDto } from './dto/create-analyte-mapping.dto';
 import { UpdateAnalyteMappingDto } from './dto/update-analyte-mapping.dto';
@@ -11,7 +15,14 @@ export class AnalyteMappingsService {
     return this.prisma.analyteMapping.findMany({
       orderBy: [{ analyzer: { name: 'asc' } }, { analyteCode: 'asc' }],
       include: {
-        analyzer: { select: { id: true, code: true, name: true, department: { select: { name: true } } } },
+        analyzer: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            department: { select: { name: true } },
+          },
+        },
         analyteCodeRef: {
           include: { department: { select: { id: true, name: true } } },
         },
@@ -33,18 +44,30 @@ export class AnalyteMappingsService {
 
   async create(dto: CreateAnalyteMappingDto) {
     // Verify analyzer exists
-    const analyzer = await this.prisma.analyzer.findUnique({ where: { id: dto.analyzerId } });
+    const analyzer = await this.prisma.analyzer.findUnique({
+      where: { id: dto.analyzerId },
+    });
     if (!analyzer) throw new NotFoundException('Analyzer not found');
 
     // Verify analyte code exists
-    const analyteCode = await this.prisma.analyteCode.findUnique({ where: { id: dto.analyteCodeId } });
+    const analyteCode = await this.prisma.analyteCode.findUnique({
+      where: { id: dto.analyteCodeId },
+    });
     if (!analyteCode) throw new NotFoundException('Analyte code not found');
 
     // Check for duplicate
     const existing = await this.prisma.analyteMapping.findUnique({
-      where: { analyzerId_analyteCode: { analyzerId: dto.analyzerId, analyteCode: dto.analyteCode } },
+      where: {
+        analyzerId_analyteCode: {
+          analyzerId: dto.analyzerId,
+          analyteCode: dto.analyteCode,
+        },
+      },
     });
-    if (existing) throw new ConflictException('Mapping for this analyzer+code already exists');
+    if (existing)
+      throw new ConflictException(
+        'Mapping for this analyzer+code already exists',
+      );
 
     return this.prisma.analyteMapping.create({
       data: {
@@ -63,7 +86,9 @@ export class AnalyteMappingsService {
   }
 
   async update(id: string, dto: UpdateAnalyteMappingDto) {
-    const mapping = await this.prisma.analyteMapping.findUnique({ where: { id } });
+    const mapping = await this.prisma.analyteMapping.findUnique({
+      where: { id },
+    });
     if (!mapping) throw new NotFoundException('Analyte mapping not found');
     return this.prisma.analyteMapping.update({
       where: { id },
@@ -78,7 +103,9 @@ export class AnalyteMappingsService {
   }
 
   async remove(id: string) {
-    const mapping = await this.prisma.analyteMapping.findUnique({ where: { id } });
+    const mapping = await this.prisma.analyteMapping.findUnique({
+      where: { id },
+    });
     if (!mapping) throw new NotFoundException('Analyte mapping not found');
     return this.prisma.analyteMapping.delete({ where: { id } });
   }

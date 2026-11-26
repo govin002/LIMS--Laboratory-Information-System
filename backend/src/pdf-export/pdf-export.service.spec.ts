@@ -159,7 +159,10 @@ describe('PdfExportService — letterhead sheet layout', () => {
   });
 
   it('adds a serial number column when showSerialNum is on', async () => {
-    const buffer = await service.generateReport({ ...sampleData, showSerialNum: true });
+    const buffer = await service.generateReport({
+      ...sampleData,
+      showSerialNum: true,
+    });
     const text = pdfText(buffer);
     expect(text).toContain('#');
     expect(text).toContain('2'); // second parameter row serial
@@ -167,16 +170,34 @@ describe('PdfExportService — letterhead sheet layout', () => {
 
   it('assigns the remaining width to the Test column regardless of the serial toggle', () => {
     const svc = service as unknown as {
-      buildResultColumns: (w: number, o: { showSerialNum: boolean; showUnit: boolean; showRefRange: boolean; showMethod: boolean }) => Array<{ label: string; w: number }>;
+      buildResultColumns: (
+        w: number,
+        o: {
+          showSerialNum: boolean;
+          showUnit: boolean;
+          showRefRange: boolean;
+          showMethod: boolean;
+        },
+      ) => Array<{ label: string; w: number }>;
     };
     // Default: no serial column → Test must be the first column and absorb the rest
-    const def = svc.buildResultColumns(500, { showSerialNum: false, showUnit: true, showRefRange: true, showMethod: true });
+    const def = svc.buildResultColumns(500, {
+      showSerialNum: false,
+      showUnit: true,
+      showRefRange: true,
+      showMethod: true,
+    });
     expect(def[0].label).toBe('Test');
     expect(def[0].w).toBe(500 - (62 + 52 + 92 + 72));
     expect(def[1].label).toBe('Result');
     expect(def[1].w).toBe(62);
     // With the serial column → Test is second and still absorbs the rest
-    const ser = svc.buildResultColumns(500, { showSerialNum: true, showUnit: true, showRefRange: true, showMethod: true });
+    const ser = svc.buildResultColumns(500, {
+      showSerialNum: true,
+      showUnit: true,
+      showRefRange: true,
+      showMethod: true,
+    });
     expect(ser[0].label).toBe('#');
     expect(ser[1].label).toBe('Test');
     expect(ser[1].w).toBe(500 - (20 + 62 + 52 + 92 + 72));
@@ -184,7 +205,10 @@ describe('PdfExportService — letterhead sheet layout', () => {
   });
 
   it('hides the inline (H)/(L) flag suffix when showFlags is off', async () => {
-    const buffer = await service.generateReport({ ...sampleData, showFlags: false });
+    const buffer = await service.generateReport({
+      ...sampleData,
+      showFlags: false,
+    });
     const text = pdfText(buffer);
     expect(text).toContain('0.6');
     expect(text).not.toContain('(L)');

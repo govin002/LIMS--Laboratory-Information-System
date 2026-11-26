@@ -18,7 +18,11 @@ export class MonitoringService {
   /**
    * 1. Number of tests done — grouped by date, test, or department
    */
-  async getTestCounts(startDate?: string, endDate?: string, groupBy: string = 'date') {
+  async getTestCounts(
+    startDate?: string,
+    endDate?: string,
+    groupBy: string = 'date',
+  ) {
     const where = this.dateFilter(startDate, endDate);
 
     // Get bill items that have been dispatched (completed tests)
@@ -43,14 +47,19 @@ export class MonitoringService {
     });
 
     const totalTests = items.length;
-    const dispatchedCount = items.filter(i => i.specimen?.testResults && i.specimen.testResults.length > 0).length;
-    const pendingCount = items.filter(i => !i.specimen?.testResults || i.specimen.testResults.length === 0).length;
+    const dispatchedCount = items.filter(
+      (i) => i.specimen?.testResults && i.specimen.testResults.length > 0,
+    ).length;
+    const pendingCount = items.filter(
+      (i) => !i.specimen?.testResults || i.specimen.testResults.length === 0,
+    ).length;
 
     // Group by department
     const byDepartment: Record<string, { count: number; tests: string[] }> = {};
     for (const item of items) {
       const deptName = item.test?.dept?.name || 'Unknown';
-      if (!byDepartment[deptName]) byDepartment[deptName] = { count: 0, tests: [] };
+      if (!byDepartment[deptName])
+        byDepartment[deptName] = { count: 0, tests: [] };
       byDepartment[deptName].count++;
       if (!byDepartment[deptName].tests.includes(item.test.name)) {
         byDepartment[deptName].tests.push(item.test.name);
@@ -68,7 +77,11 @@ export class MonitoringService {
   /**
    * 2. TAT (Turnaround Time) Report
    */
-  async getTatReport(startDate?: string, endDate?: string, departmentId?: string) {
+  async getTatReport(
+    startDate?: string,
+    endDate?: string,
+    departmentId?: string,
+  ) {
     const where: any = {
       status: 'dispatched',
     };
@@ -98,9 +111,9 @@ export class MonitoringService {
     });
 
     const tatEntries = results
-      .filter(r => r.dispatchedAt && r.specimen?.collectedAt)
-      .map(r => {
-        const collectedAt = new Date(r.specimen!.collectedAt).getTime();
+      .filter((r) => r.dispatchedAt && r.specimen?.collectedAt)
+      .map((r) => {
+        const collectedAt = new Date(r.specimen.collectedAt).getTime();
         const dispatchedAt = new Date(r.dispatchedAt!).getTime();
         const tatHours = (dispatchedAt - collectedAt) / (1000 * 60 * 60);
         return {
@@ -112,7 +125,7 @@ export class MonitoringService {
           tatHours: Math.round(tatHours * 100) / 100,
         };
       })
-      .filter(e => departmentId ? e.department === departmentId : true);
+      .filter((e) => (departmentId ? e.department === departmentId : true));
 
     const avgTat = tatEntries.length
       ? tatEntries.reduce((sum, e) => sum + e.tatHours, 0) / tatEntries.length
@@ -143,7 +156,13 @@ export class MonitoringService {
         patientId: true,
         billedAt: true,
         patient: {
-          select: { id: true, firstName: true, lastName: true, patientId: true, mobile: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            patientId: true,
+            mobile: true,
+          },
         },
         items: { select: { id: true } },
       },
@@ -151,7 +170,10 @@ export class MonitoringService {
     });
 
     // Count visits per patient
-    const patientVisits: Record<string, { patient: any; visitCount: number; lastVisit: Date; totalBills: number }> = {};
+    const patientVisits: Record<
+      string,
+      { patient: any; visitCount: number; lastVisit: Date; totalBills: number }
+    > = {};
     for (const bill of bills) {
       const pid = bill.patientId;
       if (!patientVisits[pid]) {
@@ -170,7 +192,7 @@ export class MonitoringService {
     }
 
     const entries = Object.values(patientVisits);
-    const returningPatients = entries.filter(e => e.visitCount > 1).length;
+    const returningPatients = entries.filter((e) => e.visitCount > 1).length;
 
     return {
       totalPatients: entries.length,
@@ -202,16 +224,26 @@ export class MonitoringService {
     });
 
     // Organism prevalence
-    const organismCounts: Record<string, { name: string; count: number; sensitive: number; resistant: number }> = {};
+    const organismCounts: Record<
+      string,
+      { name: string; count: number; sensitive: number; resistant: number }
+    > = {};
     for (const c of cultures) {
       const orgName = c.organism?.name || c.organismId;
       if (!organismCounts[orgName]) {
-        organismCounts[orgName] = { name: orgName, count: 0, sensitive: 0, resistant: 0 };
+        organismCounts[orgName] = {
+          name: orgName,
+          count: 0,
+          sensitive: 0,
+          resistant: 0,
+        };
       }
       organismCounts[orgName].count++;
       for (const ast of c.astResults) {
-        if (ast.susceptibility === 'SENSITIVE') organismCounts[orgName].sensitive++;
-        if (ast.susceptibility === 'RESISTANT') organismCounts[orgName].resistant++;
+        if (ast.susceptibility === 'SENSITIVE')
+          organismCounts[orgName].sensitive++;
+        if (ast.susceptibility === 'RESISTANT')
+          organismCounts[orgName].resistant++;
       }
     }
 
@@ -224,7 +256,9 @@ export class MonitoringService {
 
     return {
       totalCultures: cultures.length,
-      organismPrevalence: Object.values(organismCounts).sort((a, b) => b.count - a.count),
+      organismPrevalence: Object.values(organismCounts).sort(
+        (a, b) => b.count - a.count,
+      ),
       growthDistribution: growthDist,
     };
   }
@@ -232,7 +266,11 @@ export class MonitoringService {
   /**
    * 5. Patient Test Details
    */
-  async getPatientTestDetails(patientId?: string, startDate?: string, endDate?: string) {
+  async getPatientTestDetails(
+    patientId?: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const billWhere: any = {};
     if (patientId) billWhere.patientId = patientId;
     if (startDate || endDate) {
@@ -244,7 +282,16 @@ export class MonitoringService {
     const bills = await this.prisma.bill.findMany({
       where: billWhere,
       include: {
-        patient: { select: { id: true, firstName: true, lastName: true, patientId: true, sex: true, age: true } },
+        patient: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            patientId: true,
+            sex: true,
+            age: true,
+          },
+        },
         items: {
           include: {
             test: { select: { id: true, name: true, code: true, price: true } },
@@ -253,7 +300,15 @@ export class MonitoringService {
                 testResults: {
                   include: {
                     parameterResults: {
-                      include: { parameter: { select: { id: true, name: true, unitRef: { select: { name: true } } } } },
+                      include: {
+                        parameter: {
+                          select: {
+                            id: true,
+                            name: true,
+                            unitRef: { select: { name: true } },
+                          },
+                        },
+                      },
                     },
                   },
                 },
@@ -266,27 +321,28 @@ export class MonitoringService {
       take: patientId ? 50 : 100,
     });
 
-    return bills.map(bill => ({
+    return bills.map((bill) => ({
       billNo: bill.billNo,
       billedAt: bill.billedAt,
       patient: bill.patient,
-      items: bill.items.map(item => ({
+      items: bill.items.map((item) => ({
         testName: item.test.name,
         price: item.price,
         status: item.status,
         collectedAt: item.collectedAt,
-        results: item.specimen?.testResults?.map(tr => ({
-          status: tr.status,
-          performedBy: tr.performedBy,
-          verifiedBy: tr.verifiedBy,
-          dispatchedAt: tr.dispatchedAt,
-          parameters: tr.parameterResults.map(pr => ({
-            name: pr.parameter.name,
-            value: pr.value,
-            unit: pr.parameter.unitRef?.name || null,
-            isAbnormal: pr.isAbnormal,
-          })),
-        })) || [],
+        results:
+          item.specimen?.testResults?.map((tr) => ({
+            status: tr.status,
+            performedBy: tr.performedBy,
+            verifiedBy: tr.verifiedBy,
+            dispatchedAt: tr.dispatchedAt,
+            parameters: tr.parameterResults.map((pr) => ({
+              name: pr.parameter.name,
+              value: pr.value,
+              unit: pr.parameter.unitRef?.name || null,
+              isAbnormal: pr.isAbnormal,
+            })),
+          })) || [],
       })),
     }));
   }
@@ -305,7 +361,9 @@ export class MonitoringService {
     const items = await this.prisma.billItem.findMany({
       where: {
         collectedAt: { not: null },
-        ...(startDate || endDate ? { collectedAt: dateFilter.collectedAt } : {}),
+        ...(startDate || endDate
+          ? { collectedAt: dateFilter.collectedAt }
+          : {}),
       },
       include: {
         test: {
@@ -314,13 +372,28 @@ export class MonitoringService {
       },
     });
 
-    const deptCounts: Record<string, { departmentId: string; departmentName: string; count: number; tests: string[]; totalRevenue: number }> = {};
+    const deptCounts: Record<
+      string,
+      {
+        departmentId: string;
+        departmentName: string;
+        count: number;
+        tests: string[];
+        totalRevenue: number;
+      }
+    > = {};
     for (const item of items) {
       const dept = item.test?.dept;
       const deptId = dept?.id || 'unknown';
       const deptName = dept?.name || 'Unknown';
       if (!deptCounts[deptId]) {
-        deptCounts[deptId] = { departmentId: deptId, departmentName: deptName, count: 0, tests: [], totalRevenue: 0 };
+        deptCounts[deptId] = {
+          departmentId: deptId,
+          departmentName: deptName,
+          count: 0,
+          tests: [],
+          totalRevenue: 0,
+        };
       }
       deptCounts[deptId].count++;
       deptCounts[deptId].totalRevenue += item.netAmount || item.price || 0;
@@ -354,7 +427,12 @@ export class MonitoringService {
         analyteMappings: {
           include: {
             analyteCodeRef: {
-              select: { id: true, code: true, name: true, referenceRange: true },
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                referenceRange: true,
+              },
             },
           },
         },
@@ -383,15 +461,19 @@ export class MonitoringService {
       isActive: a.isActive,
       mappingCount: a._count?.analyteMappings ?? 0,
       resultCount: analyzerResultCounts[a.id] || 0,
-      analyteCodes: a.analyteMappings?.map((m: any) => ({
-        code: m.analyteCode,
-        parameterName: m.analyteCodeRef?.name || m.analyteCode || 'Unknown',
-        referenceRange: m.analyteCodeRef?.referenceRange || null,
-      })) || [],
+      analyteCodes:
+        a.analyteMappings?.map((m: any) => ({
+          code: m.analyteCode,
+          parameterName: m.analyteCodeRef?.name || m.analyteCode || 'Unknown',
+          referenceRange: m.analyteCodeRef?.referenceRange || null,
+        })) || [],
     }));
 
-    const activeAnalyzers = analyzerStats.filter(a => a.isActive);
-    const totalResults = analyzerStats.reduce((sum, a) => sum + a.resultCount, 0);
+    const activeAnalyzers = analyzerStats.filter((a) => a.isActive);
+    const totalResults = analyzerStats.reduce(
+      (sum, a) => sum + a.resultCount,
+      0,
+    );
 
     return {
       totalAnalyzers: analyzers.length,
@@ -427,21 +509,43 @@ export class MonitoringService {
     });
 
     // Group by diagnosis
-    const diagnosisGroups: Record<string, { diagnosis: string; count: number; male: number; female: number; avgAge: number; totalRevenue: number; totalVisits: number }> = {};
+    const diagnosisGroups: Record<
+      string,
+      {
+        diagnosis: string;
+        count: number;
+        male: number;
+        female: number;
+        avgAge: number;
+        totalRevenue: number;
+        totalVisits: number;
+      }
+    > = {};
     for (const p of patients) {
       const d = p.diagnosis || 'Not Specified';
       if (!diagnosisGroups[d]) {
-        diagnosisGroups[d] = { diagnosis: d, count: 0, male: 0, female: 0, avgAge: 0, totalRevenue: 0, totalVisits: 0 };
+        diagnosisGroups[d] = {
+          diagnosis: d,
+          count: 0,
+          male: 0,
+          female: 0,
+          avgAge: 0,
+          totalRevenue: 0,
+          totalVisits: 0,
+        };
       }
       diagnosisGroups[d].count++;
       if (p.sex === 'Male') diagnosisGroups[d].male++;
       if (p.sex === 'Female') diagnosisGroups[d].female++;
       diagnosisGroups[d].avgAge += p.age;
-      diagnosisGroups[d].totalRevenue += p.bills.reduce((sum, b) => sum + b.totalAmount, 0);
+      diagnosisGroups[d].totalRevenue += p.bills.reduce(
+        (sum, b) => sum + b.totalAmount,
+        0,
+      );
       diagnosisGroups[d].totalVisits += p.bills.length;
     }
 
-    const entries = Object.values(diagnosisGroups).map(e => ({
+    const entries = Object.values(diagnosisGroups).map((e) => ({
       ...e,
       avgAge: e.count > 0 ? Math.round(e.avgAge / e.count) : 0,
     }));

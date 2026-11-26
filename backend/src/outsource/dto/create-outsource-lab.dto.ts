@@ -25,7 +25,10 @@ export class CreateOutsourceLabDto {
   @IsString()
   email?: string;
 
-  @ApiPropertyOptional({ description: 'Whether the lab is active', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the lab is active',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

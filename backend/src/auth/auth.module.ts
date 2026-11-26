@@ -19,7 +19,9 @@ import { RbacModule } from '../rbac/rbac.module';
       useFactory: (config: ConfigService) => {
         const secret = config.get<string>('JWT_SECRET');
         if (!secret) {
-          throw new Error('JWT_SECRET environment variable is required. Set it in .env');
+          throw new Error(
+            'JWT_SECRET environment variable is required. Set it in .env',
+          );
         }
         return {
           secret,

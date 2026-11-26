@@ -1,6 +1,11 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { MonitoringService } from './monitoring.service';
 
 @ApiTags('Monitoring')
@@ -11,10 +16,17 @@ export class MonitoringController {
   constructor(private readonly service: MonitoringService) {}
 
   @Get('test-counts')
-  @ApiOperation({ summary: 'Number of tests done — grouped by date, test, or department' })
+  @ApiOperation({
+    summary: 'Number of tests done — grouped by date, test, or department',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
-  @ApiQuery({ name: 'groupBy', required: false, description: 'date | test | department', example: 'date' })
+  @ApiQuery({
+    name: 'groupBy',
+    required: false,
+    description: 'date | test | department',
+    example: 'date',
+  })
   getTestCounts(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -24,7 +36,9 @@ export class MonitoringController {
   }
 
   @Get('tat-report')
-  @ApiOperation({ summary: 'Turnaround time analysis — time from collection to dispatch' })
+  @ApiOperation({
+    summary: 'Turnaround time analysis — time from collection to dispatch',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   @ApiQuery({ name: 'departmentId', required: false })
@@ -37,7 +51,9 @@ export class MonitoringController {
   }
 
   @Get('patient-delta')
-  @ApiOperation({ summary: 'Patient delta/visit analysis — frequency and patterns' })
+  @ApiOperation({
+    summary: 'Patient delta/visit analysis — frequency and patterns',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   getPatientDelta(
@@ -48,7 +64,10 @@ export class MonitoringController {
   }
 
   @Get('culture-report')
-  @ApiOperation({ summary: 'Microbiology culture report — organism prevalence and AST patterns' })
+  @ApiOperation({
+    summary:
+      'Microbiology culture report — organism prevalence and AST patterns',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   getCultureReport(
@@ -59,7 +78,9 @@ export class MonitoringController {
   }
 
   @Get('patient-test-details')
-  @ApiOperation({ summary: 'Patient test details — full test history per patient' })
+  @ApiOperation({
+    summary: 'Patient test details — full test history per patient',
+  })
   @ApiQuery({ name: 'patientId', required: false })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
@@ -72,7 +93,10 @@ export class MonitoringController {
   }
 
   @Get('analyzer-performance')
-  @ApiOperation({ summary: 'Analyzer performance stats — tests processed, mappings, and analyte codes per analyzer' })
+  @ApiOperation({
+    summary:
+      'Analyzer performance stats — tests processed, mappings, and analyte codes per analyzer',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   getAnalyzerPerformance(
@@ -94,7 +118,9 @@ export class MonitoringController {
   }
 
   @Get('diagnosis-analysis')
-  @ApiOperation({ summary: 'Diagnosis data analysis — grouped by diagnosis field' })
+  @ApiOperation({
+    summary: 'Diagnosis data analysis — grouped by diagnosis field',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   getDiagnosisAnalysis(

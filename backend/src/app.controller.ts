@@ -22,13 +22,15 @@ export class AppController {
   @Get('health')
   @ApiOperation({
     summary: 'Detailed health check',
-    description: 'Returns service status, database connectivity, memory usage, and uptime. Returns HTTP 503 when unhealthy.',
+    description:
+      'Returns service status, database connectivity, memory usage, and uptime. Returns HTTP 503 when unhealthy.',
   })
   async getHealth(@Res() res: Response) {
     const result = await this.appService.getHealth();
-    const status = result.status === 'unhealthy'
-      ? HttpStatus.SERVICE_UNAVAILABLE
-      : HttpStatus.OK;
+    const status =
+      result.status === 'unhealthy'
+        ? HttpStatus.SERVICE_UNAVAILABLE
+        : HttpStatus.OK;
     return res.status(status).json(result);
   }
 }

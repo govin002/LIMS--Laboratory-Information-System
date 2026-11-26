@@ -33,7 +33,9 @@ describe('PdfExportController — print registration', () => {
   });
 
   it('rejects a request without billItemIds', async () => {
-    await expect(controller.registerPrint({})).rejects.toThrow(BadRequestException);
+    await expect(controller.registerPrint({})).rejects.toThrow(
+      BadRequestException,
+    );
     expect(mockPrintSettingsService.assertPrintable).not.toHaveBeenCalled();
     expect(mockPrintSettingsService.dispatchAfterPrint).not.toHaveBeenCalled();
   });
@@ -44,16 +46,24 @@ describe('PdfExportController — print registration', () => {
         'Cannot print: report status "result_entered" is below the required minimum "verified".',
       ),
     );
-    await expect(controller.registerPrint({ billItemIds: ['item-1'] })).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(
+      controller.registerPrint({ billItemIds: ['item-1'] }),
+    ).rejects.toThrow(ForbiddenException);
     expect(mockPrintSettingsService.dispatchAfterPrint).not.toHaveBeenCalled();
   });
 
   it('validates and dispatches on success', async () => {
-    const result = await controller.registerPrint({ billItemIds: ['item-1', 'item-2'] });
+    const result = await controller.registerPrint({
+      billItemIds: ['item-1', 'item-2'],
+    });
     expect(result).toEqual({ ok: true });
-    expect(mockPrintSettingsService.assertPrintable).toHaveBeenCalledWith(['item-1', 'item-2']);
-    expect(mockPrintSettingsService.dispatchAfterPrint).toHaveBeenCalledWith(['item-1', 'item-2']);
+    expect(mockPrintSettingsService.assertPrintable).toHaveBeenCalledWith([
+      'item-1',
+      'item-2',
+    ]);
+    expect(mockPrintSettingsService.dispatchAfterPrint).toHaveBeenCalledWith([
+      'item-1',
+      'item-2',
+    ]);
   });
 });

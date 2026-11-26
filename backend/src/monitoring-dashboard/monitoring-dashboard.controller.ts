@@ -1,6 +1,11 @@
 import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { MonitoringDashboardService } from './monitoring-dashboard.service';
 
@@ -25,7 +30,9 @@ export class MonitoringDashboardController {
   }
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get overall summary rollup (totals across all depts/days)' })
+  @ApiOperation({
+    summary: 'Get overall summary rollup (totals across all depts/days)',
+  })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   async getSummary(
@@ -75,7 +82,10 @@ export class MonitoringDashboardController {
 
     if (res) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
     }
     return csv;
   }

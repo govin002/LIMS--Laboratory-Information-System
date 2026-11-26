@@ -134,7 +134,9 @@ export default function PrintSettingsPanel() {
             Margins control the printable area of every printed page (in mm).
             The header gap is the blank space kept clear where the pre-printed
             letterhead sits on physical stationery when a report is printed
-            "Without Header" (in px at 96 dpi).
+            "Without Header" (in px at 96 dpi). The signature gap is blank
+            space kept above the signature block for handwritten comments and
+            endnotes.
           </Typography>
 
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5, mt: 1.5 }}>
@@ -147,6 +149,7 @@ export default function PrintSettingsPanel() {
               ['halfMarginRightMm', 'Half-page right margin (mm)', 0, 30, 0.5],
               ['noHeaderGapPx', 'Header gap — A4 (px)', 0, 300, 1],
               ['noHeaderGapHalfPx', 'Header gap — half page (px)', 0, 200, 1],
+              ['signatureGapPx', 'Signature gap — comments space (px)', 0, 300, 1],
             ] as Array<[string, string, number, number, number]>).map(([field, label, min, max, step]) => (
               <TextField
                 key={field}
@@ -295,6 +298,88 @@ export default function PrintSettingsPanel() {
         </CardContent>
       </Card>
 
+      {/* ── Report Layout (content sections) ───────────────── */}
+      <Card variant="outlined" sx={{ borderRadius: 2, ...sectionSx }}>
+        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+          <Typography sx={labelSx}>Report Layout</Typography>
+          <Typography sx={descSx}>
+            Choose which sections and details appear on the lab report —
+            applied to the preview, the printout, and the downloaded PDF.
+          </Typography>
+
+          <Typography sx={{ ...labelSx, mt: 1.5, mb: 0.5, fontSize: '0.75rem' }}>Date format</Typography>
+          <FormControl size="small" fullWidth>
+            <InputLabel sx={{ fontSize: '0.8125rem' }}>Dates on report</InputLabel>
+            <Select
+              value={(settings.reportLayout as any)?.dateFormat ?? 'BOTH'}
+              onChange={e => {
+                const s = { ...(settings.reportLayout || {}), dateFormat: e.target.value as 'AD' | 'BS' | 'BOTH' };
+                updateSetting('reportLayout', s);
+              }}
+              label="Dates on report"
+              sx={{ '& .MuiSelect-select': { fontSize: '0.8125rem' } }}
+            >
+              <MenuItem value="BOTH">Both — Sep 25, 2026 (2083-06-09 BS)</MenuItem>
+              <MenuItem value="AD">AD only — Sep 25, 2026</MenuItem>
+              <MenuItem value="BS">BS only — 2083-06-09 BS</MenuItem>
+            </Select>
+          </FormControl>
+
+          <Typography sx={{ ...labelSx, mt: 1.5, mb: 0.5, fontSize: '0.75rem' }}>Patient info rows</Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+            {([
+              ['showCollectedDate', 'Collected Date'],
+              ['showVerifiedDate', 'Verified Date'],
+              ['showReportingDate', 'Reporting Date'],
+              ['showAgeSex', 'Age/Sex'],
+              ['showContactNo', 'Contact No'],
+            ] as Array<[string, string]>).map(([field, label]) => (
+              <FormControlLabel
+                key={field}
+                control={
+                  <Switch
+                    checked={(settings.reportLayout as any)?.[field] !== false}
+                    onChange={e => {
+                      const s = { ...(settings.reportLayout || {}), [field]: e.target.checked };
+                      updateSetting('reportLayout', s);
+                    }}
+                    size="small"
+                  />
+                }
+                label={<Typography variant="body2" sx={{ fontSize: '0.8125rem', fontWeight: 500 }}>{label}</Typography>}
+                sx={{ ml: 0 }}
+              />
+            ))}
+          </Box>
+
+          <Typography sx={{ ...labelSx, mt: 1.5, mb: 0.5, fontSize: '0.75rem' }}>Footer & sections</Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+            {([
+              ['showPrintedBy', 'Printed By line'],
+              ['showFooterNote', 'Clinical-guidance footer note'],
+              ['showEndMarker', '"End of Laboratory Report" marker (PDF)'],
+              ['groupByDepartment', 'Department headings (e.g. BIOCHEMISTRY)'],
+            ] as Array<[string, string]>).map(([field, label]) => (
+              <FormControlLabel
+                key={field}
+                control={
+                  <Switch
+                    checked={(settings.reportLayout as any)?.[field] !== false}
+                    onChange={e => {
+                      const s = { ...(settings.reportLayout || {}), [field]: e.target.checked };
+                      updateSetting('reportLayout', s);
+                    }}
+                    size="small"
+                  />
+                }
+                label={<Typography variant="body2" sx={{ fontSize: '0.8125rem', fontWeight: 500 }}>{label}</Typography>}
+                sx={{ ml: 0 }}
+              />
+            ))}
+          </Box>
+        </CardContent>
+      </Card>
+
       {/* ── Print Workflow Rules ───────────────────────────── */}
       <Card variant="outlined" sx={{ borderRadius: 2, ...sectionSx }}>
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
@@ -407,8 +492,25 @@ export default function PrintSettingsPanel() {
             />
           </Box>
 
-          <Typography sx={{ ...labelSx, mt: 2, mb: 0.5, fontSize: '0.75rem' }}>Barcode Size (px)</Typography>
+          <Typography sx={{ ...labelSx, mt: 2, mb: 0.5, fontSize: '0.75rem' }}>Barcode</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+            <FormControl size="small">
+              <InputLabel sx={{ fontSize: '0.8125rem' }}>Format</InputLabel>
+              <Select
+                value={settings.sticker?.barcodeFormat ?? 'CODE128'}
+                onChange={e => {
+                  const s = { ...(settings.sticker || {}), barcodeFormat: e.target.value as 'CODE128' | 'CODE39' | 'EAN13' };
+                  updateSetting('sticker', s);
+                }}
+                label="Format"
+                sx={{ '& .MuiSelect-select': { fontSize: '0.8125rem' } }}
+              >
+                <MenuItem value="CODE128">CODE128 (recommended)</MenuItem>
+                <MenuItem value="CODE39">CODE39</MenuItem>
+                <MenuItem value="EAN13">EAN13 (digits only)</MenuItem>
+              </Select>
+            </FormControl>
+            <Box />
             <TextField
               size="small" type="number" label="Barcode Width"
               value={settings.sticker?.barcodeWidthPx ?? 160}
@@ -427,6 +529,23 @@ export default function PrintSettingsPanel() {
               }}
               inputProps={{ min: 15, max: 100, step: 5 }}
             />
+          </Box>
+
+          <Typography sx={{ ...labelSx, mt: 2, mb: 0.5, fontSize: '0.75rem' }}>Printing</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+            <TextField
+              size="small" type="number" label="Page Margin (mm)"
+              value={settings.sticker?.pageMarginMm ?? 0}
+              onChange={e => {
+                const v = e.target.value === '' ? 0 : Number(e.target.value);
+                const s = { ...(settings.sticker || {}), pageMarginMm: Number.isFinite(v) ? v : 0 };
+                updateSetting('sticker', s);
+              }}
+              inputProps={{ min: 0, max: 20, step: 0.5 }}
+              helperText="0 = edge-to-edge for die-cut labels. Raise it if your printer's driver shifts or clips the label."
+              FormHelperTextProps={{ sx: { fontSize: '0.625rem', mx: 0, lineHeight: 1.35 } }}
+            />
+            <Box />
           </Box>
         </CardContent>
       </Card>

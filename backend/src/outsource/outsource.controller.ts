@@ -1,6 +1,21 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { OutsourceService } from './outsource.service';
 import { CreateOutsourceSampleDto } from './dto/create-outsource-sample.dto';
 import { UpdateOutsourceSampleDto } from './dto/update-outsource-sample.dto';
@@ -44,7 +59,11 @@ export class OutsourceController {
 
   @Get('samples')
   @ApiOperation({ summary: 'List all outsourced samples' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by status: SENT, RECEIVED_IN_LAB, COMPLETED' })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status: SENT, RECEIVED_IN_LAB, COMPLETED',
+  })
   findAllSamples(@Query('status') status?: string) {
     return this.service.findAllSamples(status);
   }

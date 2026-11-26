@@ -1,10 +1,29 @@
-import { IsString, IsInt, IsOptional, IsEmail, IsNotEmpty, ValidateIf, Matches } from 'class-validator';
+import {
+  IsString,
+  IsInt,
+  IsOptional,
+  IsEmail,
+  IsNotEmpty,
+  ValidateIf,
+  Matches,
+  Min,
+  Max,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreatePatientDto {
-  @ApiPropertyOptional({ description: 'Auto-generated patient ID (YY100001 format)', example: '26100001' })
-  @Transform(({ value }) => value?.toString())
+  @ApiPropertyOptional({
+    description: 'Auto-generated patient ID (YY100001 format)',
+    example: '26100001',
+  })
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      return String(value);
+    }
+    return undefined;
+  })
   @IsString()
   @IsOptional()
   patientId?: string;
@@ -17,8 +36,10 @@ export class CreatePatientDto {
   @ApiProperty({ description: 'First name', example: 'John' })
   @IsString()
   @IsNotEmpty()
-  @Matches(/^[a-zA-Z\s]*$/, { message: 'First name must containing only alphabets' })
-  firstName: string;
+  @Matches(/^[a-zA-Z\s]*$/, {
+    message: 'First name must containing only alphabets',
+  })
+  firstName!: string;
 
   @ApiPropertyOptional({ description: 'Middle name' })
   @IsString()
@@ -28,13 +49,15 @@ export class CreatePatientDto {
   @ApiProperty({ description: 'Last name / surname', example: 'Doe' })
   @IsString()
   @IsNotEmpty()
-  @Matches(/^[a-zA-Z\s]*$/, { message: 'Last name must containing only alphabets' })
-  lastName: string;
+  @Matches(/^[a-zA-Z\s]*$/, {
+    message: 'Last name must containing only alphabets',
+  })
+  lastName!: string;
 
   @ApiProperty({ description: 'Age in years/months/days', example: 30 })
   @IsInt()
   @IsNotEmpty()
-  age: number;
+  age!: number;
 
   @ApiPropertyOptional({ description: 'Age unit', example: 'YRS' })
   @IsString()
@@ -44,18 +67,29 @@ export class CreatePatientDto {
   @ApiProperty({ description: 'Sex / gender', example: 'Male' })
   @IsString()
   @IsNotEmpty()
-  sex: string;
+  sex!: string;
 
-  @Transform(({ value }) => {
+  @Transform(({ value }: { value: unknown }) => {
     if (!value || value === '') return undefined;
-    const date = new Date(value);
-    return isNaN(date.getTime()) ? undefined : date;
+    if (value instanceof Date)
+      return isNaN(value.getTime()) ? undefined : value;
+    if (typeof value === 'string' || typeof value === 'number') {
+      const date = new Date(value);
+      return isNaN(date.getTime()) ? undefined : date;
+    }
+    return undefined;
   })
-  @ApiPropertyOptional({ description: 'Date of birth (ISO 8601)', example: '1996-01-15' })
+  @ApiPropertyOptional({
+    description: 'Date of birth (ISO 8601)',
+    example: '1996-01-15',
+  })
   @IsOptional()
   dob?: Date;
 
-  @ApiPropertyOptional({ description: 'Date of birth in BS (Nepali), YYYY-MM-DD format', example: '2052-10-01' })
+  @ApiPropertyOptional({
+    description: 'Date of birth in BS (Nepali), YYYY-MM-DD format',
+    example: '2052-10-01',
+  })
   @IsString()
   @IsOptional()
   dobBS?: string;
@@ -69,10 +103,13 @@ export class CreatePatientDto {
   @IsString()
   @IsNotEmpty()
   @Matches(/^\d{10}$/, { message: 'Mobile must be exactly 10 digits' })
-  mobile: string;
+  mobile!: string;
 
-  @ValidateIf(o => o.email !== '')
-  @ApiPropertyOptional({ description: 'Email address', example: 'john@example.com' })
+  @ValidateIf((o: CreatePatientDto) => o.email !== '')
+  @ApiPropertyOptional({
+    description: 'Email address',
+    example: 'john@example.com',
+  })
   @IsEmail()
   @IsOptional()
   email?: string;
@@ -92,12 +129,18 @@ export class CreatePatientDto {
   @IsOptional()
   source?: string;
 
-  @ApiPropertyOptional({ description: 'Referring doctor name (for lookup)', example: 'Dr. Rajesh Sharma' })
+  @ApiPropertyOptional({
+    description: 'Referring doctor name (for lookup)',
+    example: 'Dr. Rajesh Sharma',
+  })
   @IsString()
   @IsOptional()
   refDoctor?: string;
 
-  @ApiPropertyOptional({ description: 'Referring client / organization ID', example: 'client-uuid' })
+  @ApiPropertyOptional({
+    description: 'Referring client / organization ID',
+    example: 'client-uuid',
+  })
   @IsString()
   @IsOptional()
   clientId?: string;

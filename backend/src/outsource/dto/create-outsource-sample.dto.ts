@@ -38,7 +38,11 @@ export class CreateOutsourceSampleDto {
   @IsString()
   remarks?: string;
 
-  @ApiPropertyOptional({ description: 'Status', default: 'SENT', enum: ['SENT', 'RECEIVED_IN_LAB', 'COMPLETED'] })
+  @ApiPropertyOptional({
+    description: 'Status',
+    default: 'SENT',
+    enum: ['SENT', 'RECEIVED_IN_LAB', 'COMPLETED'],
+  })
   @IsOptional()
   @IsString()
   status?: string;

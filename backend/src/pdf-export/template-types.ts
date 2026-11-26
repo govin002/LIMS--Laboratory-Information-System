@@ -10,8 +10,7 @@ export type TemplateElementType =
   | 'line'
   | 'rectangle'
   | 'signature'
-  | 'chart'
-  ;
+  | 'chart';
 
 /** Text formatting options */
 export interface TextFormatting {
@@ -98,8 +97,8 @@ export interface TemplateElement {
 
 /** Page size configuration */
 export interface PageSize {
-  width: number;   // mm
-  height: number;  // mm
+  width: number; // mm
+  height: number; // mm
   label?: string;
 }
 

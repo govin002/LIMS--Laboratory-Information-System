@@ -623,6 +623,39 @@ export function PatientListPage() {
     };
   }, []);
 
+  // ── Column Resize State ──────────────────────────────────────
+
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
+    patientId: 120,
+    name: 200,
+    ageSex: 80,
+    mobile: 100,
+    blood: 80,
+    client: 130,
+    registered: 130,
+    actions: 120,
+  });
+
+  const handleResizeStart = useCallback((column: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = columnWidths[column] || 100;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const delta = moveEvent.clientX - startX;
+      const newWidth = Math.max(60, startWidth + delta);
+      setColumnWidths((prev) => ({ ...prev, [column]: newWidth }));
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, [columnWidths]);
+
   // ── Shared Styles ────────────────────────────────────────────
 
   const thSx = {
@@ -636,6 +669,8 @@ export function PatientListPage() {
     bgcolor: isDark ? 'rgba(15, 23, 42, 0.6)' : '#F8FAFC',
     py: 1.5,
     userSelect: 'none' as const,
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
   };
 
   const tdSx = {
@@ -644,6 +679,28 @@ export function PatientListPage() {
     borderColor: theme.palette.divider,
     py: 1.15,
     color: theme.palette.text.primary,
+  };
+
+  const resizeHandleSx = {
+    position: 'absolute' as const,
+    right: -2,
+    top: 0,
+    bottom: 0,
+    width: 8,
+    cursor: 'ew-resize' as const,
+    zIndex: 1,
+    bgcolor: 'rgba(13, 148, 136, 0.3)',
+    transition: 'bgcolor 0.15s ease',
+    '&:hover': {
+      bgcolor: theme.palette.primary.main,
+    },
+  };
+
+  const tableContainerSx = {
+    flex: 1,
+    maxHeight: 'calc(100vh - 320px)',
+    minHeight: 400,
+    overflow: 'auto' as const,
   };
 
   // ── Generate Page Numbers ────────────────────────────────────
@@ -721,7 +778,7 @@ export function PatientListPage() {
             bgcolor: theme.palette.background.paper,
           }}
         >
-          <TableContainer sx={{ flex: 1 }}>
+          <TableContainer sx={tableContainerSx}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -730,13 +787,19 @@ export function PatientListPage() {
                     sx={{
                       ...thSx,
                       pl: 2.5,
-                      width: '18%',
-                      cursor: 'pointer',
+                      width: columnWidths.patientId,
+                      cursor: 'ew-resize',
                       userSelect: 'none',
                       '&:hover': { color: theme.palette.text.primary },
                     }}
+                    onMouseDown={(e) => {
+                      // Start resize when clicking on the right portion of header
+                      if ((e.nativeEvent as any).offsetX > columnWidths.patientId - 15) {
+                        handleResizeStart('patientId', e);
+                      }
+                    }}
                   >
-                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.15 }}>
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.15, width: '100%' }}>
                       PID
                       {sortField === 'patientId' ? (
                         sortDir === 'asc' ? (
@@ -748,18 +811,24 @@ export function PatientListPage() {
                         <Box sx={{ width: 16 }} />
                       )}
                     </Box>
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('patientId', e)} />
                   </TableCell>
                   <TableCell
                     onClick={() => handleSort('name')}
                     sx={{
                       ...thSx,
-                      width: '25%',
-                      cursor: 'pointer',
+                      width: columnWidths.name,
+                      cursor: 'ew-resize',
                       userSelect: 'none',
                       '&:hover': { color: theme.palette.text.primary },
                     }}
+                    onMouseDown={(e) => {
+                      if ((e.nativeEvent as any).offsetX > columnWidths.name - 15) {
+                        handleResizeStart('name', e);
+                      }
+                    }}
                   >
-                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.15 }}>
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.15, width: '100%' }}>
                       Patient
                       {sortField === 'name' ? (
                         sortDir === 'asc' ? (
@@ -771,13 +840,32 @@ export function PatientListPage() {
                         <Box sx={{ width: 16 }} />
                       )}
                     </Box>
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('name', e)} />
                   </TableCell>
-                  <TableCell sx={thSx}>Age/Sex</TableCell>
-                  <TableCell sx={thSx}>Mobile</TableCell>
-                  <TableCell sx={thSx}>Blood</TableCell>
-                  <TableCell sx={thSx}>Client</TableCell>
-                  <TableCell sx={thSx}>Registered</TableCell>
-                  <TableCell sx={{ ...thSx, pr: 2.5, textAlign: 'right', width: 160 }}>Actions</TableCell>
+                  <TableCell sx={{ ...thSx, width: columnWidths.ageSex }}>
+                    Age/Sex
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('ageSex', e)} />
+                  </TableCell>
+                  <TableCell sx={{ ...thSx, width: columnWidths.mobile }}>
+                    Mobile
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('mobile', e)} />
+                  </TableCell>
+                  <TableCell sx={{ ...thSx, width: columnWidths.blood }}>
+                    Blood
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('blood', e)} />
+                  </TableCell>
+                  <TableCell sx={{ ...thSx, width: columnWidths.client }}>
+                    Client
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('client', e)} />
+                  </TableCell>
+                  <TableCell sx={{ ...thSx, width: columnWidths.registered }}>
+                    Registered
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('registered', e)} />
+                  </TableCell>
+                  <TableCell sx={{ ...thSx, pr: 2.5, textAlign: 'right', width: columnWidths.actions, cursor: 'default' }}>
+                    Actions
+                    <Box sx={resizeHandleSx} onMouseDown={(e) => handleResizeStart('actions', e)} />
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -1084,16 +1172,19 @@ export function PatientListPage() {
   // ── Render ─────────────────────────────────────────────────────
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', maxWidth: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', p: 2, bgcolor: isDark ? '#0F172A' : '#F8FAFC' }}>
       {/* ── Header ────────────────────────────────────────────── */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 700, color: theme.palette.text.primary, fontSize: '1.125rem' }}>
-            Patient List
-          </Typography>
-          <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mt: 0.15, fontSize: '0.75rem' }}>
-            View, search, and manage registered patients
-          </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ width: 4, height: 24, borderRadius: 2, bgcolor: '#0D9488', flexShrink: 0 }} />
+          <Box>
+            <Typography variant="h4" sx={{ fontWeight: 800, color: theme.palette.text.primary, fontSize: '1.35rem', lineHeight: 1.2 }}>
+              Patient List
+            </Typography>
+            <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mt: 0.25, fontSize: '0.75rem', fontWeight: 500 }}>
+              View, search, and manage registered patients
+            </Typography>
+          </Box>
         </Box>
         <Button
           variant="outlined"
@@ -1109,8 +1200,8 @@ export function PatientListPage() {
           startIcon={<RefreshIcon sx={{ fontSize: 15 }} />}
           disabled={loading}
           sx={{
-            textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.5,
-            borderColor: theme.palette.divider, color: theme.palette.text.secondary, px: 1.5,
+            textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', borderRadius: 1.5, px: 2,
+            borderColor: theme.palette.divider, color: theme.palette.text.secondary,
             '&:hover': { bgcolor: theme.palette.action.hover, borderColor: theme.palette.text.disabled },
           }}
         >

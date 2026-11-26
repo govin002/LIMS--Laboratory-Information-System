@@ -218,7 +218,7 @@ function StaffFormDialog({ open, editing, form, saving, roles, onClose, onFormCh
 
           <Box sx={{ display: 'flex', gap: 2 }}>
             <TextField label="Designation" value={form.designation || ''} onChange={(e) => onFormChange({ designation: e.target.value })}
-              placeholder="e.g. MD Pathologist" fullWidth />
+              placeholder="e.g. MD Pathologist, B/O, Technician, MLT" fullWidth />
             <TextField label="NMC No." value={form.nmcNo || ''} onChange={(e) => onFormChange({ nmcNo: e.target.value })}
               placeholder="e.g. NMC-4521" fullWidth />
           </Box>

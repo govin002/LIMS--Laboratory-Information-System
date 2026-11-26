@@ -1,3 +1,535 @@
 2026-09-25 12:48:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
 2026-09-25 12:48:33 started service 'postgresql-x64-17'
 2026-09-25 12:48:34 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-27 08:24:29 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-27 08:24:29 removed stale postmaster.pid (PID 7520 not running)
+2026-09-27 08:24:33 started service 'postgresql-x64-17'
+2026-09-27 08:24:33 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-27 11:28:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-27 11:28:32 removed stale postmaster.pid (PID 10948 not running)
+2026-09-27 11:28:34 started service 'postgresql-x64-17'
+2026-09-27 11:28:34 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-29 12:33:59 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-29 12:33:59 removed stale postmaster.pid (PID 7736 not running)
+2026-09-29 12:34:04 started service 'postgresql-x64-17'
+2026-09-29 12:34:05 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-30 09:42:07 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-30 09:42:07 removed stale postmaster.pid (PID 8524 not running)
+2026-09-30 09:42:10 started service 'postgresql-x64-17'
+2026-09-30 09:42:10 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-30 10:56:50 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-30 10:56:50 removed stale postmaster.pid (PID 8184 not running)
+2026-09-30 10:56:54 started service 'postgresql-x64-17'
+2026-09-30 10:56:55 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-09-30 19:48:02 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-09-30 19:48:02 removed stale postmaster.pid (PID 11752 not running)
+2026-09-30 19:48:06 started service 'postgresql-x64-17'
+2026-09-30 19:48:07 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-02 10:31:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-02 10:31:30 removed stale postmaster.pid (PID 21232 not running)
+2026-10-02 10:31:35 started service 'postgresql-x64-17'
+2026-10-02 10:31:36 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-03 16:56:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-03 16:56:33 removed stale postmaster.pid (PID 6744 not running)
+2026-10-03 16:56:35 started service 'postgresql-x64-17'
+2026-10-03 16:56:35 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-04 07:47:45 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-04 07:47:45 removed stale postmaster.pid (PID 10384 not running)
+2026-10-04 07:47:47 started service 'postgresql-x64-17'
+2026-10-04 07:47:48 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-04 18:16:47 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-04 18:16:47 removed stale postmaster.pid (PID 11300 not running)
+2026-10-04 18:16:50 started service 'postgresql-x64-17'
+2026-10-04 18:16:51 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-05 11:13:12 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-05 11:13:12 removed stale postmaster.pid (PID 13044 not running)
+2026-10-05 11:13:15 started service 'postgresql-x64-17'
+2026-10-05 11:13:15 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-05 12:37:45 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:37:47 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:38:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:38:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:39:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:39:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:40:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:40:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:41:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:41:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:42:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:42:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:43:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:43:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:44:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:44:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:45:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:45:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:46:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:46:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:47:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:47:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:48:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:48:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:49:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:49:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:50:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:50:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:51:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:51:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:52:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:52:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:53:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:53:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:54:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:54:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:55:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:55:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:56:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:56:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:57:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:57:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:58:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:58:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 12:59:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 12:59:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:00:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:00:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:01:44 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:01:46 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:02:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:02:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:03:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:03:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:04:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:04:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:05:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:05:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:06:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:06:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:07:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:07:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:08:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:08:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:09:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:09:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:10:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:10:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:11:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:11:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:12:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:12:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:13:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:13:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:14:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:14:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:15:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:15:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:16:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:16:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:17:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:17:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:18:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:18:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:19:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:19:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:20:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:20:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:21:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:21:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:22:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:22:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:23:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:23:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:24:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:24:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:25:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:25:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:26:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:26:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:27:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:27:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:28:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:28:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:29:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:29:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:30:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:30:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:31:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:31:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:32:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:32:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:33:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:33:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:34:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:34:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:35:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:35:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:36:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:36:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:37:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:37:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:38:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:38:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:39:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:39:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:40:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:40:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:41:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:41:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:42:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:42:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:43:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:43:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:44:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:44:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:45:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:45:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:46:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:46:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:47:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:47:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:48:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:48:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:49:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:49:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:50:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:50:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 13:51:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 13:51:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:55:01 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:55:03 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:55:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:55:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:56:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:56:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:57:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:57:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:58:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:58:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 14:59:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 14:59:32 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:00:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:00:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:01:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:01:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:02:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:02:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:03:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:03:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:04:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:04:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:05:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:05:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:06:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:06:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:07:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:07:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:08:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:08:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:09:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:09:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:10:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:10:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:11:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:11:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:12:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:12:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:13:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:13:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:14:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:14:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:15:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:15:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:16:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:16:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:17:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:17:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:18:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:18:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:19:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:19:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:20:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:20:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:21:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:21:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:22:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:22:33 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:23:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:23:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:24:36 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:24:39 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:25:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-05 15:25:34 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-10-05 15:26:31 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-10-07 19:19:15 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-07 19:19:15 removed stale postmaster.pid (PID 11496 not running)
+2026-10-07 19:19:19 started service 'postgresql-x64-17'
+2026-10-07 19:19:20 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-08 07:51:24 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-08 07:51:24 removed stale postmaster.pid (PID 9720 not running)
+2026-10-08 07:51:27 started service 'postgresql-x64-17'
+2026-10-08 07:51:28 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-08 20:06:28 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-08 20:06:28 removed stale postmaster.pid (PID 17784 not running)
+2026-10-08 20:06:33 started service 'postgresql-x64-17'
+2026-10-08 20:06:33 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-09 10:39:42 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 10:39:42 removed stale postmaster.pid (PID 14268 not running)
+2026-10-09 10:39:45 started service 'postgresql-x64-17'
+2026-10-09 10:39:46 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-09 21:35:05 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:35:06 removed stale postmaster.pid (PID 13472 not running)
+2026-10-09 21:35:06 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:35:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:35:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:36:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:36:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:37:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:37:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:38:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:38:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:39:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:39:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:40:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:40:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:41:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:41:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:42:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:42:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:43:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:43:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:44:35 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:44:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:45:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:45:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:46:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:46:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:47:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:47:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:48:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:48:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:49:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:49:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:50:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:50:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:51:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:51:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:52:39 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:52:40 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:53:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:53:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:54:35 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:54:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:55:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:55:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:56:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:56:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:57:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:57:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:58:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:58:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 21:59:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 21:59:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:00:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:00:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:01:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:01:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:02:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:02:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:03:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:03:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:04:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:04:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:05:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:05:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:06:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:06:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:07:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:07:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:08:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:08:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:09:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:09:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:10:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:10:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:11:38 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:11:45 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:12:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:12:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:13:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:13:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:14:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:14:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:15:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:15:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:16:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:16:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:17:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:17:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:18:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:18:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:19:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:19:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:20:36 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:20:39 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:21:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:21:35 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:22:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:22:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:23:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:23:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:24:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:24:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:25:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:25:34 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:26:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:26:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:27:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:27:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:28:33 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:28:33 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:29:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:29:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:30:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:30:32 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:31:35 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:31:36 start/restart of 'postgresql-x64-17' failed: Service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)' cannot be started due to the following error: Cannot start service postgresql-x64-17 on computer '.'.
+2026-10-09 22:32:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-09 22:32:43 started service 'postgresql-x64-17'
+2026-10-09 22:32:44 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-11 12:14:03 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-11 12:14:04 removed stale postmaster.pid (PID 26336 not running)
+2026-10-11 12:14:14 started service 'postgresql-x64-17'
+2026-10-11 12:14:14 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-13 18:14:15 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-13 18:14:15 removed stale postmaster.pid (PID 26948 not running)
+2026-10-13 18:14:23 started service 'postgresql-x64-17'
+2026-10-13 18:14:23 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-14 08:05:13 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-14 08:05:13 removed stale postmaster.pid (PID 15128 not running)
+2026-10-14 08:05:20 started service 'postgresql-x64-17'
+2026-10-14 08:05:21 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-14 12:10:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-14 12:10:33 removed stale postmaster.pid (PID 756 not running)
+2026-10-14 12:10:35 started service 'postgresql-x64-17'
+2026-10-14 12:10:35 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-14 15:36:16 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-14 15:36:16 removed stale postmaster.pid (PID 28492 not running)
+2026-10-14 15:36:27 started service 'postgresql-x64-17'
+2026-10-14 15:36:28 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-15 10:54:06 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-15 10:54:06 removed stale postmaster.pid (PID 7960 not running)
+2026-10-15 10:54:09 started service 'postgresql-x64-17'
+2026-10-15 10:54:09 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-15 19:25:30 heal: service 'postgresql-x64-17' status=StartPending, port 5432 open=True
+2026-10-15 19:25:31 started service 'postgresql-x64-17'
+2026-10-15 19:25:32 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-16 10:25:19 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-16 10:25:19 removed stale postmaster.pid (PID 3372 not running)
+2026-10-16 10:25:27 started service 'postgresql-x64-17'
+2026-10-16 10:25:27 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-17 20:00:14 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-17 20:00:15 removed stale postmaster.pid (PID 19348 not running)
+2026-10-17 20:00:22 started service 'postgresql-x64-17'
+2026-10-17 20:00:23 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-18 20:07:26 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-18 20:07:26 removed stale postmaster.pid (PID 15332 not running)
+2026-10-18 20:07:34 started service 'postgresql-x64-17'
+2026-10-18 20:07:35 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-22 08:36:05 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-22 08:36:05 removed stale postmaster.pid (PID 6604 not running)
+2026-10-22 08:36:07 started service 'postgresql-x64-17'
+2026-10-22 08:36:08 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-24 08:32:34 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-24 08:32:34 removed stale postmaster.pid (PID 11344 not running)
+2026-10-24 08:32:43 started service 'postgresql-x64-17'
+2026-10-24 08:32:44 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-26 17:59:36 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-26 17:59:36 removed stale postmaster.pid (PID 20596 not running)
+2026-10-26 17:59:44 started service 'postgresql-x64-17'
+2026-10-26 17:59:44 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-27 11:49:14 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-27 11:49:16 removed stale postmaster.pid (PID 8436 not running)
+2026-10-27 11:49:25 started service 'postgresql-x64-17'
+2026-10-27 11:49:26 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-28 09:45:21 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-28 09:45:21 removed stale postmaster.pid (PID 8992 not running)
+2026-10-28 09:45:29 started service 'postgresql-x64-17'
+2026-10-28 09:45:29 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-29 19:22:28 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-29 19:22:28 removed stale postmaster.pid (PID 19052 not running)
+2026-10-29 19:22:37 started service 'postgresql-x64-17'
+2026-10-29 19:22:37 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-30 19:42:21 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-30 19:42:21 removed stale postmaster.pid (PID 17556 not running)
+2026-10-30 19:42:31 started service 'postgresql-x64-17'
+2026-10-30 19:42:32 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-31 10:57:45 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-31 10:57:45 removed stale postmaster.pid (PID 13472 not running)
+2026-10-31 10:57:55 started service 'postgresql-x64-17'
+2026-10-31 10:57:55 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-31 16:26:35 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-31 16:26:35 removed stale postmaster.pid (PID 23316 not running)
+2026-10-31 16:26:43 started service 'postgresql-x64-17'
+2026-10-31 16:26:43 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-10-31 19:08:36 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-10-31 19:08:36 removed stale postmaster.pid (PID 20916 not running)
+2026-10-31 19:08:44 started service 'postgresql-x64-17'
+2026-10-31 19:08:44 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-02 15:44:37 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-02 15:44:37 removed stale postmaster.pid (PID 8168 not running)
+2026-11-02 15:44:45 started service 'postgresql-x64-17'
+2026-11-02 15:44:45 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-02 19:40:50 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-02 19:40:50 removed stale postmaster.pid (PID 19904 not running)
+2026-11-02 19:40:53 started service 'postgresql-x64-17'
+2026-11-02 19:40:54 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-03 17:50:39 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-03 17:50:40 removed stale postmaster.pid (PID 21020 not running)
+2026-11-03 17:50:49 started service 'postgresql-x64-17'
+2026-11-03 17:50:50 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-06 17:38:56 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-06 17:38:57 removed stale postmaster.pid (PID 16332 not running)
+2026-11-06 17:39:08 started service 'postgresql-x64-17'
+2026-11-06 17:39:09 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-07 21:21:29 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-07 21:21:29 removed stale postmaster.pid (PID 16544 not running)
+2026-11-07 21:21:38 started service 'postgresql-x64-17'
+2026-11-07 21:21:38 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-13 21:13:45 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-13 21:13:46 removed stale postmaster.pid (PID 5516 not running)
+2026-11-13 21:13:55 started service 'postgresql-x64-17'
+2026-11-13 21:13:55 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-16 09:24:27 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=True
+2026-11-16 09:24:30 start/restart of 'postgresql-x64-17' failed: Failed to start service 'postgresql-x64-17 - PostgreSQL Server 17 (postgresql-x64-17)'.
+2026-11-16 09:25:44 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-16 09:25:45 removed stale postmaster.pid (PID 452 not running)
+2026-11-16 09:25:51 started service 'postgresql-x64-17'
+2026-11-16 09:25:52 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-20 04:22:30 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-20 04:22:31 removed stale postmaster.pid (PID 7712 not running)
+2026-11-20 04:22:33 started service 'postgresql-x64-17'
+2026-11-20 04:22:34 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-21 08:59:47 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-21 08:59:48 removed stale postmaster.pid (PID 13360 not running)
+2026-11-21 09:00:00 started service 'postgresql-x64-17'
+2026-11-21 09:00:01 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-21 09:57:37 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-21 09:57:37 removed stale postmaster.pid (PID 16464 not running)
+2026-11-21 09:57:53 started service 'postgresql-x64-17'
+2026-11-21 09:57:54 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-22 12:10:35 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-22 12:10:35 removed stale postmaster.pid (PID 18492 not running)
+2026-11-22 12:10:41 started service 'postgresql-x64-17'
+2026-11-22 12:10:42 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-22 14:04:18 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-22 14:04:18 removed stale postmaster.pid (PID 23316 not running)
+2026-11-22 14:04:21 started service 'postgresql-x64-17'
+2026-11-22 14:04:21 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-22 18:51:32 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-22 18:51:32 removed stale postmaster.pid (PID 22876 not running)
+2026-11-22 18:51:35 started service 'postgresql-x64-17'
+2026-11-22 18:51:35 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)
+2026-11-25 14:44:06 heal: service 'postgresql-x64-17' status=Stopped, port 5432 open=False
+2026-11-25 14:44:06 removed stale postmaster.pid (PID 3960 not running)
+2026-11-25 14:44:16 started service 'postgresql-x64-17'
+2026-11-25 14:44:16 service 'postgresql-x64-17' healthy again (port 5432 accepting connections)

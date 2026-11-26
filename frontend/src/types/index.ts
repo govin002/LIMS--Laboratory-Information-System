@@ -84,6 +84,10 @@ export interface TestParameter {
   inputType: string;
   options: string | null;
   gender: string;
+  /** Inclusive lower age bound in months for this row's reference range (null = unbounded) */
+  ageMinMonths?: number | null;
+  /** Inclusive upper age bound in months (null = unbounded) */
+  ageMaxMonths?: number | null;
   referenceRange: string | null;
   sortOrder: number;
   isHeading: boolean;

@@ -1,6 +1,14 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { WorkflowStateMachine, TestResultStatus } from './workflow-state-machine';
+import {
+  WorkflowStateMachine,
+  TestResultStatus,
+} from './workflow-state-machine';
 import { WorkflowConfigService } from '../workflow-config/workflow-config.service';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -85,7 +93,9 @@ export class ResultsService {
       });
 
       const currentStatus = WorkflowStateMachine.parse(existing?.status);
-      const targetStatus = WorkflowStateMachine.parse(data.status || 'completed');
+      const targetStatus = WorkflowStateMachine.parse(
+        data.status || 'completed',
+      );
 
       // 2. State machine: validate the transition is legal
       sm.validateTransition(currentStatus, targetStatus);
@@ -108,9 +118,10 @@ export class ResultsService {
       const existingUserValue = existing
         ? (existing as any)[tracking.userField]
         : null;
-      const existingTimestampValue = existing && tracking.timestampField
-        ? (existing as any)[tracking.timestampField]
-        : null;
+      const existingTimestampValue =
+        existing && tracking.timestampField
+          ? (existing as any)[tracking.timestampField]
+          : null;
       const trackingFields = WorkflowStateMachine.computeTrackingFields(
         targetStatus,
         data[tracking.userField],
@@ -166,7 +177,9 @@ export class ResultsService {
         for (const cf of existingCFs) {
           await tx.astResult.deleteMany({ where: { cultureFindingId: cf.id } });
         }
-        await tx.cultureFinding.deleteMany({ where: { testResultId: result.id } });
+        await tx.cultureFinding.deleteMany({
+          where: { testResultId: result.id },
+        });
 
         // Create fresh culture findings with AST results
         for (const finding of data.cultureFindings) {
@@ -238,9 +251,14 @@ export class ResultsService {
     });
 
     // ── Side effect: workflow update (outside transaction — uses this.prisma)
-    const changedByOuter = data[WorkflowStateMachine.getTrackingField(
-      WorkflowStateMachine.parse(data.status || 'completed'),
-    ).userField] || data.changedBy || null;
+    const changedByOuter =
+      data[
+        WorkflowStateMachine.getTrackingField(
+          WorkflowStateMachine.parse(data.status || 'completed'),
+        ).userField
+      ] ||
+      data.changedBy ||
+      null;
     if (billForWorkflow) {
       await this.workflow.updateWorkflow(
         billForWorkflow.billId,
@@ -374,7 +392,10 @@ export class ResultsService {
     } else if (currentStatus === TestResultStatus.DISPATCHED) {
       // Dispatched reports can be reopened by the entry role (existing behavior)
       // or by a supervisor holding the reopen permission.
-      if (!perms.includes('results:entry') && !perms.includes('results:reopen')) {
+      if (
+        !perms.includes('results:entry') &&
+        !perms.includes('results:reopen')
+      ) {
         throw new ForbiddenException(
           'Reopening a dispatched report requires the "results:entry" or "results:reopen" permission.',
         );
@@ -434,7 +455,11 @@ export class ResultsService {
 
     // Update bill workflow after reopening
     if (billItem) {
-      await this.workflow.updateWorkflow(billItem.billId, reopenedBy, 'Report reopened for editing');
+      await this.workflow.updateWorkflow(
+        billItem.billId,
+        reopenedBy,
+        'Report reopened for editing',
+      );
     }
 
     return updated;
@@ -525,7 +550,11 @@ export class ResultsService {
 
     // Update bill workflow after retest
     if (billItemPre) {
-      await this.workflow.updateWorkflow(billItemPre.billId, data.performedBy || 'System', 'Retest performed');
+      await this.workflow.updateWorkflow(
+        billItemPre.billId,
+        data.performedBy || 'System',
+        'Retest performed',
+      );
     }
 
     return result;

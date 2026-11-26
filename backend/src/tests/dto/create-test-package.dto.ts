@@ -1,14 +1,30 @@
-import { IsString, IsOptional, IsBoolean, IsNotEmpty, IsNumber, IsArray, MaxLength } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsNotEmpty,
+  IsNumber,
+  IsArray,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateTestPackageDto {
-  @ApiProperty({ description: 'Unique package code', maxLength: 20, example: 'PKG001' })
+  @ApiProperty({
+    description: 'Unique package code',
+    maxLength: 20,
+    example: 'PKG001',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(20)
   code: string;
 
-  @ApiProperty({ description: 'Package name', maxLength: 200, example: 'Health Checkup Basic' })
+  @ApiProperty({
+    description: 'Package name',
+    maxLength: 200,
+    example: 'Health Checkup Basic',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
@@ -25,12 +41,17 @@ export class CreateTestPackageDto {
   @IsNotEmpty()
   price: number;
 
-  @ApiPropertyOptional({ description: 'Whether the package is active', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the package is active',
+    default: true,
+  })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Array of test IDs to include in this package' })
+  @ApiPropertyOptional({
+    description: 'Array of test IDs to include in this package',
+  })
   @IsArray()
   @IsString({ each: true })
   @IsOptional()

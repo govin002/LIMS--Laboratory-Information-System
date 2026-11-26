@@ -7,6 +7,16 @@ import dayjs from 'dayjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { CreatePatientDto } from './dto/create-patient.dto';
+
+type PatientInputData = CreatePatientDto &
+  Partial<{
+    _userId: string;
+    _ip: string;
+    id: number;
+    version: number;
+    refDoctorId: string;
+  }>;
 
 @Injectable()
 export class PatientsService {
@@ -40,10 +50,17 @@ export class PatientsService {
     return `${yearPrefix}${nextId}`;
   }
 
-  async create(data: any) {
+  async create(data: PatientInputData) {
     // Convert legacy refDoctor string to refDoctorId FK
-    const { refDoctor, ...patientData } = data;
-    let refDoctorId = patientData.refDoctorId || undefined;
+    const {
+      refDoctor,
+      _userId,
+      _ip,
+      id,
+      refDoctorId: initialRefDoctorId,
+      ...restData
+    } = data;
+    let refDoctorId = initialRefDoctorId || undefined;
     if (refDoctor && !refDoctorId) {
       const doctor = await this.prisma.doctor.findFirst({
         where: { name: { contains: refDoctor, mode: 'insensitive' } },
@@ -52,49 +69,60 @@ export class PatientsService {
     }
 
     // Ensure dobBS is stored if provided
-    if (patientData.dobBS === '') {
-      delete patientData.dobBS;
+    if (restData.dobBS === '') {
+      delete restData.dobBS;
     }
 
     let retries = 3;
+    let currentPatientId = restData.patientId;
     while (retries > 0) {
       try {
-        if (!patientData.patientId) {
-          patientData.patientId = await this.generateNextPatientId();
+        if (!currentPatientId) {
+          currentPatientId = await this.generateNextPatientId();
         }
         const patient = await this.prisma.patient.upsert({
-          where: { patientId: patientData.patientId },
-          update: { ...patientData, refDoctorId },
-          create: { ...patientData, refDoctorId },
+          where: { patientId: currentPatientId },
+          update: { ...restData, refDoctorId } as Prisma.PatientUpdateInput,
+          create: {
+            ...restData,
+            patientId: currentPatientId,
+            refDoctorId,
+          } as Prisma.PatientCreateInput,
         });
         // Log activity
         await this.auditLog
           .log(
-            data._userId || 'system',
-            data.id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
+            _userId || 'system',
+            id ? 'PATIENT_UPDATED' : 'PATIENT_CREATED',
             'patient',
             patient.id,
             {
               patientId: patient.patientId,
               name: `${patient.firstName} ${patient.lastName}`,
             },
-            data._ip,
+            _ip,
           )
           .catch(() => {});
         return patient;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // P2002 is Prisma error for unique constraint violation
-        if (err.code === 'P2002' && !patientData.id) {
+        if (
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          (err as { code?: string }).code === 'P2002' &&
+          !id
+        ) {
           retries--;
           if (retries === 0) {
             throw new Error(
               'Failed to create patient after multiple retries (patient ID collision)',
             );
           }
-          patientData.patientId = undefined as any; // Force regeneration
+          currentPatientId = undefined;
           continue;
         }
-        throw err;
+        throw new Error(String(err));
       }
     }
     throw new Error(
@@ -273,14 +301,21 @@ export class PatientsService {
     });
   }
 
-  async update(id: string, data: any) {
+  async update(id: string, data: PatientInputData) {
     // Convert legacy refDoctor string to refDoctorId FK
-    const { refDoctor, ...patientData } = data;
+    const {
+      refDoctor,
+      _userId,
+      _ip,
+      refDoctorId: initialRefDoctorId,
+      version,
+      ...restData
+    } = data;
     // Ensure dobBS is stored if provided
-    if (patientData.dobBS === '') {
-      delete patientData.dobBS;
+    if (restData.dobBS === '') {
+      delete restData.dobBS;
     }
-    let refDoctorId = patientData.refDoctorId || undefined;
+    let refDoctorId = initialRefDoctorId || undefined;
     if (refDoctor && !refDoctorId) {
       const doctor = await this.prisma.doctor.findFirst({
         where: { name: { contains: refDoctor, mode: 'insensitive' } },
@@ -295,15 +330,18 @@ export class PatientsService {
     // (Prisma 5 cannot filter non-unique fields in WhereUniqueInput, so we
     // use updateMany + count and re-read the row afterwards.)
     const expectedVersion: number | undefined =
-      typeof data.version === 'number' ? data.version : undefined;
+      typeof version === 'number' ? version : undefined;
 
-    const { version: _clientVersion, ...updateData } = patientData;
     const result = await this.prisma.patient.updateMany({
       where:
         expectedVersion !== undefined
           ? { id, version: expectedVersion }
           : { id },
-      data: { ...updateData, refDoctorId, version: { increment: 1 } },
+      data: {
+        ...restData,
+        refDoctorId,
+        version: { increment: 1 },
+      } as Prisma.PatientUpdateManyMutationInput,
     });
 
     if (result.count === 0) {
@@ -322,7 +360,7 @@ export class PatientsService {
     // Log activity
     await this.auditLog
       .log(
-        data._userId || 'system',
+        _userId || 'system',
         'PATIENT_UPDATED',
         'patient',
         patient!.id,
@@ -330,7 +368,7 @@ export class PatientsService {
           patientId: patient!.patientId,
           name: `${patient!.firstName} ${patient!.lastName}`,
         },
-        data._ip,
+        _ip,
       )
       .catch(() => {});
     return patient;

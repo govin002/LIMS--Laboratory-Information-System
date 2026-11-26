@@ -8,4 +8,4 @@ import { PrismaModule } from '../prisma/prisma.module';
   controllers: [SiteSettingsController],
   providers: [SiteSettingsService],
 })
-export class SiteSettingsModule { }
+export class SiteSettingsModule {}

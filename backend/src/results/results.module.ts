@@ -7,7 +7,12 @@ import { ResultsService } from './results.service';
 import { ResultsController } from './results.controller';
 
 @Module({
-  imports: [PrismaModule, BillWorkflowModule, WorkflowConfigModule, PrintSettingsModule],
+  imports: [
+    PrismaModule,
+    BillWorkflowModule,
+    WorkflowConfigModule,
+    PrintSettingsModule,
+  ],
   controllers: [ResultsController],
   providers: [ResultsService],
   exports: [ResultsService],

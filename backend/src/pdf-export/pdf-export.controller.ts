@@ -1,4 +1,12 @@
-import { Controller, Post, Body, Res, UseGuards, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Res,
+  UseGuards,
+  BadRequestException,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { PdfExportService } from './pdf-export.service';
 import type { PdfReportData } from './pdf-export.service';
@@ -8,6 +16,12 @@ import { PermissionsGuard } from '../rbac/guards/permissions.guard';
 import { RequirePermissions } from '../rbac/decorators';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
+/** Report printing/PDF generation bursts with batch dispatches: lift the
+    per-IP global throttle. Auth/login keeps the strict global limits. */
+@Throttle({
+  short: { ttl: 2000, limit: 300 },
+  medium: { ttl: 60000, limit: 600 },
+})
 @ApiTags('PDF Export')
 @ApiBearerAuth('JWT-auth')
 @Controller('pdf-export')
@@ -22,12 +36,10 @@ export class PdfExportController {
   @RequirePermissions('reports:read')
   @ApiOperation({
     summary: 'Generate and download a PDF lab report',
-    description: 'Receives report data and returns a PDF file generated server-side with PDFKit. Provides precise control over page width, margins, and content placement.',
+    description:
+      'Receives report data and returns a PDF file generated server-side with PDFKit. Provides precise control over page width, margins, and content placement.',
   })
-  async generateReport(
-    @Body() data: PdfReportData,
-    @Res() res: Response,
-  ) {
+  async generateReport(@Body() data: PdfReportData, @Res() res: Response) {
     // Enforce print workflow rules server-side (non-bypassable):
     // the request must identify the bill items being printed so the server
     // can verify their real status meets the configured minimum print status.
@@ -56,7 +68,8 @@ export class PdfExportController {
   @RequirePermissions('reports:read')
   @ApiOperation({
     summary: 'Validate print rules and register dispatch-on-print for a report',
-    description: 'Enforces the configured minimum print status (non-bypassable) and, when the dispatch-on-print rule is enabled, transitions the printed bill items to DISPATCHED. Called by the browser Print button before window.print() so plain printing follows the same rules as Save As PDF.',
+    description:
+      'Enforces the configured minimum print status (non-bypassable) and, when the dispatch-on-print rule is enabled, transitions the printed bill items to DISPATCHED. Called by the browser Print button before window.print() so plain printing follows the same rules as Save As PDF.',
   })
   async registerPrint(@Body() body: { billItemIds?: string[] }) {
     // Same enforcement as the PDF export endpoint: the request must identify

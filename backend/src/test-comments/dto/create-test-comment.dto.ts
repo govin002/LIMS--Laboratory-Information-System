@@ -6,12 +6,17 @@ export class CreateTestCommentDto {
   @IsString()
   name: string;
 
-  @ApiPropertyOptional({ description: 'Category grouping (e.g. hematology, biochemistry)' })
+  @ApiPropertyOptional({
+    description: 'Category grouping (e.g. hematology, biochemistry)',
+  })
   @IsOptional()
   @IsString()
   category?: string;
 
-  @ApiPropertyOptional({ description: 'Whether the comment is active', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the comment is active',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

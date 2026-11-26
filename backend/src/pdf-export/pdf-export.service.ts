@@ -37,6 +37,23 @@ export interface PdfReportData {
   printedBy?: string;
   printedAt?: string;
   footerNote?: string;
+  /** Blank space (px @96dpi) reserved above the signature block for
+      handwritten comments / endnotes. Converted to pt for the PDF layout. */
+  signatureGapPx?: number;
+  /** Report content-layout flags (mirrors the frontend reportLayout
+      settings). All optional — omitted flags fall back to true/defaults
+      so older frontend payloads keep rendering exactly as before. */
+  reportLayout?: {
+    showAgeSex?: boolean;
+    showContactNo?: boolean;
+    showCollectedDate?: boolean;
+    showVerifiedDate?: boolean;
+    showReportingDate?: boolean;
+    showPrintedBy?: boolean;
+    showFooterNote?: boolean;
+    showEndMarker?: boolean;
+    groupByDepartment?: boolean;
+  };
   // Branding from site settings
   orgName?: string;
   orgAddress?: string;
@@ -672,16 +689,23 @@ export class PdfExportService {
       showMethod: boolean;
     },
   ): Array<{ label: string; w: number; align: 'left' | 'center' }> {
-    const columns: Array<{ label: string; w: number; align: 'left' | 'center' }> = [];
-    if (opts.showSerialNum) columns.push({ label: '#', w: 20, align: 'center' });
+    const columns: Array<{
+      label: string;
+      w: number;
+      align: 'left' | 'center';
+    }> = [];
+    if (opts.showSerialNum)
+      columns.push({ label: '#', w: 20, align: 'center' });
     columns.push({ label: 'Test', w: 0, align: 'left' });
     columns.push({ label: 'Result', w: 62, align: 'center' });
     if (opts.showUnit) columns.push({ label: 'Unit', w: 52, align: 'center' });
-    if (opts.showRefRange) columns.push({ label: 'Bio-Reference Range', w: 92, align: 'center' });
-    if (opts.showMethod) columns.push({ label: 'Method', w: 72, align: 'center' });
+    if (opts.showRefRange)
+      columns.push({ label: 'Bio-Reference Range', w: 92, align: 'center' });
+    if (opts.showMethod)
+      columns.push({ label: 'Method', w: 72, align: 'center' });
 
     const fixedW = columns.reduce((s, c) => s + c.w, 0);
-    const testIdx = columns.findIndex(c => c.label === 'Test');
+    const testIdx = columns.findIndex((c) => c.label === 'Test');
     columns[testIdx] = { ...columns[testIdx], w: pageWidth - fixedW };
     return columns;
   }
@@ -763,7 +787,11 @@ export class PdfExportService {
       };
 
       // Small marker on intermediate page breaks (not the final footer).
+      // Suppressed by reportLayout.showEndMarker = false.
+      const layout = data.reportLayout || {};
+      const flag = (v: boolean | undefined, dflt = true) => v ?? dflt;
       const addFooterNote = () => {
+        if (!flag(layout.showEndMarker)) return;
         const footerY = doc.page.height - doc.page.margins.bottom - 14;
         doc.fontSize(7).fillColor('#94A3B8').font('Helvetica');
         doc.text('*** End of Laboratory Report ***', leftMargin, footerY, {
@@ -774,29 +802,28 @@ export class PdfExportService {
 
       drawHeaderBand();
 
-      // ── Patient info grid (4 columns, 4 rows) ─────────────────
+      // ── Patient info grid (2 label/value pairs per row) ─────────
+      // reportLayout flags blank out disabled fields; fully-empty rows are
+      // dropped so the grid stays balanced (mirrors the on-screen sheet).
       const drawPatientInfo = () => {
-        const pairs: Array<[string, string, string, string]> = [
+        const collected = flag(layout.showCollectedDate)
+          ? data.collectedDate || data.entryDate || ''
+          : '';
+        const verified = flag(layout.showVerifiedDate)
+          ? data.verifiedDate || ''
+          : '';
+        const reporting = flag(layout.showReportingDate)
+          ? data.reportingDate || data.entryDate || ''
+          : '';
+        const ageSex = flag(layout.showAgeSex) ? data.ageGender || '' : '';
+        const contact = flag(layout.showContactNo) ? data.contactNo || '' : '';
+        const allPairs: Array<[string, string, string, string]> = [
           ['Patient ID', data.patientId || '', 'Lab Number', data.labNo || ''],
-          [
-            'Patient Name',
-            data.patientName || '',
-            'Collected Date',
-            data.collectedDate || data.entryDate || '',
-          ],
-          [
-            'Age/Sex',
-            data.ageGender || '',
-            'Verified Date',
-            data.verifiedDate || '',
-          ],
-          [
-            'Contact No',
-            data.contactNo || '',
-            'Reporting Date',
-            data.reportingDate || data.entryDate || '',
-          ],
+          ['Patient Name', data.patientName || '', 'Collected Date', collected],
+          ['Age/Sex', ageSex, 'Verified Date', verified],
+          ['Contact No', contact, 'Reporting Date', reporting],
         ];
+        const pairs = allPairs.filter(([, v1, , v2]) => v1 || v2);
         const rowH = 16;
         const colW = pageWidth / 2;
         const labelW = 80;
@@ -825,16 +852,22 @@ export class PdfExportService {
       drawPatientInfo();
 
       // ── Group tests by department (same headings as the preview) ──
+      // When groupByDepartment is off, tests flow under a single anonymous
+      // group and the heading block is skipped below.
       const tests = data.tests || [];
       const deptMap = new Map<string, typeof tests>();
-      for (const t of tests) {
-        const dept =
-          (t.department || this.departmentName(t.name))
-            .toUpperCase()
-            .replace(/ REPORT$/, '')
-            .trim() || 'PATHOLOGY';
-        if (!deptMap.has(dept)) deptMap.set(dept, []);
-        deptMap.get(dept)!.push(t);
+      if (flag(layout.groupByDepartment)) {
+        for (const t of tests) {
+          const dept =
+            (t.department || this.departmentName(t.name))
+              .toUpperCase()
+              .replace(/ REPORT$/, '')
+              .trim() || 'PATHOLOGY';
+          if (!deptMap.has(dept)) deptMap.set(dept, []);
+          deptMap.get(dept)!.push(t);
+        }
+      } else if (tests.length > 0) {
+        deptMap.set('', tests);
       }
 
       for (const [deptName, deptTests] of deptMap) {
@@ -843,19 +876,21 @@ export class PdfExportService {
         );
         if (!hasFilled) continue;
 
-        ensureSpace(30);
-        doc.font('Helvetica-Bold').fontSize(11).fillColor('#111827');
-        doc.text(deptName.toUpperCase(), leftMargin, y, {
-          width: pageWidth,
-          align: 'center',
-        });
-        y = doc.y + 4;
-        doc
-          .moveTo(leftMargin, y)
-          .lineTo(leftMargin + pageWidth, y)
-          .strokeColor('#CBD5E1')
-          .stroke();
-        y += 4;
+        if (deptName) {
+          ensureSpace(30);
+          doc.font('Helvetica-Bold').fontSize(11).fillColor('#111827');
+          doc.text(deptName.toUpperCase(), leftMargin, y, {
+            width: pageWidth,
+            align: 'center',
+          });
+          y = doc.y + 4;
+          doc
+            .moveTo(leftMargin, y)
+            .lineTo(leftMargin + pageWidth, y)
+            .strokeColor('#CBD5E1')
+            .stroke();
+          y += 4;
+        }
 
         for (const test of deptTests) {
           // Only list parameters that have an entered value (or group
@@ -890,7 +925,7 @@ export class PdfExportService {
             showRefRange,
             showMethod,
           });
-          const widths = columns.map(c => c.w);
+          const widths = columns.map((c) => c.w);
           const headerH = 17;
 
           ensureSpace(headerH + 6);
@@ -1040,15 +1075,22 @@ export class PdfExportService {
         y += 32;
       }
 
+      // ── Blank gap above the signatures: reserved space for handwritten
+      // comments / endnotes (matches the on-screen sheet; px @96dpi → pt).
+      const signatureGapPt = data.signatureGapPx
+        ? data.signatureGapPx * 0.75
+        : 0;
+      if (signatureGapPt > 0) {
+        ensureSpace(signatureGapPt);
+        y += signatureGapPt;
+      }
+
       // ── Signature blocks (name / designation / role / NHPC No.) ──
       const activeSignatures = (data.signatures || []).filter((s) => s.active);
       if (activeSignatures.length > 0) {
         ensureSpace(70);
-        doc
-          .moveTo(leftMargin, y)
-          .lineTo(leftMargin + pageWidth, y)
-          .strokeColor('#CBD5E1')
-          .stroke();
+        // (No separator line above the signature block — blank comments/endnotes
+        // space now separates the results from the signature area.)
         y += 10;
         const sigWidth = pageWidth / activeSignatures.length;
         for (let i = 0; i < activeSignatures.length; i++) {
@@ -1102,16 +1144,21 @@ export class PdfExportService {
         width: pageWidth,
         align: 'left',
       });
-      doc.text(`Printed By : ${data.printedBy || ''}`, leftMargin, y, {
-        width: pageWidth,
-        align: 'right',
-      });
+      if (flag(layout.showPrintedBy)) {
+        doc.text(`Printed By : ${data.printedBy || ''}`, leftMargin, y, {
+          width: pageWidth,
+          align: 'right',
+        });
+      }
       y += 12;
-      doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#64748B');
-      doc.text(data.footerNote || DEFAULT_FOOTER_NOTE, leftMargin, y, {
-        width: pageWidth,
-        lineGap: 2,
-      });
+      const note = data.footerNote || DEFAULT_FOOTER_NOTE;
+      if (flag(layout.showFooterNote) && note) {
+        doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#64748B');
+        doc.text(note, leftMargin, y, {
+          width: pageWidth,
+          lineGap: 2,
+        });
+      }
 
       doc.end();
     });

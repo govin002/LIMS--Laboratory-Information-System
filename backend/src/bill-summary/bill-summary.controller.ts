@@ -1,6 +1,11 @@
 import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { BillSummaryService } from './bill-summary.service';
 
@@ -13,9 +18,21 @@ export class BillSummaryController {
 
   @Get()
   @ApiOperation({ summary: 'Get billing summary view (JSON)' })
-  @ApiQuery({ name: 'startDate', required: false, description: 'ISO date string (inclusive)' })
-  @ApiQuery({ name: 'endDate', required: false, description: 'ISO date string (inclusive)' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by payment status: UNPAID, PARTIAL, PAID, CANCELLED' })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'ISO date string (inclusive)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'ISO date string (inclusive)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by payment status: UNPAID, PARTIAL, PAID, CANCELLED',
+  })
   async findAll(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -40,7 +57,10 @@ export class BillSummaryController {
 
     if (res) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
     }
     return csv;
   }

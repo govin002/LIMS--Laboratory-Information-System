@@ -32,7 +32,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   ) {
     const secret = configService.get<string>('JWT_SECRET');
     if (!secret) {
-      throw new Error('JWT_SECRET environment variable is required. Set it in .env');
+      throw new Error(
+        'JWT_SECRET environment variable is required. Set it in .env',
+      );
     }
     super({
       jwtFromRequest: cookieOrBearerExtractor,
@@ -44,7 +46,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   async validate(payload: { sub: string; email: string }) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, username: true, name: true, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        name: true,
+        isActive: true,
+      },
     });
 
     if (!user || !user.isActive) {

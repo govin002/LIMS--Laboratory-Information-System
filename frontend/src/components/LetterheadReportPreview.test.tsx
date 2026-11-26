@@ -186,7 +186,7 @@ describe('LetterheadReportPreview', () => {
     const thead = container.querySelector('thead');
     const spacer = thead?.querySelector('div[aria-hidden="true"]');
     expect(spacer).toBeTruthy();
-    expect(spacer?.style.height).toBe('110px');
+    expect((spacer as HTMLElement | null)?.style.height).toBe('110px');
     // The gap disappears when the header is shown again
     rerender(<LetterheadReportPreview data={sampleData} showLetterhead noHeaderGapPx={110} />);
     expect(container.querySelector('thead div[aria-hidden="true"]')).toBeNull();

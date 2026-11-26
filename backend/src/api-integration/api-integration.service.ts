@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { PrismaService } from '../prisma/prisma.service';
 import { firstValueFrom } from 'rxjs';
@@ -137,16 +141,31 @@ export class ApiIntegrationService {
 
   async getConfig(key: 'result' | 'workOrder'): Promise<ApiIntegrationConfig> {
     const settingKey = this.CONFIG_KEYS[key];
-    const setting = await this.prisma.siteSetting.findUnique({
-      where: { key: settingKey },
-    });
-    if (!setting) {
-      return key === 'result' ? defaultResultApiConfig() : defaultWorkOrderApiConfig();
-    }
     try {
-      return JSON.parse(setting.value) as ApiIntegrationConfig;
-    } catch {
-      return key === 'result' ? defaultResultApiConfig() : defaultWorkOrderApiConfig();
+      const setting = await this.prisma.siteSetting.findUnique({
+        where: { key: settingKey },
+      });
+      if (!setting) {
+        return key === 'result'
+          ? defaultResultApiConfig()
+          : defaultWorkOrderApiConfig();
+      }
+      try {
+        return JSON.parse(setting.value) as ApiIntegrationConfig;
+      } catch {
+        return key === 'result'
+          ? defaultResultApiConfig()
+          : defaultWorkOrderApiConfig();
+      }
+    } catch (error) {
+      // Database unavailable - return default config
+      console.warn(
+        `⚠️  Could not fetch ${key} config (database unavailable): `,
+        (error as Error).message,
+      );
+      return key === 'result'
+        ? defaultResultApiConfig()
+        : defaultWorkOrderApiConfig();
     }
   }
 
@@ -158,9 +177,15 @@ export class ApiIntegrationService {
 
     // Validate required fields
     if (!config.url) throw new BadRequestException('API URL is required');
-    if (!config.endpoint) throw new BadRequestException('Endpoint path is required');
-    if (config.auth.type === 'basic' && (!config.auth.basicUsername || !config.auth.basicPassword)) {
-      throw new BadRequestException('Basic auth requires username and password');
+    if (!config.endpoint)
+      throw new BadRequestException('Endpoint path is required');
+    if (
+      config.auth.type === 'basic' &&
+      (!config.auth.basicUsername || !config.auth.basicPassword)
+    ) {
+      throw new BadRequestException(
+        'Basic auth requires username and password',
+      );
     }
     if (config.auth.type === 'bearer' && !config.auth.bearerToken) {
       throw new BadRequestException('Bearer token is required');
@@ -192,29 +217,49 @@ export class ApiIntegrationService {
     // Build a representative test payload
     const testPayload = [
       {
-        [config.resultFieldMapping?.analyzerId || 'analyzer_id']: 'TEST-ANALYZER-01',
-        [config.resultFieldMapping?.barcodeNo || 'barcode_no']: 'TEST-SAMPLE-001',
+        [config.resultFieldMapping?.analyzerId || 'analyzer_id']:
+          'TEST-ANALYZER-01',
+        [config.resultFieldMapping?.barcodeNo || 'barcode_no']:
+          'TEST-SAMPLE-001',
         [config.resultFieldMapping?.analyteCode || 'analyte_code']: 'GLU',
         [config.resultFieldMapping?.result || 'result']: '98',
-        [config.resultFieldMapping?.parameterName || 'parameter_name']: 'Glucose',
+        [config.resultFieldMapping?.parameterName || 'parameter_name']:
+          'Glucose',
         [config.resultFieldMapping?.unit || 'unit']: 'mg/dL',
         [config.resultFieldMapping?.flag || 'flag']: '',
         [config.resultFieldMapping?.refRange || 'refrange']: '70-110',
-        [config.resultFieldMapping?.analyzerOrderId || 'analyzer_order_id']: 'TEST-ORD-001',
-        [config.resultFieldMapping?.resultReceivedAt || 'result_received_at']: new Date().toISOString(),
+        [config.resultFieldMapping?.analyzerOrderId || 'analyzer_order_id']:
+          'TEST-ORD-001',
+        [config.resultFieldMapping?.resultReceivedAt || 'result_received_at']:
+          new Date().toISOString(),
       },
     ];
 
-    return this.executeHttpCall(fullUrl, config.method, 'result', config, testPayload);
+    return this.executeHttpCall(
+      fullUrl,
+      config.method,
+      'result',
+      config,
+      testPayload,
+    );
   }
 
   async testWorkOrderApi(config: ApiIntegrationConfig): Promise<any> {
     const fullUrl = `${config.url.replace(/\/+$/, '')}${config.endpoint.replace('{analyzer_id}', 'TEST-ANALYZER-01')}`;
 
     // For GET, no body; for POST, send a minimal request
-    const body = config.method === 'GET' ? undefined : { test: true, analyzer_id: 'TEST-ANALYZER-01' };
+    const body =
+      config.method === 'GET'
+        ? undefined
+        : { test: true, analyzer_id: 'TEST-ANALYZER-01' };
 
-    return this.executeHttpCall(fullUrl, config.method, 'workOrder', config, body);
+    return this.executeHttpCall(
+      fullUrl,
+      config.method,
+      'workOrder',
+      config,
+      body,
+    );
   }
 
   /**
@@ -223,14 +268,22 @@ export class ApiIntegrationService {
    */
   async sendResults(billItemIds: string[]): Promise<any> {
     const config = await this.getConfig('result');
-    if (!config.isActive) return { success: false, message: 'Result API is not active' };
+    if (!config.isActive)
+      return { success: false, message: 'Result API is not active' };
 
     // Fetch the results data
     const results = await this.buildResultPayload(billItemIds, config);
-    if (results.length === 0) return { success: false, message: 'No results to send' };
+    if (results.length === 0)
+      return { success: false, message: 'No results to send' };
 
     const fullUrl = `${config.url.replace(/\/+$/, '')}${config.endpoint}`;
-    return this.executeHttpCall(fullUrl, config.method, 'result', config, results);
+    return this.executeHttpCall(
+      fullUrl,
+      config.method,
+      'result',
+      config,
+      results,
+    );
   }
 
   /**
@@ -238,10 +291,17 @@ export class ApiIntegrationService {
    */
   async fetchWorkOrders(analyzerId: string): Promise<any> {
     const config = await this.getConfig('workOrder');
-    if (!config.isActive) return { success: false, message: 'Work Order API is not active' };
+    if (!config.isActive)
+      return { success: false, message: 'Work Order API is not active' };
 
     const fullUrl = `${config.url.replace(/\/+$/, '')}${config.endpoint.replace('{analyzer_id}', analyzerId)}`;
-    return this.executeHttpCall(fullUrl, config.method, 'workOrder', config, undefined);
+    return this.executeHttpCall(
+      fullUrl,
+      config.method,
+      'workOrder',
+      config,
+      undefined,
+    );
   }
 
   // ── Logs ──────────────────────────────────────────────────────
@@ -286,7 +346,9 @@ export class ApiIntegrationService {
     if (config.auth.type === 'bearer' && config.auth.bearerToken) {
       headers['Authorization'] = `Bearer ${config.auth.bearerToken}`;
     } else if (config.auth.type === 'basic' && config.auth.basicUsername) {
-      const encoded = Buffer.from(`${config.auth.basicUsername}:${config.auth.basicPassword || ''}`).toString('base64');
+      const encoded = Buffer.from(
+        `${config.auth.basicUsername}:${config.auth.basicPassword || ''}`,
+      ).toString('base64');
       headers['Authorization'] = `Basic ${encoded}`;
     }
 
@@ -296,30 +358,47 @@ export class ApiIntegrationService {
     let request$: any;
     switch (method) {
       case 'GET':
-        request$ = this.httpService.get(url, { headers, timeout: config.timeout });
+        request$ = this.httpService.get(url, {
+          headers,
+          timeout: config.timeout,
+        });
         break;
       case 'PUT':
-        request$ = this.httpService.put(url, body, { headers, timeout: config.timeout });
+        request$ = this.httpService.put(url, body, {
+          headers,
+          timeout: config.timeout,
+        });
         break;
       case 'POST':
       default:
-        request$ = this.httpService.post(url, body, { headers, timeout: config.timeout });
+        request$ = this.httpService.post(url, body, {
+          headers,
+          timeout: config.timeout,
+        });
         break;
     }
 
     try {
-      const response = (await firstValueFrom(request$)) as { status: number; data: any };
+      const response = await firstValueFrom(request$);
       const duration = Date.now() - startTime;
-      const responseData = response.data;
+      const responseData = (response as any).data;
 
       // Determine success based on status codes and optional response field
       const successCodes = config.successCodes || [200, 201, 202];
-      const httpOk = successCodes.includes(response.status);
+      const httpOk = successCodes.includes((response as any).status);
 
       let semanticOk = true;
-      if (config.successResponseField && config.successResponseValue && responseData) {
-        const actualValue = this.getNestedValue(responseData, config.successResponseField);
-        semanticOk = String(actualValue) === String(config.successResponseValue);
+      if (
+        config.successResponseField &&
+        config.successResponseValue &&
+        responseData
+      ) {
+        const actualValue = this.getNestedValue(
+          responseData,
+          config.successResponseField,
+        );
+        semanticOk =
+          String(actualValue) === String(config.successResponseValue);
       }
 
       const success = httpOk && semanticOk;
@@ -332,14 +411,21 @@ export class ApiIntegrationService {
         httpMethod: method,
         requestHeaders: safeHeaders,
         requestBody: body || null,
-        responseStatus: response.status,
+        responseStatus: (response as any).status,
         responseBody: responseData,
         success,
-        errorMessage: success ? null : `HTTP ${response.status} / semantic check failed`,
+        errorMessage: success
+          ? null
+          : `HTTP ${(response as any).status} / semantic check failed`,
         durationMs: duration,
       });
 
-      return { success, status: response.status, data: responseData, duration };
+      return {
+        success,
+        status: (response as any).status,
+        data: responseData,
+        duration,
+      };
     } catch (error: any) {
       const duration = Date.now() - startTime;
       const errorMsg = error.message || 'Unknown error';
@@ -364,7 +450,9 @@ export class ApiIntegrationService {
   }
 
   /** Mask sensitive values in request headers before persisting to the audit log. */
-  private sanitizeHeaders(headers: Record<string, string>): Record<string, string> {
+  private sanitizeHeaders(
+    headers: Record<string, string>,
+  ): Record<string, string> {
     const safe: Record<string, string> = {};
     for (const [key, value] of Object.entries(headers)) {
       if (key.toLowerCase() === 'authorization') {
@@ -455,14 +543,17 @@ export class ApiIntegrationService {
         const record: any = {
           [fm.analyzerId || 'analyzer_id']: billItem.test?.code || '',
           [fm.barcodeNo || 'barcode_no']: billItem.specimen.barcode,
-          [fm.analyteCode || 'analyte_code']: pr.parameter?.code || pr.parameter?.name || pr.parameterId,
+          [fm.analyteCode || 'analyte_code']:
+            pr.parameter?.code || pr.parameter?.name || pr.parameterId,
           [fm.result || 'result']: pr.value || '',
           [fm.parameterName || 'parameter_name']: pr.parameter?.name || '',
-          [fm.unit || 'unit']: pr.parameter?.unitRef?.name || pr.parameter?.unitId || '',
+          [fm.unit || 'unit']:
+            pr.parameter?.unitRef?.name || pr.parameter?.unitId || '',
           [fm.flag || 'flag']: pr.isAbnormal ? 'HIGH' : '',
           [fm.refRange || 'refrange']: pr.parameter?.referenceRange || '',
           [fm.analyzerOrderId || 'analyzer_order_id']: billItemId,
-          [fm.resultReceivedAt || 'result_received_at']: new Date().toISOString(),
+          [fm.resultReceivedAt || 'result_received_at']:
+            new Date().toISOString(),
         };
         results.push(record);
       }

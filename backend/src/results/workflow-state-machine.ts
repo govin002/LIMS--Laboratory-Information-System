@@ -4,18 +4,18 @@ import { BadRequestException } from '@nestjs/common';
 
 /** Possible statuses for a test result throughout its lifecycle */
 export enum TestResultStatus {
-  PENDING    = 'pending',
-  COMPLETED  = 'completed',
-  VERIFIED   = 'verified',
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  VERIFIED = 'verified',
   AUTHORIZED = 'authorized',
   DISPATCHED = 'dispatched',
 }
 
 /** Maps the internal status name to the display label used on reports/bills */
 export const TEST_RESULT_STATUS_LABELS: Record<TestResultStatus, string> = {
-  [TestResultStatus.PENDING]:    'Pending',
-  [TestResultStatus.COMPLETED]:  'Entered',
-  [TestResultStatus.VERIFIED]:   'Verified',
+  [TestResultStatus.PENDING]: 'Pending',
+  [TestResultStatus.COMPLETED]: 'Entered',
+  [TestResultStatus.VERIFIED]: 'Verified',
   [TestResultStatus.AUTHORIZED]: 'Authorized',
   [TestResultStatus.DISPATCHED]: 'Dispatched',
 };
@@ -51,12 +51,15 @@ const ALL_STAGES: TestResultStatus[] = [
 /** Build the transition map from an ordered list of active result stages.
  *  Excludes PENDING and DISPATCHED from the active list since they are
  *  always present (entry and terminal respectively). */
-function buildTransitions(activeResultStages: TestResultStatus[]): Record<TestResultStatus, TestResultStatus[]> {
+function buildTransitions(
+  activeResultStages: TestResultStatus[],
+): Record<TestResultStatus, TestResultStatus[]> {
   // Build a filtered chain: PENDING → [active stages] → DISPATCHED
   const chain: TestResultStatus[] = [
     TestResultStatus.PENDING,
     ...activeResultStages.filter(
-      s => s !== TestResultStatus.PENDING && s !== TestResultStatus.DISPATCHED,
+      (s) =>
+        s !== TestResultStatus.PENDING && s !== TestResultStatus.DISPATCHED,
     ),
     TestResultStatus.DISPATCHED,
   ];
@@ -72,21 +75,35 @@ function buildTransitions(activeResultStages: TestResultStatus[]): Record<TestRe
   for (let i = 0; i < chain.length; i++) {
     const from = chain[i];
     // Allow staying in the same status (except PENDING — no-op save is meaningless)
-    if (from !== TestResultStatus.PENDING && !transitions[from].includes(from)) {
+    if (
+      from !== TestResultStatus.PENDING &&
+      !transitions[from].includes(from)
+    ) {
       transitions[from].push(from);
     }
     // PENDING can only go to the next stage (COMPLETED)
-    if (from === TestResultStatus.PENDING && !transitions[from].includes(chain[i + 1])) {
+    if (
+      from === TestResultStatus.PENDING &&
+      !transitions[from].includes(chain[i + 1])
+    ) {
       transitions[from].push(chain[i + 1]);
     }
     // Allow going to the next stage in the chain (for non-PENDING statuses)
-    if (from !== TestResultStatus.PENDING && i + 1 < chain.length && !transitions[from].includes(chain[i + 1])) {
+    if (
+      from !== TestResultStatus.PENDING &&
+      i + 1 < chain.length &&
+      !transitions[from].includes(chain[i + 1])
+    ) {
       transitions[from].push(chain[i + 1]);
     }
   }
 
   // DISPATCHED → COMPLETED allows reopening a dispatched report for editing.
-  if (!transitions[TestResultStatus.DISPATCHED].includes(TestResultStatus.COMPLETED)) {
+  if (
+    !transitions[TestResultStatus.DISPATCHED].includes(
+      TestResultStatus.COMPLETED,
+    )
+  ) {
     transitions[TestResultStatus.DISPATCHED].push(TestResultStatus.COMPLETED);
   }
 
@@ -110,38 +127,54 @@ function buildTransitions(activeResultStages: TestResultStatus[]): Record<TestRe
 
 // ─── Default (full 4-step workflow) transitions ─────────────────
 
-const DEFAULT_TRANSITIONS: Record<TestResultStatus, TestResultStatus[]> = buildTransitions([
-  TestResultStatus.COMPLETED,
-  TestResultStatus.VERIFIED,
-  TestResultStatus.AUTHORIZED,
-  TestResultStatus.DISPATCHED,
-]);
+const DEFAULT_TRANSITIONS: Record<TestResultStatus, TestResultStatus[]> =
+  buildTransitions([
+    TestResultStatus.COMPLETED,
+    TestResultStatus.VERIFIED,
+    TestResultStatus.AUTHORIZED,
+    TestResultStatus.DISPATCHED,
+  ]);
 
 // ─── Tracking & permission maps (always fixed) ──────────────────
 
 /** Maps test_result.status to the corresponding bill_items.status */
 const BILL_ITEM_MAP: Record<TestResultStatus, string> = {
-  [TestResultStatus.PENDING]:    'pending',
-  [TestResultStatus.COMPLETED]:  'result_entered',
-  [TestResultStatus.VERIFIED]:   'verified',
+  [TestResultStatus.PENDING]: 'pending',
+  [TestResultStatus.COMPLETED]: 'result_entered',
+  [TestResultStatus.VERIFIED]: 'verified',
   [TestResultStatus.AUTHORIZED]: 'authorized',
   [TestResultStatus.DISPATCHED]: 'dispatched',
 };
 
 /** Maps each target status to the database fields that should be written */
 const TRACKING_FIELDS: Record<TestResultStatus, StatusTrackingField> = {
-  [TestResultStatus.PENDING]:    { userField: 'performedBy',    timestampField: null },
-  [TestResultStatus.COMPLETED]:  { userField: 'performedBy',    timestampField: null },
-  [TestResultStatus.VERIFIED]:   { userField: 'verifiedBy',     timestampField: 'verifiedAt' },
-  [TestResultStatus.AUTHORIZED]: { userField: 'authorizedBy',   timestampField: 'authorizedAt' },
-  [TestResultStatus.DISPATCHED]: { userField: 'dispatchedBy',   timestampField: 'dispatchedAt' },
+  [TestResultStatus.PENDING]: {
+    userField: 'performedBy',
+    timestampField: null,
+  },
+  [TestResultStatus.COMPLETED]: {
+    userField: 'performedBy',
+    timestampField: null,
+  },
+  [TestResultStatus.VERIFIED]: {
+    userField: 'verifiedBy',
+    timestampField: 'verifiedAt',
+  },
+  [TestResultStatus.AUTHORIZED]: {
+    userField: 'authorizedBy',
+    timestampField: 'authorizedAt',
+  },
+  [TestResultStatus.DISPATCHED]: {
+    userField: 'dispatchedBy',
+    timestampField: 'dispatchedAt',
+  },
 };
 
 /** Maps each status transition to the required RBAC permission */
 const REQUIRED_PERMISSION: Record<TestResultStatus, string | null> = {
-  [TestResultStatus.PENDING]:    null,
-  [TestResultStatus.COMPLETED]:  null,
-  [TestResultStatus.VERIFIED]:   'results:verify',
+  [TestResultStatus.PENDING]: null,
+  [TestResultStatus.COMPLETED]: null,
+  [TestResultStatus.VERIFIED]: 'results:verify',
   [TestResultStatus.AUTHORIZED]: 'results:authorize',
   [TestResultStatus.DISPATCHED]: 'results:dispatch',
 };
@@ -182,9 +215,15 @@ export class WorkflowStateMachine {
   private readonly transitions: Record<TestResultStatus, TestResultStatus[]>;
 
   constructor(activeStages?: TestResultStatus[]) {
-    const stages = activeStages && activeStages.length >= 2
-      ? activeStages
-      : [TestResultStatus.COMPLETED, TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED];
+    const stages =
+      activeStages && activeStages.length >= 2
+        ? activeStages
+        : [
+            TestResultStatus.COMPLETED,
+            TestResultStatus.VERIFIED,
+            TestResultStatus.AUTHORIZED,
+            TestResultStatus.DISPATCHED,
+          ];
     this.transitions = buildTransitions(stages);
   }
 
@@ -212,7 +251,7 @@ export class WorkflowStateMachine {
       const allowed = this.getAllowedTransitions(from);
       throw new BadRequestException(
         `Invalid status transition: "${from}" → "${to}". ` +
-        `Allowed transitions from "${from}": ${allowed.join(', ') || 'none (terminal state)'}`,
+          `Allowed transitions from "${from}": ${allowed.join(', ') || 'none (terminal state)'}`,
       );
     }
   }
@@ -303,7 +342,6 @@ export class WorkflowStateMachine {
       permissions.includes('results:edit_locked')
     );
   }
-
 
   /**
    * Creates a default (full 4-step) instance for backward compatibility.

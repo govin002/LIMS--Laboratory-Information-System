@@ -1,6 +1,21 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import type { ApiIntegrationConfig } from './api-integration.service';
 import { ApiIntegrationService } from './api-integration.service';
 
@@ -14,17 +29,16 @@ export class ApiIntegrationController {
   // ── Config ────────────────────────────────────────────────────
 
   @Get(':key')
-  @ApiOperation({ summary: 'Get API integration configuration (result or workOrder)' })
+  @ApiOperation({
+    summary: 'Get API integration configuration (result or workOrder)',
+  })
   getConfig(@Param('key') key: string) {
     return this.service.getConfig(key as 'result' | 'workOrder');
   }
 
   @Patch(':key')
   @ApiOperation({ summary: 'Save API integration configuration' })
-  saveConfig(
-    @Param('key') key: string,
-    @Body() config: ApiIntegrationConfig,
-  ) {
+  saveConfig(@Param('key') key: string, @Body() config: ApiIntegrationConfig) {
     return this.service.saveConfig(key as 'result' | 'workOrder', config);
   }
 
@@ -43,7 +57,9 @@ export class ApiIntegrationController {
   }
 
   @Post('test/work-order')
-  @ApiOperation({ summary: 'Send a test request to the Work Order API endpoint' })
+  @ApiOperation({
+    summary: 'Send a test request to the Work Order API endpoint',
+  })
   testWorkOrderApi(@Body() config: ApiIntegrationConfig) {
     return this.service.testWorkOrderApi(config);
   }
@@ -69,10 +85,7 @@ export class ApiIntegrationController {
   @ApiOperation({ summary: 'Get API integration audit logs' })
   @ApiQuery({ name: 'limit', required: false, example: 50 })
   @ApiQuery({ name: 'offset', required: false, example: 0 })
-  getLogs(
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-  ) {
+  getLogs(@Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.service.getLogs(
       limit ? Math.min(200, Math.max(1, parseInt(limit, 10))) : 50,
       offset ? Math.max(0, parseInt(offset, 10)) : 0,

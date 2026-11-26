@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ResultsService } from './results.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillWorkflowService } from '../bill-workflow/bill-workflow.service';
@@ -38,25 +42,30 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   };
 
   const mockPrintSettingsService = {
-    getRules: jest.fn().mockResolvedValue({ minPrintStatus: 'verified', printChangesStatus: true }),
+    getRules: jest.fn().mockResolvedValue({
+      minPrintStatus: 'verified',
+      printChangesStatus: true,
+    }),
     assertPrintable: jest.fn().mockResolvedValue(undefined),
     assertDispatchAllowed: jest.fn().mockResolvedValue(undefined),
     shouldAutoDispatchOnPrint: jest.fn().mockResolvedValue(true),
   };
 
   /** Helper to cast mock data to `any` */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
   function mockResult(data: Record<string, any>): any {
     return data as any;
   }
   function r(result: any, field: string): any {
-    return (result as any)[field];
+    return result[field];
   }
 
   beforeEach(async () => {
     jest.clearAllMocks();
     // Default: bill item lookup succeeds for workflow update (runs before transaction)
-    mockPrismaService.billItem.findUnique.mockResolvedValue({ billId: 'bill-uuid' });
+    mockPrismaService.billItem.findUnique.mockResolvedValue({
+      billId: 'bill-uuid',
+    });
     mockTx = {
       specimen: {
         findFirst: jest.fn(),
@@ -97,14 +106,16 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
     // Default findUniqueOrThrow mock — returns bare result with empty includes
     // Tests that need populated parameterResults/cultureFindings override this
-    mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-      id: 'result-id',
-      specimenId: SPECIMEN_ID,
-      status: 'unknown',
-      performedBy: null,
-      parameterResults: [],
-      cultureFindings: [],
-    }));
+    mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+      mockResult({
+        id: 'result-id',
+        specimenId: SPECIMEN_ID,
+        status: 'unknown',
+        performedBy: null,
+        parameterResults: [],
+        cultureFindings: [],
+      }),
+    );
 
     mockWorkflow = {
       updateWorkflow: jest.fn().mockResolvedValue(undefined),
@@ -182,23 +193,41 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
         billItemId: BILL_ITEM_ID,
       });
       mockTx.testResult.findFirst.mockResolvedValue(null);
-      mockTx.testResult.create.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [
-          { id: 'pr-1', testResultId: 'result-1', parameterId: 'p1', value: '13.5', isAbnormal: false, remarks: null },
-          { id: 'pr-2', testResultId: 'result-1', parameterId: 'p2', value: '5.0', isAbnormal: true, remarks: null },
-        ],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.create.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [
+            {
+              id: 'pr-1',
+              testResultId: 'result-1',
+              parameterId: 'p1',
+              value: '13.5',
+              isAbnormal: false,
+              remarks: null,
+            },
+            {
+              id: 'pr-2',
+              testResultId: 'result-1',
+              parameterId: 'p2',
+              value: '5.0',
+              isAbnormal: true,
+              remarks: null,
+            },
+          ],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         results: [
@@ -218,7 +247,9 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
       // Should have created specimen
       expect(mockTx.specimen.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ billItemId: BILL_ITEM_ID }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ billItemId: BILL_ITEM_ID }),
+        }),
       );
 
       // Should have created test result with specimenId
@@ -243,20 +274,31 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should use "System Lab" as default performedBy when not provided', async () => {
       mockExistingSpecimen();
       mockTx.testResult.findFirst.mockResolvedValue(null);
-      mockTx.testResult.create.mockResolvedValue(mockResult({
-        id: 'result-2',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: 'System Lab',
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-2',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: 'System Lab',
-        parameterResults: [{ id: 'pr-1', testResultId: 'result-2', parameterId: 'p1', value: '5.0' }],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.create.mockResolvedValue(
+        mockResult({
+          id: 'result-2',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: 'System Lab',
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-2',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: 'System Lab',
+          parameterResults: [
+            {
+              id: 'pr-1',
+              testResultId: 'result-2',
+              parameterId: 'p1',
+              value: '5.0',
+            },
+          ],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         results: [{ parameterId: 'p1', value: '5.0' }],
@@ -287,32 +329,38 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   describe('verification flow', () => {
     it('should verify a completed result (completed → verified)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        verifiedBy: null,
-        verifiedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'verified',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        verifiedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'verified',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        verifiedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          verifiedBy: null,
+          verifiedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         verifiedBy: VERIFIED_BY,
@@ -333,36 +381,42 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   describe('authorization flow', () => {
     it('should authorize a verified result (verified → authorized)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'verified',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        verifiedAt: new Date(),
-        authorizedBy: null,
-        authorizedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'authorized',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY,
-        authorizedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'authorized',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY,
-        authorizedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          authorizedBy: null,
+          authorizedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         authorizedBy: AUTHORIZED_BY,
@@ -381,39 +435,45 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   describe('dispatch flow', () => {
     it('should dispatch an authorized result (authorized → dispatched)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'authorized',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY,
-        authorizedAt: new Date(),
-        dispatchedBy: null,
-        dispatchedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'dispatched',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY,
-        dispatchedBy: DISPATCHED_BY,
-        dispatchedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'dispatched',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY,
-        dispatchedBy: DISPATCHED_BY,
-        dispatchedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+          dispatchedBy: null,
+          dispatchedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         dispatchedBy: DISPATCHED_BY,
@@ -430,54 +490,65 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
     it('should allow reopen: dispatched → completed (edit after dispatch)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'dispatched',
-        performedBy: PERFORMED_BY,
-        verifiedBy: VERIFIED_BY,
-        verifiedAt: new Date(),
-        authorizedBy: AUTHORIZED_BY,
-        authorizedAt: new Date(),
-        dispatchedBy: DISPATCHED_BY,
-        dispatchedAt: new Date(),
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        verifiedBy: null,
-        verifiedAt: null,
-        authorizedBy: null,
-        authorizedAt: null,
-        dispatchedBy: null,
-        dispatchedAt: null,
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          verifiedBy: null,
+          verifiedAt: null,
+          authorizedBy: null,
+          authorizedAt: null,
+          dispatchedBy: null,
+          dispatchedAt: null,
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       // This should NOT throw — DISPATCHED → COMPLETED is valid for reopen
       await expect(
-        service.upsert(BILL_ITEM_ID, { status: 'completed', performedBy: PERFORMED_BY }),
+        service.upsert(BILL_ITEM_ID, {
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
       ).resolves.not.toThrow();
     });
 
     it('should reject non-completed transitions from dispatched (e.g. dispatched → authorized)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'dispatched',
-        dispatchedBy: DISPATCHED_BY,
-        dispatchedAt: new Date(),
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+        }),
+      );
 
       await expect(
         service.upsert(BILL_ITEM_ID, { status: 'authorized' }),
@@ -489,22 +560,35 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   });
 
   describe('reopen (permission-gated supervisor override)', () => {
-    const SUPERVISOR = { name: 'Dr. Supervisor', permissions: ['results:reopen'] } as any;
-    const TECH = { name: 'Lab Technician', permissions: ['results:entry'] } as any;
-    const NOBODY = { name: 'Receptionist', permissions: ['billing:read'] } as any;
+    const SUPERVISOR = {
+      name: 'Dr. Supervisor',
+      permissions: ['results:reopen'],
+    } as any;
+    const TECH = {
+      name: 'Lab Technician',
+      permissions: ['results:entry'],
+    } as any;
+    const NOBODY = {
+      name: 'Receptionist',
+      permissions: ['billing:read'],
+    } as any;
 
     function mockReopenable(status: string) {
       mockPrismaService.specimen.findFirst.mockResolvedValue({
         id: SPECIMEN_ID,
         billItemId: BILL_ITEM_ID,
-        testResults: [mockResult({ id: 'result-1', specimenId: SPECIMEN_ID, status })],
+        testResults: [
+          mockResult({ id: 'result-1', specimenId: SPECIMEN_ID, status }),
+        ],
       });
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: 'Dr. Supervisor',
-      }));
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: 'Dr. Supervisor',
+        }),
+      );
     }
 
     it('should allow a supervisor (results:reopen) to reopen an authorized report', async () => {
@@ -515,7 +599,11 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expect(mockTx.testResult.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'result-1' },
-          data: expect.objectContaining({ status: 'completed', authorizedBy: null, dispatchedBy: null }),
+          data: expect.objectContaining({
+            status: 'completed',
+            authorizedBy: null,
+            dispatchedBy: null,
+          }),
         }),
       );
       expect(mockTx.billItem.update).toHaveBeenCalledWith(
@@ -526,7 +614,10 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       );
       expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ fromStatus: 'authorized', toStatus: 'completed' }),
+          data: expect.objectContaining({
+            fromStatus: 'authorized',
+            toStatus: 'completed',
+          }),
         }),
       );
     });
@@ -534,7 +625,9 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should reject reopening an authorized report without results:reopen', async () => {
       mockReopenable('authorized');
 
-      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(ForbiddenException);
+      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(
+        ForbiddenException,
+      );
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
 
@@ -544,13 +637,19 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       await expect(service.reopen(BILL_ITEM_ID, TECH)).resolves.toBeDefined();
       expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ fromStatus: 'dispatched', toStatus: 'completed' }),
+          data: expect.objectContaining({
+            fromStatus: 'dispatched',
+            toStatus: 'completed',
+          }),
         }),
       );
     });
 
     it('should allow a supervisor (results:reopen, no results:entry) to reopen a dispatched report', async () => {
-      const DOCTOR = { name: 'Dr. Supervisor', permissions: ['results:reopen'] } as any;
+      const DOCTOR = {
+        name: 'Dr. Supervisor',
+        permissions: ['results:reopen'],
+      } as any;
       mockReopenable('dispatched');
 
       await expect(service.reopen(BILL_ITEM_ID, DOCTOR)).resolves.toBeDefined();
@@ -564,7 +663,9 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should reject reopening a dispatched report with neither results:entry nor results:reopen', async () => {
       mockReopenable('dispatched');
 
-      await expect(service.reopen(BILL_ITEM_ID, NOBODY)).rejects.toThrow(ForbiddenException);
+      await expect(service.reopen(BILL_ITEM_ID, NOBODY)).rejects.toThrow(
+        ForbiddenException,
+      );
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
 
@@ -576,7 +677,12 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expect(mockTx.testResult.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'result-1' },
-          data: expect.objectContaining({ status: 'completed', verifiedBy: null, authorizedBy: null, dispatchedBy: null }),
+          data: expect.objectContaining({
+            status: 'completed',
+            verifiedBy: null,
+            authorizedBy: null,
+            dispatchedBy: null,
+          }),
         }),
       );
       expect(mockTx.billItem.update).toHaveBeenCalledWith(
@@ -587,7 +693,10 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       );
       expect(mockTx.resultStatusHistory.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ fromStatus: 'verified', toStatus: 'completed' }),
+          data: expect.objectContaining({
+            fromStatus: 'verified',
+            toStatus: 'completed',
+          }),
         }),
       );
     });
@@ -595,7 +704,9 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should reject reopening a verified report without results:reopen', async () => {
       mockReopenable('verified');
 
-      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(ForbiddenException);
+      await expect(service.reopen(BILL_ITEM_ID, TECH)).rejects.toThrow(
+        ForbiddenException,
+      );
       expect(mockTx.testResult.update).not.toHaveBeenCalled();
     });
   });
@@ -615,13 +726,15 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
     it('should reject backward: verified → pending', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'verified',
-        verifiedBy: VERIFIED_BY,
-        verifiedAt: new Date(),
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+        }),
+      );
 
       await expect(
         service.upsert(BILL_ITEM_ID, { status: 'pending' }),
@@ -634,26 +747,39 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   describe('in-place updates', () => {
     it('should allow updating results in the same state (completed → completed)', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: 'New Tech',
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: 'New Tech',
-        parameterResults: [{ id: 'pr-1', testResultId: 'result-1', parameterId: 'p1', value: '13.5' }],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: 'New Tech',
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: 'New Tech',
+          parameterResults: [
+            {
+              id: 'pr-1',
+              testResultId: 'result-1',
+              parameterId: 'p1',
+              value: '13.5',
+            },
+          ],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         results: [{ parameterId: 'p1', value: '13.5' }],
@@ -674,23 +800,45 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       // Step 1: Create (pending → completed) — auto-create specimen
       mockTx.specimen.findFirst.mockResolvedValueOnce(null);
       mockTx.billItem.findUnique.mockResolvedValueOnce({
-        id: BILL_ITEM_ID, billId: 'bill-uuid',
+        id: BILL_ITEM_ID,
+        billId: 'bill-uuid',
         bill: { labNo: 'LAB001' },
       });
-      mockTx.specimen.create.mockResolvedValueOnce({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
+      mockTx.specimen.create.mockResolvedValueOnce({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
       mockTx.testResult.findFirst.mockResolvedValueOnce(null);
-      mockTx.testResult.create.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'completed', performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'completed', performedBy: PERFORMED_BY,
-        parameterResults: [{ id: 'pr-1', testResultId: 'r-1', parameterId: 'p1', value: '5.5' }],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.create.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [
+            {
+              id: 'pr-1',
+              testResultId: 'r-1',
+              parameterId: 'p1',
+              value: '5.5',
+            },
+          ],
+          cultureFindings: [],
+        }),
+      );
 
       const step1 = await service.upsert(BILL_ITEM_ID, {
         results: [{ parameterId: 'p1', value: '5.5' }],
-        performedBy: PERFORMED_BY, status: 'completed',
+        performedBy: PERFORMED_BY,
+        status: 'completed',
       });
       expect(step1.status).toBe('completed');
       expect(step1.parameterResults).toBeDefined();
@@ -698,24 +846,46 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expectBillItemUpdatedWith('result_entered');
 
       // Step 2: Verify (completed → verified)
-      mockTx.specimen.findFirst.mockResolvedValue({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
-      mockTx.testResult.findFirst.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'completed',
-        performedBy: PERFORMED_BY, verifiedBy: null, verifiedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'verified',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY, verifiedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'verified',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY, verifiedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.specimen.findFirst.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
+      mockTx.testResult.findFirst.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          verifiedBy: null,
+          verifiedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const step2 = await service.upsert(BILL_ITEM_ID, {
-        verifiedBy: VERIFIED_BY, status: 'verified',
+        verifiedBy: VERIFIED_BY,
+        status: 'verified',
       });
       expect(step2.status).toBe('verified');
       expect(step2.parameterResults).toBeDefined();
@@ -723,27 +893,50 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expectBillItemUpdatedWith('verified');
 
       // Step 3: Authorize (verified → authorized)
-      mockTx.specimen.findFirst.mockResolvedValue({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
-      mockTx.testResult.findFirst.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'verified',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY, verifiedAt: new Date(),
-        authorizedBy: null, authorizedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'authorized',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY, authorizedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'authorized',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY, authorizedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.specimen.findFirst.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
+      mockTx.testResult.findFirst.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'verified',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          authorizedBy: null,
+          authorizedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const step3 = await service.upsert(BILL_ITEM_ID, {
-        authorizedBy: AUTHORIZED_BY, status: 'authorized',
+        authorizedBy: AUTHORIZED_BY,
+        status: 'authorized',
       });
       expect(step3.status).toBe('authorized');
       expect(step3.parameterResults).toBeDefined();
@@ -751,28 +944,54 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
       expectBillItemUpdatedWith('authorized');
 
       // Step 4: Dispatch (authorized → dispatched)
-      mockTx.specimen.findFirst.mockResolvedValue({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
-      mockTx.testResult.findFirst.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'authorized',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY, verifiedAt: new Date(),
-        authorizedBy: AUTHORIZED_BY, authorizedAt: new Date(),
-        dispatchedBy: null, dispatchedAt: null,
-      }));
-      mockTx.testResult.update.mockResolvedValueOnce(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'dispatched',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY, dispatchedBy: DISPATCHED_BY, dispatchedAt: new Date(),
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'r-1', specimenId: SPECIMEN_ID, status: 'dispatched',
-        performedBy: PERFORMED_BY, verifiedBy: VERIFIED_BY,
-        authorizedBy: AUTHORIZED_BY, dispatchedBy: DISPATCHED_BY, dispatchedAt: new Date(),
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.specimen.findFirst.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
+      mockTx.testResult.findFirst.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'authorized',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          verifiedAt: new Date(),
+          authorizedBy: AUTHORIZED_BY,
+          authorizedAt: new Date(),
+          dispatchedBy: null,
+          dispatchedAt: null,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValueOnce(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'r-1',
+          specimenId: SPECIMEN_ID,
+          status: 'dispatched',
+          performedBy: PERFORMED_BY,
+          verifiedBy: VERIFIED_BY,
+          authorizedBy: AUTHORIZED_BY,
+          dispatchedBy: DISPATCHED_BY,
+          dispatchedAt: new Date(),
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const step4 = await service.upsert(BILL_ITEM_ID, {
-        dispatchedBy: DISPATCHED_BY, status: 'dispatched',
+        dispatchedBy: DISPATCHED_BY,
+        status: 'dispatched',
       });
       expect(step4.status).toBe('dispatched');
       expect(step4.parameterResults).toBeDefined();
@@ -784,33 +1003,54 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
   describe('parameter results handling', () => {
     it('should replace old parameter results on re-save', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [
-          { id: 'pr-1', testResultId: 'result-1', parameterId: 'p1', value: '13.5' },
-          { id: 'pr-2', testResultId: 'result-1', parameterId: 'p2', value: '5.0' },
-        ],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [
+            {
+              id: 'pr-1',
+              testResultId: 'result-1',
+              parameterId: 'p1',
+              value: '13.5',
+            },
+            {
+              id: 'pr-2',
+              testResultId: 'result-1',
+              parameterId: 'p2',
+              value: '5.0',
+            },
+          ],
+          cultureFindings: [],
+        }),
+      );
 
       await service.upsert(BILL_ITEM_ID, {
         results: [
           { parameterId: 'p1', value: '13.5', isAbnormal: false },
-          { parameterId: 'p2', value: '5.0', isAbnormal: true, remarks: 'High' },
+          {
+            parameterId: 'p2',
+            value: '5.0',
+            isAbnormal: true,
+            remarks: 'High',
+          },
         ],
         status: 'completed',
       });
@@ -833,60 +1073,72 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should return cultureFindings with populated organism and astResults when provided', async () => {
       mockTx.specimen.findFirst.mockResolvedValue(null);
       mockTx.billItem.findUnique.mockResolvedValue({
-        id: BILL_ITEM_ID, billId: 'bill-uuid',
+        id: BILL_ITEM_ID,
+        billId: 'bill-uuid',
         bill: { labNo: 'LAB001' },
       });
-      mockTx.specimen.create.mockResolvedValue({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
+      mockTx.specimen.create.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
       mockTx.testResult.findFirst.mockResolvedValue(null);
-      mockTx.testResult.create.mockResolvedValue(mockResult({
-        id: 'result-cf',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.cultureFinding.create.mockResolvedValue(mockResult({
-        id: 'cf-1',
-        testResultId: 'result-cf',
-        organismId: 'org-1',
-        growth: 'MODERATE',
-        colonyCount: '>100 CFU/mL',
-        remarks: 'Significant growth',
-      }));
-      mockTx.astResult.create.mockResolvedValue(mockResult({
-        id: 'ast-1',
-        cultureFindingId: 'cf-1',
-        antibioticId: 'ab-1',
-        susceptibility: 'SENSITIVE',
-        micValue: '0.5',
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-cf',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [],
-        cultureFindings: [
-          {
-            id: 'cf-1',
-            testResultId: 'result-cf',
-            organismId: 'org-1',
-            organism: { id: 'org-1', name: 'E. coli', code: 'EC' },
-            growth: 'MODERATE',
-            colonyCount: '>100 CFU/mL',
-            remarks: 'Significant growth',
-            astResults: [
-              {
-                id: 'ast-1',
-                cultureFindingId: 'cf-1',
-                antibioticId: 'ab-1',
-                antibiotic: { id: 'ab-1', name: 'Amoxicillin', code: 'AMX' },
-                susceptibility: 'SENSITIVE',
-                micValue: '0.5',
-              },
-            ],
-          },
-        ],
-      }));
+      mockTx.testResult.create.mockResolvedValue(
+        mockResult({
+          id: 'result-cf',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.cultureFinding.create.mockResolvedValue(
+        mockResult({
+          id: 'cf-1',
+          testResultId: 'result-cf',
+          organismId: 'org-1',
+          growth: 'MODERATE',
+          colonyCount: '>100 CFU/mL',
+          remarks: 'Significant growth',
+        }),
+      );
+      mockTx.astResult.create.mockResolvedValue(
+        mockResult({
+          id: 'ast-1',
+          cultureFindingId: 'cf-1',
+          antibioticId: 'ab-1',
+          susceptibility: 'SENSITIVE',
+          micValue: '0.5',
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-cf',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [],
+          cultureFindings: [
+            {
+              id: 'cf-1',
+              testResultId: 'result-cf',
+              organismId: 'org-1',
+              organism: { id: 'org-1', name: 'E. coli', code: 'EC' },
+              growth: 'MODERATE',
+              colonyCount: '>100 CFU/mL',
+              remarks: 'Significant growth',
+              astResults: [
+                {
+                  id: 'ast-1',
+                  cultureFindingId: 'cf-1',
+                  antibioticId: 'ab-1',
+                  antibiotic: { id: 'ab-1', name: 'Amoxicillin', code: 'AMX' },
+                  susceptibility: 'SENSITIVE',
+                  micValue: '0.5',
+                },
+              ],
+            },
+          ],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         results: [{ parameterId: 'p1', value: '7.0' }],
@@ -942,25 +1194,33 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should return empty cultureFindings array when no microbiology data', async () => {
       mockTx.specimen.findFirst.mockResolvedValue(null);
       mockTx.billItem.findUnique.mockResolvedValue({
-        id: BILL_ITEM_ID, billId: 'bill-uuid',
+        id: BILL_ITEM_ID,
+        billId: 'bill-uuid',
         bill: { labNo: 'LAB002' },
       });
-      mockTx.specimen.create.mockResolvedValue({ id: SPECIMEN_ID, billItemId: BILL_ITEM_ID });
+      mockTx.specimen.create.mockResolvedValue({
+        id: SPECIMEN_ID,
+        billItemId: BILL_ITEM_ID,
+      });
       mockTx.testResult.findFirst.mockResolvedValue(null);
-      mockTx.testResult.create.mockResolvedValue(mockResult({
-        id: 'result-empty-cf',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-empty-cf',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.create.mockResolvedValue(
+        mockResult({
+          id: 'result-empty-cf',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-empty-cf',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       const result = await service.upsert(BILL_ITEM_ID, {
         results: [{ parameterId: 'p1', value: '7.0' }],
@@ -977,43 +1237,53 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
 
     it('should replace old culture findings on re-save', async () => {
       mockExistingSpecimen();
-      mockTx.testResult.findFirst.mockResolvedValue(mockResult({
-        id: 'result-cf2',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-      }));
-      mockTx.testResult.update.mockResolvedValue(mockResult({
-        id: 'result-cf2',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-      }));
+      mockTx.testResult.findFirst.mockResolvedValue(
+        mockResult({
+          id: 'result-cf2',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+        }),
+      );
+      mockTx.testResult.update.mockResolvedValue(
+        mockResult({
+          id: 'result-cf2',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+        }),
+      );
       // Simulate existing culture findings that will be deleted
       mockTx.cultureFinding.findMany.mockResolvedValue([
         { id: 'old-cf-1' },
         { id: 'old-cf-2' },
       ]);
-      mockTx.cultureFinding.create.mockResolvedValue(mockResult({ id: 'new-cf-1' }));
-      mockTx.astResult.create.mockResolvedValue(mockResult({ id: 'new-ast-1' }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-cf2',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [],
-        cultureFindings: [
-          {
-            id: 'new-cf-1',
-            testResultId: 'result-cf2',
-            organismId: 'org-2',
-            organism: { id: 'org-2', name: 'Klebsiella', code: 'KP' },
-            growth: 'HEAVY',
-            colonyCount: null,
-            remarks: null,
-            astResults: [],
-          },
-        ],
-      }));
+      mockTx.cultureFinding.create.mockResolvedValue(
+        mockResult({ id: 'new-cf-1' }),
+      );
+      mockTx.astResult.create.mockResolvedValue(
+        mockResult({ id: 'new-ast-1' }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-cf2',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [],
+          cultureFindings: [
+            {
+              id: 'new-cf-1',
+              testResultId: 'result-cf2',
+              organismId: 'org-2',
+              organism: { id: 'org-2', name: 'Klebsiella', code: 'KP' },
+              growth: 'HEAVY',
+              colonyCount: null,
+              remarks: null,
+              astResults: [],
+            },
+          ],
+        }),
+      );
 
       await service.upsert(BILL_ITEM_ID, {
         status: 'completed',
@@ -1045,19 +1315,23 @@ describe('ResultsService — upsert (integration, normalized schema)', () => {
     it('should log status transition in result_status_history', async () => {
       mockExistingSpecimen();
       mockTx.testResult.findFirst.mockResolvedValue(null);
-      mockTx.testResult.create.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-      }));
-      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(mockResult({
-        id: 'result-1',
-        specimenId: SPECIMEN_ID,
-        status: 'completed',
-        performedBy: PERFORMED_BY,
-        parameterResults: [],
-        cultureFindings: [],
-      }));
+      mockTx.testResult.create.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+        }),
+      );
+      mockTx.testResult.findUniqueOrThrow.mockResolvedValue(
+        mockResult({
+          id: 'result-1',
+          specimenId: SPECIMEN_ID,
+          status: 'completed',
+          performedBy: PERFORMED_BY,
+          parameterResults: [],
+          cultureFindings: [],
+        }),
+      );
 
       await service.upsert(BILL_ITEM_ID, {
         performedBy: PERFORMED_BY,

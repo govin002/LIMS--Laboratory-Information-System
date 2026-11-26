@@ -34,7 +34,10 @@ function formatReportStamp(d: Date): string {
   return `${day}/${month}/${year} ${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
 }
 
-function getFlagStatus(referenceRange?: string | null, value?: string | null): 'HIGH' | 'LOW' | null {
+function getFlagStatus(
+  referenceRange?: string | null,
+  value?: string | null,
+): 'HIGH' | 'LOW' | null {
   if (!value || !referenceRange) return null;
   const cleanVal = value.toString().replace(/,/g, '');
   const numVal = parseFloat(cleanVal);
@@ -64,7 +67,12 @@ function getFlagStatus(referenceRange?: string | null, value?: string | null): '
 
 const toSigDataUrl = (img: string | null | undefined): string | null => {
   if (!img) return null;
-  if (img.startsWith('data:') || img.startsWith('http://') || img.startsWith('https://')) return img;
+  if (
+    img.startsWith('data:') ||
+    img.startsWith('http://') ||
+    img.startsWith('https://')
+  )
+    return img;
   try {
     let filePath = path.join(process.cwd(), 'uploads', 'signatures', img);
     if (!fs.existsSync(filePath)) {
@@ -73,9 +81,12 @@ const toSigDataUrl = (img: string | null | undefined): string | null => {
     if (!fs.existsSync(filePath)) return null;
     const buf = fs.readFileSync(filePath);
     const ext = path.extname(img).toLowerCase().replace('.', '');
-    const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext || 'png'}`;
+    const mime =
+      ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext || 'png'}`;
     return `data:${mime};base64,${buf.toString('base64')}`;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 };
 
 @ApiTags('Email')
@@ -94,20 +105,28 @@ export class EmailController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Send a test email',
-    description: 'Sends a test email using the SMTP config stored in site_settings to verify configuration is working.',
+    description:
+      'Sends a test email using the SMTP config stored in site_settings to verify configuration is working.',
   })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        to: { type: 'string', example: 'admin@lab.com', description: 'Recipient email address' },
+        to: {
+          type: 'string',
+          example: 'admin@lab.com',
+          description: 'Recipient email address',
+        },
       },
       required: ['to'],
     },
   })
   async sendTestEmail(@Body() body: { to: string }) {
     if (!body.to || !body.to.includes('@')) {
-      return { success: false, message: 'A valid recipient email address is required.' };
+      return {
+        success: false,
+        message: 'A valid recipient email address is required.',
+      };
     }
 
     this.logger.log(`Sending test email to ${body.to}`);
@@ -119,11 +138,15 @@ export class EmailController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Invalidate SMTP transporter cache',
-    description: 'Call this after updating SMTP config to force the service to reload settings on the next send.',
+    description:
+      'Call this after updating SMTP config to force the service to reload settings on the next send.',
   })
   invalidateCache() {
     this.emailService.invalidateCache();
-    return { success: true, message: 'SMTP transporter cache cleared. Next email will reload config.' };
+    return {
+      success: true,
+      message: 'SMTP transporter cache cleared. Next email will reload config.',
+    };
   }
 
   @Post('send-report')
@@ -131,29 +154,55 @@ export class EmailController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Send a lab report via email',
-    description: 'Builds an HTML lab report for the given bill item(s) and sends it to the specified email address. For multiple billItemIds, combines all tests into one combined report with a single PDF.',
+    description:
+      'Builds an HTML lab report for the given bill item(s) and sends it to the specified email address. For multiple billItemIds, combines all tests into one combined report with a single PDF.',
   })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        billItemId: { type: 'string', description: 'Single bill item UUID (legacy, use billItemIds instead)' },
+        billItemId: {
+          type: 'string',
+          description:
+            'Single bill item UUID (legacy, use billItemIds instead)',
+        },
         billItemIds: {
           type: 'array',
           items: { type: 'string' },
           description: 'Array of bill item UUIDs to combine into one report',
         },
-        to: { type: 'string', example: 'patient@example.com', description: 'Recipient email' },
-        withHeader: { type: 'boolean', default: true, description: 'Include letterhead/header in the report' },
+        to: {
+          type: 'string',
+          example: 'patient@example.com',
+          description: 'Recipient email',
+        },
+        withHeader: {
+          type: 'boolean',
+          default: true,
+          description: 'Include letterhead/header in the report',
+        },
       },
       // Either billItemId (legacy single) or billItemIds (array) must be provided
     },
   })
-  async sendReport(@Body() body: { billItemId?: string; billItemIds?: string[]; to: string; withHeader?: boolean }) {
+  async sendReport(
+    @Body()
+    body: {
+      billItemId?: string;
+      billItemIds?: string[];
+      to: string;
+      withHeader?: boolean;
+    },
+  ) {
     // Support both single billItemId (legacy) and billItemIds array
-    const itemIds = body.billItemIds || (body.billItemId ? [body.billItemId] : []);
+    const itemIds =
+      body.billItemIds || (body.billItemId ? [body.billItemId] : []);
     if (itemIds.length === 0 || !body.to || !body.to.includes('@')) {
-      return { success: false, message: 'billItemId/billItemIds and a valid recipient email are required.' };
+      return {
+        success: false,
+        message:
+          'billItemId/billItemIds and a valid recipient email are required.',
+      };
     }
 
     try {
@@ -166,7 +215,10 @@ export class EmailController {
           },
           test: {
             include: {
-              parameters: { orderBy: { sortOrder: 'asc' as const }, include: { unitRef: true } },
+              parameters: {
+                orderBy: { sortOrder: 'asc' as const },
+                include: { unitRef: true },
+              },
               dept: true,
               methodRef: true,
             },
@@ -191,7 +243,8 @@ export class EmailController {
         },
       });
 
-      if (billItems.length === 0) return { success: false, message: 'No bill items found.' };
+      if (billItems.length === 0)
+        return { success: false, message: 'No bill items found.' };
 
       // Use the first bill for patient/bill-level info
       const primaryBillItem = billItems[0];
@@ -214,7 +267,9 @@ export class EmailController {
       try {
         const smtp = JSON.parse(siteSettings['smtp_config'] || '{}');
         smtpFromEmail = smtp.fromEmail || smtp.username || '';
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
 
       // ── 3. Resolve signature staff from Print Settings ─────────────────
       // Each position slot may have a userId linking to a staff user account.
@@ -230,9 +285,15 @@ export class EmailController {
             const userIds = assignedSlots.map((s: any) => s.userId);
             const users = await this.prisma.user.findMany({
               where: { id: { in: userIds }, isActive: true },
-              select: { id: true, name: true, designation: true, nmcNo: true, signatureImage: true },
+              select: {
+                id: true,
+                name: true,
+                designation: true,
+                nmcNo: true,
+                signatureImage: true,
+              },
             });
-            const userMap = new Map(users.map(u => [u.id, u]));
+            const userMap = new Map(users.map((u) => [u.id, u]));
             signatures = assignedSlots
               .map((slot: any) => {
                 const user = userMap.get(slot.userId);
@@ -249,30 +310,42 @@ export class EmailController {
               .filter(Boolean);
           }
         }
-      } catch { /* ignore parse errors — fall back to no signatures */ }
+      } catch {
+        /* ignore parse errors — fall back to no signatures */
+      }
 
       const patient = primaryBillItem.bill.patient;
       const patientId = (patient as any)?.patientId || '';
       const labNo = primaryBillItem.bill.labNo || '';
-      const patientName = `${(patient as any)?.title || ''} ${(patient as any)?.firstName || ''} ${(patient as any)?.lastName || ''}`.trim();
+      const patientName =
+        `${(patient as any)?.title || ''} ${(patient as any)?.firstName || ''} ${(patient as any)?.lastName || ''}`.trim();
       const collectedDate = primaryBillItem.collectedAt
         ? formatShortDate(primaryBillItem.collectedAt)
-        : (primaryBillItem.bill.billedAt ? formatShortDate(primaryBillItem.bill.billedAt) : '');
+        : primaryBillItem.bill.billedAt
+          ? formatShortDate(primaryBillItem.bill.billedAt)
+          : '';
       const ageSex = `${(patient as any)?.age || ''}${(patient as any)?.ageUnit || 'YRS'}/${(patient as any)?.sex || ''}`;
 
       let latestVerifiedAt: Date | string | null = null;
       for (const item of billItems) {
         const va = item.specimen?.testResults?.[0]?.verifiedAt;
         if (va) {
-          if (!latestVerifiedAt || new Date(va).getTime() > new Date(latestVerifiedAt).getTime()) {
+          if (
+            !latestVerifiedAt ||
+            new Date(va).getTime() > new Date(latestVerifiedAt).getTime()
+          ) {
             latestVerifiedAt = va;
           }
         }
       }
-      const verifiedDate = latestVerifiedAt ? formatShortDate(latestVerifiedAt) : '';
+      const verifiedDate = latestVerifiedAt
+        ? formatShortDate(latestVerifiedAt)
+        : '';
       const contactNo = (patient as any)?.mobile || '';
       const now = new Date();
-      const reportingDate = primaryBillItem.bill.billedAt ? formatShortDate(primaryBillItem.bill.billedAt) : formatShortDate(now);
+      const reportingDate = primaryBillItem.bill.billedAt
+        ? formatShortDate(primaryBillItem.bill.billedAt)
+        : formatShortDate(now);
       const dateStr = formatShortDate(now);
       const timeStr = now.toLocaleTimeString();
       const withHeader = body.withHeader !== false;
@@ -362,7 +435,8 @@ export class EmailController {
             } else {
               const val = values[p.id] || '';
               const flag = getFlagStatus(p.referenceRange, val);
-              const flagSuffix = flag === 'HIGH' ? ' (H)' : flag === 'LOW' ? ' (L)' : '';
+              const flagSuffix =
+                flag === 'HIGH' ? ' (H)' : flag === 'LOW' ? ' (L)' : '';
               const isAbnormal = flag === 'HIGH' || flag === 'LOW';
               const bg = rowIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
               rowIdx++;
@@ -423,18 +497,26 @@ export class EmailController {
                 <p style="font-weight:700;font-size:11pt;margin:0 0 3px;color:#1E293B">${orgName}</p>
                 <p style="font-size:10pt;margin:0;color:#64748B">Growth: ${cf.growth || 'N/A'} | Colony: ${cf.colonyCount || 'N/A'}</p>
                 ${cf.remarks ? `<p style="font-size:10pt;margin:3px 0 0;color:#64748B">Remarks: ${cf.remarks}</p>` : ''}
-                ${cf.astResults?.length ? `<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:10pt">
+                ${
+                  cf.astResults?.length
+                    ? `<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:10pt">
                   <tr style="background:#F1F5F9">
                     <th style="padding:4px 6px;border:1px solid #E2E8F0;text-align:left;font-weight:700">Antibiotic</th>
                     <th style="padding:4px 6px;border:1px solid #E2E8F0;text-align:center;font-weight:700">Sensitivity</th>
                     <th style="padding:4px 6px;border:1px solid #E2E8F0;text-align:center;font-weight:700">MIC</th>
                   </tr>
-                  ${cf.astResults.map((ast: any) => `<tr>
+                  ${cf.astResults
+                    .map(
+                      (ast: any) => `<tr>
                     <td style="padding:4px 6px;border:1px solid #E2E8F0;font-weight:500">${ast.antibiotic?.name || 'Unknown'}</td>
                     <td style="padding:4px 6px;border:1px solid #E2E8F0;text-align:center;font-weight:600;color:${ast.susceptibility === 'SENSITIVE' ? '#065F46' : ast.susceptibility === 'RESISTANT' ? '#BE123C' : '#92400E'}">${ast.susceptibility}</td>
                     <td style="padding:4px 6px;border:1px solid #E2E8F0;text-align:center">${ast.micValue || '-'}</td>
-                  </tr>`).join('')}
-                </table>` : ''}
+                  </tr>`,
+                    )
+                    .join('')}
+                </table>`
+                    : ''
+                }
               </div>`;
 
               combinedPdfCultureFindings.push({
@@ -442,7 +524,7 @@ export class EmailController {
                 growth: cf.growth || '',
                 colonyCount: cf.colonyCount || '',
                 remarks: cf.remarks || '',
-                astResults: (cf.astResults || []).map(ast => ({
+                astResults: (cf.astResults || []).map((ast) => ({
                   antibiotic: ast.antibiotic?.name || '',
                   susceptibility: ast.susceptibility,
                   micValue: ast.micValue || '',
@@ -458,20 +540,22 @@ export class EmailController {
       if (signatures.length > 0) {
         sigHtml = `<div style="margin-top:16px;padding-top:8px;border-top:1.5px solid #334155">
           <table style="width:100%;border-collapse:collapse">
-            <tr>${signatures.map((sig: any) => {
-              const sigName = sig.name || '';
-              const sigDesig = sig.designation || '';
-              const sigNmc = sig.regNo || '';
-              const sigLabel = sig.roleLabel || '';
-              const sigImg = toSigDataUrl(sig.signatureImage);
-              return `<td style="text-align:center;min-width:140px;padding:0 8px;vertical-align:top">
+            <tr>${signatures
+              .map((sig: any) => {
+                const sigName = sig.name || '';
+                const sigDesig = sig.designation || '';
+                const sigNmc = sig.regNo || '';
+                const sigLabel = sig.roleLabel || '';
+                const sigImg = toSigDataUrl(sig.signatureImage);
+                return `<td style="text-align:center;min-width:140px;padding:0 8px;vertical-align:top">
                 ${sigImg ? `<img src="${sigImg}" style="max-width:110px;max-height:34px;object-fit:contain;display:block;margin:0 auto 4px" alt="signature" />` : ''}
                 <div style="font-size:11.5px;font-weight:800;color:#111827;font-family:Arial,Helvetica,sans-serif">${sigName}</div>
                 <div style="font-size:10px;font-weight:700;color:#334155;font-family:Arial,Helvetica,sans-serif">${sigDesig}</div>
                 ${sigLabel && sigLabel.toLowerCase() !== sigDesig.toLowerCase() ? `<div style="font-size:9.5px;color:#334155;font-family:Arial,Helvetica,sans-serif">${sigLabel}</div>` : ''}
                 ${sigNmc ? `<div style="font-size:9.5px;color:#475569;font-family:Arial,Helvetica,sans-serif">NHPC No. ${sigNmc}</div>` : ''}
               </td>`;
-            }).join('')}</tr>
+              })
+              .join('')}</tr>
           </table>
         </div>`;
       }
@@ -480,40 +564,60 @@ export class EmailController {
       const logoFilename = siteSettings['lab_logo'];
       const letterheadFilename = siteSettings['lab_letterhead'];
       const footerFilename = siteSettings['lab_footer'];
-      const orgName = siteSettings['orgName'] || siteSettings['organizationName'] || 'Lab Report';
-      const orgAddr = siteSettings['orgAddress'] || siteSettings['address'] || '';
+      const orgName =
+        siteSettings['orgName'] ||
+        siteSettings['organizationName'] ||
+        'Lab Report';
+      const orgAddr =
+        siteSettings['orgAddress'] || siteSettings['address'] || '';
       const orgPhone = siteSettings['orgPhone'] || siteSettings['phone'] || '';
-      const orgEmail = siteSettings['orgEmail'] || siteSettings['email'] || smtpFromEmail;
+      const orgEmail =
+        siteSettings['orgEmail'] || siteSettings['email'] || smtpFromEmail;
 
-      const toDataUrl = (filename: string | null | undefined): string | null => {
+      const toDataUrl = (
+        filename: string | null | undefined,
+      ): string | null => {
         if (!filename) return null;
         try {
-          const filePath = path.join(process.cwd(), 'uploads', 'branding', filename);
+          const filePath = path.join(
+            process.cwd(),
+            'uploads',
+            'branding',
+            filename,
+          );
           if (!fs.existsSync(filePath)) return null;
           const buf = fs.readFileSync(filePath);
           const ext = path.extname(filename).toLowerCase().replace('.', '');
-          const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext}`;
+          const mime =
+            ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext}`;
           return `data:${mime};base64,${buf.toString('base64')}`;
-        } catch { return null; }
+        } catch {
+          return null;
+        }
       };
 
       const letterheadDataUrl = toDataUrl(letterheadFilename);
       const logoDataUrl = toDataUrl(logoFilename);
       const footerDataUrl = toDataUrl(footerFilename);
 
-      const headerHtml = withHeader && (letterheadDataUrl || logoDataUrl || orgName) ? `
+      const headerHtml =
+        withHeader && (letterheadDataUrl || logoDataUrl || orgName)
+          ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #1E3A5F;text-align:center">
-          ${letterheadDataUrl
-            ? `<div style="display:flex;justify-content:center;margin-bottom:4px"><img src="${letterheadDataUrl}" style="max-width:100%;max-height:45mm;object-fit:contain" /></div>`
-            : logoDataUrl
-              ? `<div style="text-align:center;margin-bottom:4px"><img src="${logoDataUrl}" style="max-height:52px;object-fit:contain" /><h1 style="font-size:17px;font-weight:800;color:#1E3A5F;letter-spacing:1px;margin:4px 0 0;font-family:Arial,Helvetica,sans-serif">${orgName}</h1></div>`
-              : `<div><h1 style="font-size:17px;font-weight:800;color:#1E3A5F;letter-spacing:1px;margin:0;font-family:Arial,Helvetica,sans-serif">${orgName}</h1></div>`
+          ${
+            letterheadDataUrl
+              ? `<div style="display:flex;justify-content:center;margin-bottom:4px"><img src="${letterheadDataUrl}" style="max-width:100%;max-height:45mm;object-fit:contain" /></div>`
+              : logoDataUrl
+                ? `<div style="text-align:center;margin-bottom:4px"><img src="${logoDataUrl}" style="max-height:52px;object-fit:contain" /><h1 style="font-size:17px;font-weight:800;color:#1E3A5F;letter-spacing:1px;margin:4px 0 0;font-family:Arial,Helvetica,sans-serif">${orgName}</h1></div>`
+                : `<div><h1 style="font-size:17px;font-weight:800;color:#1E3A5F;letter-spacing:1px;margin:0;font-family:Arial,Helvetica,sans-serif">${orgName}</h1></div>`
           }
-          ${(orgAddr || orgPhone || orgEmail) ? `<div style="font-size:9px;color:#475569;margin-top:4px;font-family:Arial,Helvetica,sans-serif">${[orgAddr, orgPhone ? `Tel: ${orgPhone}` : '', orgEmail].filter(Boolean).join('  •  ')}</div>` : ''}
+          ${orgAddr || orgPhone || orgEmail ? `<div style="font-size:9px;color:#475569;margin-top:4px;font-family:Arial,Helvetica,sans-serif">${[orgAddr, orgPhone ? `Tel: ${orgPhone}` : '', orgEmail].filter(Boolean).join('  •  ')}</div>` : ''}
         </div>
-      ` : '';
+      `
+          : '';
 
-      const testNamesDisplay = billItems.length === 1 ? testNames[0] : testNames.join(', ');
+      const testNamesDisplay =
+        billItems.length === 1 ? testNames[0] : testNames.join(', ');
 
       const footerImgHtml = footerDataUrl
         ? `<div style="margin-bottom:8px;text-align:center;border-top:1px solid #E2E8F0;padding-top:8px">
@@ -593,7 +697,9 @@ export class EmailController {
       // Resolve local file paths for branding images so the PDF can
       // embed them directly (no HTTP round-trip needed).
       const brandingDir = path.join(process.cwd(), 'uploads', 'branding');
-      const resolveBrandingFile = (filename: string | null | undefined): string | undefined => {
+      const resolveBrandingFile = (
+        filename: string | null | undefined,
+      ): string | undefined => {
         if (!filename) return undefined;
         const filePath = path.join(brandingDir, filename);
         return fs.existsSync(filePath) ? filePath : undefined;
@@ -613,11 +719,15 @@ export class EmailController {
         reportDate: dateStr,
         reportTime: timeStr,
         testName: testNamesDisplay,
-        testMethod: billItems.length === 1 ? (primaryBillItem.test?.methodRef?.name || '') : combinedTestNames,
-        department: billItems.length === 1 ? (primaryBillItem.test?.dept?.name || '') : '',
+        testMethod:
+          billItems.length === 1
+            ? primaryBillItem.test?.methodRef?.name || ''
+            : combinedTestNames,
+        department:
+          billItems.length === 1 ? primaryBillItem.test?.dept?.name || '' : '',
         parameters: combinedPdfParams,
         cultureFindings: combinedPdfCultureFindings,
-        signatures: signatures.map(sig => ({
+        signatures: signatures.map((sig) => ({
           label: sig.roleLabel || '',
           name: sig.name || '',
           designation: sig.designation || '',
@@ -633,16 +743,37 @@ export class EmailController {
       const safeFileName = `Lab_Report_${patientName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
       // ── 7. Save PDF copy asynchronously if setting is enabled ─────
-      const saveCopies = siteSettings['save_sent_pdf_copies'] === '1' || siteSettings['save_sent_pdf_copies'] === 'true';
+      const saveCopies =
+        siteSettings['save_sent_pdf_copies'] === '1' ||
+        siteSettings['save_sent_pdf_copies'] === 'true';
       if (saveCopies) {
         const year = now.getFullYear().toString();
         const month = String(now.getMonth() + 1).padStart(2, '0');
         const day = String(now.getDate()).padStart(2, '0');
-        const reportsDir = path.join(process.cwd(), 'uploads', 'reports', year, month, day);
-        fs.promises.mkdir(reportsDir, { recursive: true })
-          .then(() => fs.promises.writeFile(path.join(reportsDir, safeFileName), pdfBuffer))
-          .then(() => this.logger.log(`PDF copy saved to ${path.join(reportsDir, safeFileName)}`))
-          .catch((writeErr: any) => this.logger.warn(`Failed to save PDF copy: ${writeErr.message}`));
+        const reportsDir = path.join(
+          process.cwd(),
+          'uploads',
+          'reports',
+          year,
+          month,
+          day,
+        );
+        fs.promises
+          .mkdir(reportsDir, { recursive: true })
+          .then(() =>
+            fs.promises.writeFile(
+              path.join(reportsDir, safeFileName),
+              pdfBuffer,
+            ),
+          )
+          .then(() =>
+            this.logger.log(
+              `PDF copy saved to ${path.join(reportsDir, safeFileName)}`,
+            ),
+          )
+          .catch((writeErr: any) =>
+            this.logger.warn(`Failed to save PDF copy: ${writeErr.message}`),
+          );
       }
 
       // ── 8. Send single email with combined HTML + PDF attachment ─
@@ -660,14 +791,22 @@ export class EmailController {
       });
 
       if (result.success) {
-        this.logger.log(`Combined report sent via email to ${body.to} for ${billItems.length} item(s)`);
-        return { success: true, message: `Report sent successfully to ${body.to}` };
+        this.logger.log(
+          `Combined report sent via email to ${body.to} for ${billItems.length} item(s)`,
+        );
+        return {
+          success: true,
+          message: `Report sent successfully to ${body.to}`,
+        };
       } else {
         return { success: false, message: `Failed to send: ${result.error}` };
       }
     } catch (err: any) {
       this.logger.error(`Failed to send report: ${err.message}`);
-      return { success: false, message: `Failed to send report: ${err.message}` };
+      return {
+        success: false,
+        message: `Failed to send report: ${err.message}`,
+      };
     }
   }
 }

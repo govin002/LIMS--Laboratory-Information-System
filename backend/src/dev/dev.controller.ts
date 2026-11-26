@@ -1,4 +1,10 @@
-import { Controller, Post, Get, Query, ForbiddenException } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Query,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
@@ -21,7 +27,8 @@ export class DevController {
   @Post('seed-master')
   @ApiOperation({
     summary: 'Seed master reference data',
-    description: 'Populates departments, units, methods, sources, and sample tests. Disabled in production.',
+    description:
+      'Populates departments, units, methods, sources, and sample tests. Disabled in production.',
   })
   async seedMaster() {
     this.checkDev();
@@ -30,8 +37,16 @@ export class DevController {
     // 1. Departments
     const depts = [
       { code: 'HEM', name: 'Hematology', description: 'Blood related tests' },
-      { code: 'BIO', name: 'Biochemistry', description: 'Chemical processes in living organisms' },
-      { code: 'MIC', name: 'Microbiology', description: 'Study of microscopic organisms' },
+      {
+        code: 'BIO',
+        name: 'Biochemistry',
+        description: 'Chemical processes in living organisms',
+      },
+      {
+        code: 'MIC',
+        name: 'Microbiology',
+        description: 'Study of microscopic organisms',
+      },
     ];
 
     for (const d of depts) {
@@ -42,25 +57,47 @@ export class DevController {
       });
     }
 
-    const hem = await this.prisma.department.findUnique({ where: { name: 'Hematology' } });
-    const bio = await this.prisma.department.findUnique({ where: { name: 'Biochemistry' } });
+    const hem = await this.prisma.department.findUnique({
+      where: { name: 'Hematology' },
+    });
+    const bio = await this.prisma.department.findUnique({
+      where: { name: 'Biochemistry' },
+    });
 
     // 2. Units, Methods, Sources
     const units = ['mg/dL', 'g/dL', '%', 'cells/mcL'];
-    const methods = ['ELISA', 'Automated Counter', 'Microscopy', 'Spectrophotometry'];
+    const methods = [
+      'ELISA',
+      'Automated Counter',
+      'Microscopy',
+      'Spectrophotometry',
+    ];
     const sources = ['In-house', 'Referral Lab A', 'Referral Lab B'];
 
     const unitRefs: Record<string, string> = {};
     for (const u of units) {
-      const unit = await this.prisma.testUnit.upsert({ where: { name: u }, update: {}, create: { name: u } });
+      const unit = await this.prisma.testUnit.upsert({
+        where: { name: u },
+        update: {},
+        create: { name: u },
+      });
       unitRefs[unit.name] = unit.id;
     }
     const methodRefs: Record<string, string> = {};
     for (const m of methods) {
-      const method = await this.prisma.testMethod.upsert({ where: { name: m }, update: {}, create: { name: m } });
+      const method = await this.prisma.testMethod.upsert({
+        where: { name: m },
+        update: {},
+        create: { name: m },
+      });
       methodRefs[method.name] = method.id;
     }
-    for (const s of sources) await this.prisma.testSource.upsert({ where: { name: s }, update: {}, create: { name: s } });
+    for (const s of sources)
+      await this.prisma.testSource.upsert({
+        where: { name: s },
+        update: {},
+        create: { name: s },
+      });
 
     // 3. Tests
     const tests = [
@@ -73,9 +110,15 @@ export class DevController {
         methodId: methodRefs['Automated Counter'],
         parameters: {
           create: [
-            { name: 'Hb', unitId: unitRefs['g/dL'], inputType: 'numeric', referenceRange: '13.5 - 17.5', sortOrder: 1 }
-          ]
-        }
+            {
+              name: 'Hb',
+              unitId: unitRefs['g/dL'],
+              inputType: 'numeric',
+              referenceRange: '13.5 - 17.5',
+              sortOrder: 1,
+            },
+          ],
+        },
       },
       {
         code: 'BIO001',
@@ -86,10 +129,16 @@ export class DevController {
         methodId: methodRefs['Spectrophotometry'],
         parameters: {
           create: [
-            { name: 'Glucose', unitId: unitRefs['mg/dL'], inputType: 'numeric', referenceRange: '70 - 100', sortOrder: 1 }
-          ]
-        }
-      }
+            {
+              name: 'Glucose',
+              unitId: unitRefs['mg/dL'],
+              inputType: 'numeric',
+              referenceRange: '70 - 100',
+              sortOrder: 1,
+            },
+          ],
+        },
+      },
     ];
 
     for (const t of tests) {
@@ -99,8 +148,8 @@ export class DevController {
         update: {},
         create: {
           ...testData,
-          parameters: parameters
-        }
+          parameters: parameters,
+        },
       });
     }
 
@@ -110,7 +159,8 @@ export class DevController {
   @Post('seed-patients')
   @ApiOperation({
     summary: 'Seed sample patients',
-    description: 'Populates the database with sample patients for development/testing. Disabled in production.',
+    description:
+      'Populates the database with sample patients for development/testing. Disabled in production.',
   })
   async seedPatients() {
     this.checkDev();
@@ -122,7 +172,7 @@ export class DevController {
         age: 35,
         sex: 'Male',
         mobile: '9841234567',
-        address: 'Kathmandu'
+        address: 'Kathmandu',
       },
       {
         patientId: 'P-1002',
@@ -131,8 +181,8 @@ export class DevController {
         age: 28,
         sex: 'Female',
         mobile: '9847654321',
-        address: 'Lalitpur'
-      }
+        address: 'Lalitpur',
+      },
     ];
 
     for (const p of patients) {
@@ -149,7 +199,8 @@ export class DevController {
   @Post('reset-data')
   @ApiOperation({
     summary: 'Reset transactional data',
-    description: 'Clears all test results, specimens, payments, bills, and patient records. Disabled in production.',
+    description:
+      'Clears all test results, specimens, payments, bills, and patient records. Disabled in production.',
   })
   async resetData() {
     this.checkDev();
@@ -164,14 +215,15 @@ export class DevController {
     await this.prisma.billItem.deleteMany({});
     await this.prisma.bill.deleteMany({});
     await this.prisma.patient.deleteMany({});
-    
+
     return { message: 'All patient and transaction data cleared' };
   }
 
   @Get('explain/key-queries')
   @ApiOperation({
     summary: 'Run EXPLAIN ANALYZE on all key application queries',
-    description: 'Runs all the critical application queries through EXPLAIN ANALYZE to verify index usage. Results show which indexes are being used and query execution times.',
+    description:
+      'Runs all the critical application queries through EXPLAIN ANALYZE to verify index usage. Results show which indexes are being used and query execution times.',
   })
   async explainKeyQueries() {
     this.checkDev();
@@ -235,7 +287,8 @@ export class DevController {
   @Get('index-stats')
   @ApiOperation({
     summary: 'Show index statistics',
-    description: 'Returns index usage statistics from pg_stat_user_indexes to verify indexes are being used.',
+    description:
+      'Returns index usage statistics from pg_stat_user_indexes to verify indexes are being used.',
   })
   async indexStats() {
     this.checkDev();
@@ -258,9 +311,16 @@ export class DevController {
   @Get('explain')
   @ApiOperation({
     summary: 'Run EXPLAIN ANALYZE on a query',
-    description: 'Runs EXPLAIN ANALYZE on a given SELECT query to verify index usage. Only available in development. Only SELECT queries are allowed for safety.',
+    description:
+      'Runs EXPLAIN ANALYZE on a given SELECT query to verify index usage. Only available in development. Only SELECT queries are allowed for safety.',
   })
-  @ApiQuery({ name: 'q', description: 'The SELECT query to analyze (without EXPLAIN ANALYZE prefix)', example: 'SELECT COUNT(*) FROM "bills" WHERE "billedAt" >= NOW() - INTERVAL \'24 hours\'', required: true })
+  @ApiQuery({
+    name: 'q',
+    description: 'The SELECT query to analyze (without EXPLAIN ANALYZE prefix)',
+    example:
+      'SELECT COUNT(*) FROM "bills" WHERE "billedAt" >= NOW() - INTERVAL \'24 hours\'',
+    required: true,
+  })
   async runExplain(@Query('q') query: string) {
     this.checkDev();
     if (!query) {

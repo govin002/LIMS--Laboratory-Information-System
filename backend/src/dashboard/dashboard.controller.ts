@@ -1,7 +1,18 @@
-import { Controller, Get, Query, DefaultValuePipe, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  DefaultValuePipe,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 import type { RevenuePeriod } from './dashboard.service';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 
 @ApiTags('Dashboard')
 @ApiBearerAuth('JWT-auth')
@@ -12,10 +23,19 @@ export class DashboardController {
   @Get('stats')
   @ApiOperation({
     summary: 'Get dashboard statistics',
-    description: 'Returns aggregate counts for patients, bills, tests, and revenue. Optionally filtered by date range.',
+    description:
+      'Returns aggregate counts for patients, bills, tests, and revenue. Optionally filtered by date range.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
   async getStats(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -29,7 +49,8 @@ export class DashboardController {
   @Get('test-stats')
   @ApiOperation({
     summary: 'Get test performance statistics',
-    description: 'Returns per-test metrics including volume, turnaround time, and revenue.',
+    description:
+      'Returns per-test metrics including volume, turnaround time, and revenue.',
   })
   async getTestStats() {
     return this.dashboardService.getTestStats();
@@ -42,10 +63,19 @@ export class DashboardController {
   @Get('revenue/summary')
   @ApiOperation({
     summary: 'Revenue summary',
-    description: 'Returns overall revenue picture: total collected, refunded, outstanding, period breakdowns, and counts.',
+    description:
+      'Returns overall revenue picture: total collected, refunded, outstanding, period breakdowns, and counts.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
   async revenueSummary(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -59,11 +89,25 @@ export class DashboardController {
   @Get('revenue/by-department')
   @ApiOperation({
     summary: 'Revenue by department',
-    description: 'Returns revenue grouped by lab department with test counts and percentage share.',
+    description:
+      'Returns revenue grouped by lab department with test counts and percentage share.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'period', description: 'Predefined period: today, week, month, year, all', required: false, enum: ['today', 'week', 'month', 'year', 'all'] })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'period',
+    description: 'Predefined period: today, week, month, year, all',
+    required: false,
+    enum: ['today', 'week', 'month', 'year', 'all'],
+  })
   async revenueByDepartment(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -79,11 +123,25 @@ export class DashboardController {
   @Get('revenue/by-payment-mode')
   @ApiOperation({
     summary: 'Revenue by payment mode',
-    description: 'Returns revenue grouped by payment method (Cash, Card, QR, etc.) with counts and percentage share.',
+    description:
+      'Returns revenue grouped by payment method (Cash, Card, QR, etc.) with counts and percentage share.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'period', description: 'Predefined period: today, week, month, year, all', required: false, enum: ['today', 'week', 'month', 'year', 'all'] })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'period',
+    description: 'Predefined period: today, week, month, year, all',
+    required: false,
+    enum: ['today', 'week', 'month', 'year', 'all'],
+  })
   async revenueByPaymentMode(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -99,12 +157,30 @@ export class DashboardController {
   @Get('revenue/trend')
   @ApiOperation({
     summary: 'Daily revenue trend',
-    description: 'Returns daily collected and billed amounts for a date range. Defaults to last 30 days.',
+    description:
+      'Returns daily collected and billed amounts for a date range. Defaults to last 30 days.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'period', description: 'Predefined period: today, week, month, year, all', required: false, enum: ['today', 'week', 'month', 'year', 'all'] })
-  @ApiQuery({ name: 'days', description: 'Number of days to look back (default: 30, max: 365)', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'period',
+    description: 'Predefined period: today, week, month, year, all',
+    required: false,
+    enum: ['today', 'week', 'month', 'year', 'all'],
+  })
+  @ApiQuery({
+    name: 'days',
+    description: 'Number of days to look back (default: 30, max: 365)',
+    required: false,
+  })
   async revenueTrend(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -122,12 +198,30 @@ export class DashboardController {
   @Get('revenue/top-tests')
   @ApiOperation({
     summary: 'Top tests by volume and revenue',
-    description: 'Returns the most frequently ordered and highest revenue tests.',
+    description:
+      'Returns the most frequently ordered and highest revenue tests.',
   })
-  @ApiQuery({ name: 'startDate', description: 'Filter from date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'endDate', description: 'Filter to date (ISO 8601)', required: false })
-  @ApiQuery({ name: 'period', description: 'Predefined period: today, week, month, year, all', required: false, enum: ['today', 'week', 'month', 'year', 'all'] })
-  @ApiQuery({ name: 'limit', description: 'Number of top tests to return (default: 10, max: 50)', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    description: 'Filter from date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'endDate',
+    description: 'Filter to date (ISO 8601)',
+    required: false,
+  })
+  @ApiQuery({
+    name: 'period',
+    description: 'Predefined period: today, week, month, year, all',
+    required: false,
+    enum: ['today', 'week', 'month', 'year', 'all'],
+  })
+  @ApiQuery({
+    name: 'limit',
+    description: 'Number of top tests to return (default: 10, max: 50)',
+    required: false,
+  })
   async topTests(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,

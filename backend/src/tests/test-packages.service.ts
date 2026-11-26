@@ -36,14 +36,14 @@ export class TestPackagesService {
 
   async update(id: string, dto: UpdateTestPackageDto) {
     const { testIds, ...packageData } = dto;
-    
+
     // If testIds are provided, handle updating them
     if (testIds) {
       // First delete existing items
       await this.prisma.testPackageItem.deleteMany({
         where: { packageId: id },
       });
-      
+
       return this.prisma.testPackage.update({
         where: { id },
         data: {

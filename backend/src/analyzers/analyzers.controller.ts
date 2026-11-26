@@ -1,8 +1,24 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { AnalyzersService } from './analyzers.service';
-import { CreateAnalyzerDto } from './dto/create-analyzer.dto';import { UpdateAnalyzerDto } from './dto/update-analyzer.dto';
+import { CreateAnalyzerDto } from './dto/create-analyzer.dto';
+import { UpdateAnalyzerDto } from './dto/update-analyzer.dto';
 
 @ApiTags('Analyzers')
 @ApiBearerAuth('JWT-auth')

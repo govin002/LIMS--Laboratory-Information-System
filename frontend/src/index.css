@@ -147,6 +147,30 @@ body {
     color-adjust: exact !important;
   }
 
+  /* Sticker flow: hide the dialog chrome (title bar with Back/Print/Close
+     buttons) and the on-screen dashed preview box — only the hidden
+     .sticker-print-area should reach paper. The print area is a CHILD of the
+     dialog Paper (sibling of DialogTitle/DialogContent), so the chrome must
+     be hidden per-node: display:none on .MuiPaper-root itself would hide the
+     print area too (an ancestor's display:none wins over any child display). */
+  body:has(.sticker-print-area) .MuiDialogTitle-root,
+  body:has(.sticker-print-area) .MuiDialogContent-root {
+    display: none !important;
+  }
+  /* Neutralise the Paper's screen chrome so nothing but the fixed label
+     contributes ink. The backdrop is already hidden by the global rule above. */
+  body:has(.sticker-print-area) .MuiPaper-root {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
   .sticker-print-area canvas {
     max-width: 100% !important;
     print-color-adjust: exact !important;

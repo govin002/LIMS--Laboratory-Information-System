@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AnalyteMappingsService } from './analyte-mappings.service';
@@ -25,7 +34,9 @@ export class AnalyteMappingsController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create a mapping (external code → internal analyte code)' })
+  @ApiOperation({
+    summary: 'Create a mapping (external code → internal analyte code)',
+  })
   create(@Body() dto: CreateAnalyteMappingDto) {
     return this.service.create(dto);
   }
@@ -43,7 +54,9 @@ export class AnalyteMappingsController {
   }
 
   @Get('resolve/:analyzerId/:analyteCode')
-  @ApiOperation({ summary: 'Resolve an external code to an internal analyte code' })
+  @ApiOperation({
+    summary: 'Resolve an external code to an internal analyte code',
+  })
   resolve(
     @Param('analyzerId') analyzerId: string,
     @Param('analyteCode') analyteCode: string,

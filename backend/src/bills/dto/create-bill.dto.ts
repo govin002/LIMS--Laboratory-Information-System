@@ -1,6 +1,17 @@
-import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, IsNotEmpty } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsOptional,
+  IsArray,
+  ValidateNested,
+  IsNotEmpty,
+} from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional, ApiExtraModels } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiExtraModels,
+} from '@nestjs/swagger';
 
 export class BillItemDto {
   @ApiProperty({ description: 'Test ID (UUID)', example: 'uuid-here' })
@@ -30,12 +41,19 @@ export class InitialPaymentDto {
   @IsNotEmpty()
   amount: number;
 
-  @ApiPropertyOptional({ description: 'Payment mode', example: 'Cash', default: 'Cash' })
+  @ApiPropertyOptional({
+    description: 'Payment mode',
+    example: 'Cash',
+    default: 'Cash',
+  })
   @IsString()
   @IsOptional()
   paymentMode?: string;
 
-  @ApiPropertyOptional({ description: 'Transaction ID (for card/QR/online)', example: 'TXN12345' })
+  @ApiPropertyOptional({
+    description: 'Transaction ID (for card/QR/online)',
+    example: 'TXN12345',
+  })
   @IsString()
   @IsOptional()
   transactionId?: string;
@@ -53,7 +71,10 @@ export class CreateBillDto {
   @IsNotEmpty()
   patientId: string;
 
-  @ApiPropertyOptional({ description: 'Subtotal before discounts', example: 1350 })
+  @ApiPropertyOptional({
+    description: 'Subtotal before discounts',
+    example: 1350,
+  })
   @IsNumber()
   @IsOptional()
   subTotal?: number;
@@ -63,7 +84,10 @@ export class CreateBillDto {
   @IsOptional()
   discount?: number;
 
-  @ApiPropertyOptional({ description: 'Final total after discount', example: 1250 })
+  @ApiPropertyOptional({
+    description: 'Final total after discount',
+    example: 1250,
+  })
   @IsNumber()
   @IsOptional()
   totalAmount?: number;
@@ -73,19 +97,32 @@ export class CreateBillDto {
   @IsOptional()
   status?: string;
 
-  @ApiPropertyOptional({ description: 'Payment records (replaces legacy paidAmount)', type: [InitialPaymentDto], example: [{ amount: 1000, paymentMode: 'Cash' }, { amount: 500, paymentMode: 'Online' }] })
+  @ApiPropertyOptional({
+    description: 'Payment records (replaces legacy paidAmount)',
+    type: [InitialPaymentDto],
+    example: [
+      { amount: 1000, paymentMode: 'Cash' },
+      { amount: 500, paymentMode: 'Online' },
+    ],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => InitialPaymentDto)
   @IsOptional()
   payments?: InitialPaymentDto[];
 
-  @ApiPropertyOptional({ description: 'Billing date (ISO 8601). Defaults to now if not set.', example: '2026-07-26T10:30:00.000Z' })
+  @ApiPropertyOptional({
+    description: 'Billing date (ISO 8601). Defaults to now if not set.',
+    example: '2026-07-26T10:30:00.000Z',
+  })
   @IsString()
   @IsOptional()
   billedAt?: string;
 
-  @ApiPropertyOptional({ description: 'Billing date in BS (Nepali), YYYY-MM-DD format', example: '2083-04-11' })
+  @ApiPropertyOptional({
+    description: 'Billing date in BS (Nepali), YYYY-MM-DD format',
+    example: '2083-04-11',
+  })
   @IsString()
   @IsOptional()
   billedAtBS?: string;

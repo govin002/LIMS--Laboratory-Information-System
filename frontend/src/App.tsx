@@ -7,6 +7,7 @@ import { getTheme } from './theme';
 import { ColorModeContext } from './lib/color-mode-context';
 import { LoginPage } from './pages/LoginPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
+import { SuperadminDashboardPage } from './pages/SuperadminDashboardPage';
 import { AppLayout } from './components/layout/app-layout';
 import { ProtectedRoute } from './components/layout/protected-route';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -14,6 +15,7 @@ import GlobalErrorSnackbar from './components/GlobalErrorSnackbar';
 
 import { useAuthStore } from './stores/auth-store';
 import { loadPrintSettingsFromServer } from './lib/reportDataMapper';
+import { superadminApi } from './lib/api-settings';
 
 // ── Lazy-loaded page chunks (code-split on route) ────────
 const LazyDashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -82,6 +84,21 @@ export default function App() {
 
           {/* Root — redirect directly to /login, no ProtectedRoute/AppLayout overhead */}
           <Route path="/" element={<Navigate to="/login" replace />} />
+
+          {/* Superadmin login (public, no ProtectedRoute/SuperadminGuard) */}
+          <Route path="/superadmin/login" element={<Suspense fallback={<LoadingScreen message="Loading…" />}><SuperadminLoginPage /></Suspense>} />
+
+          {/* Superadmin dashboard (requires Superadmin role via SuperadminGuard) */}
+          <Route
+            path="/superadmin/dashboard"
+            element={
+              <ProtectedRoute permission="dashboard:read">
+                <Suspense fallback={<LoadingScreen message="Loading dashboard…" />}>
+                  <SuperadminDashboardPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
 
           {/* Layout route (no path) — wraps all app pages in ProtectedRoute + AppLayout */}
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>

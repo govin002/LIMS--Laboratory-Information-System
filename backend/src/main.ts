@@ -11,7 +11,9 @@ async function bootstrap() {
   // Swagger Documentation
   const config = new DocumentBuilder()
     .setTitle('LIS Enterprise API')
-    .setDescription('The laboratory information management system API specification.')
+    .setDescription(
+      'The laboratory information management system API specification.',
+    )
     .setVersion('1.0')
     .addBearerAuth(
       {
@@ -63,7 +65,13 @@ async function bootstrap() {
   // In development, allow any localhost origin (handles dynamic Vite ports)
   app.enableCors({
     origin: (origin, callback) => {
-      if (!origin || origins.includes(origin) || /^https?:\/\/localhost(:\d+)?$|^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(origin)) {
+      if (
+        !origin ||
+        origins.includes(origin) ||
+        /^https?:\/\/localhost(:\d+)?$|^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(
+          origin,
+        )
+      ) {
         callback(null, true);
       } else {
         callback(null, false);

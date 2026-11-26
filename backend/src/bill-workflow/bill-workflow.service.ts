@@ -20,25 +20,25 @@ export type BillWorkflowStage = (typeof BILL_WORKFLOW_STAGES)[number];
 
 /** Maps each BillItem.status to its aggregate workflow stage */
 const ITEM_STATUS_TO_STAGE: Record<string, BillWorkflowStage> = {
-  pending:         'BILLED',
-  collected:       'COLLECTED',
-  result_entered:  'RESULT_ENTRY',
-  verified:        'VERIFICATION',
-  authorized:      'AUTHORIZATION',
-  dispatched:      'DISPATCHED',
-  cancelled:       'CANCELLED',
+  pending: 'BILLED',
+  collected: 'COLLECTED',
+  result_entered: 'RESULT_ENTRY',
+  verified: 'VERIFICATION',
+  authorized: 'AUTHORIZATION',
+  dispatched: 'DISPATCHED',
+  cancelled: 'CANCELLED',
 };
 
 /** Priority ordering — higher number = further along */
 const STAGE_PRIORITY: Record<string, number> = {
-  BILLED:         1,
-  COLLECTING:     2,
-  COLLECTED:      3,
-  RESULT_ENTRY:   4,
-  VERIFICATION:   5,
-  AUTHORIZATION:  6,
-  DISPATCHED:     7,
-  CANCELLED:      0,
+  BILLED: 1,
+  COLLECTING: 2,
+  COLLECTED: 3,
+  RESULT_ENTRY: 4,
+  VERIFICATION: 5,
+  AUTHORIZATION: 6,
+  DISPATCHED: 7,
+  CANCELLED: 0,
 };
 
 export interface WorkflowResult {
@@ -141,7 +141,9 @@ export class BillWorkflowService {
 
     // Completed = result_entered or beyond (non-collection stages)
     const completedItems = nonCancelled.filter((i) =>
-      ['result_entered', 'verified', 'authorized', 'dispatched'].includes(i.status),
+      ['result_entered', 'verified', 'authorized', 'dispatched'].includes(
+        i.status,
+      ),
     ).length;
 
     // Find the highest-priority stage among all non-cancelled items
@@ -174,14 +176,14 @@ export class BillWorkflowService {
    */
   private stageToTimestampField(stage: BillWorkflowStage): string {
     const map: Record<string, string> = {
-      BILLED:        'billedAt',
-      COLLECTING:    'collectedAt',
-      COLLECTED:     'collectedAt',
-      RESULT_ENTRY:  'resultEntryAt',
-      VERIFICATION:  'verifiedAt',
+      BILLED: 'billedAt',
+      COLLECTING: 'collectedAt',
+      COLLECTED: 'collectedAt',
+      RESULT_ENTRY: 'resultEntryAt',
+      VERIFICATION: 'verifiedAt',
       AUTHORIZATION: 'authorizedAt',
-      DISPATCHED:    'dispatchedAt',
-      CANCELLED:     'cancelledAt',
+      DISPATCHED: 'dispatchedAt',
+      CANCELLED: 'cancelledAt',
     };
     return map[stage] || 'billedAt';
   }

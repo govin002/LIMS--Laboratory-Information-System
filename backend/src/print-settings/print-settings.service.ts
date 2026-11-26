@@ -1,6 +1,13 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { WorkflowStateMachine, TestResultStatus } from '../results/workflow-state-machine';
+import {
+  WorkflowStateMachine,
+  TestResultStatus,
+} from '../results/workflow-state-machine';
 
 /** Priority ladder shared with the frontend rule checks (higher = later stage). */
 const STATUS_PRIORITY: Record<string, number> = {
@@ -32,7 +39,9 @@ export class PrintSettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getRules(): Promise<PrintRules> {
-    const row = await this.prisma.siteSetting.findUnique({ where: { key: 'print_settings' } });
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: 'print_settings' },
+    });
     if (!row) return { minPrintStatus: 'verified', printChangesStatus: true };
     try {
       const parsed = JSON.parse(row.value);
@@ -58,7 +67,8 @@ export class PrintSettingsService {
       },
     });
     return items.map((it) => {
-      const status = it.specimen?.testResults?.[0]?.status || it.status || 'pending';
+      const status =
+        it.specimen?.testResults?.[0]?.status || it.status || 'pending';
       return { id: it.id, status };
     });
   }
@@ -74,9 +84,13 @@ export class PrintSettingsService {
     const minPriority = STATUS_PRIORITY[minPrintStatus] ?? 2;
 
     const statuses = await this.getItemStatuses(billItemIds);
-    const missing = billItemIds.filter((id) => !statuses.some((s) => s.id === id));
+    const missing = billItemIds.filter(
+      (id) => !statuses.some((s) => s.id === id),
+    );
     if (missing.length > 0) {
-      throw new NotFoundException(`Bill items not found: ${missing.join(', ')}`);
+      throw new NotFoundException(
+        `Bill items not found: ${missing.join(', ')}`,
+      );
     }
 
     for (const item of statuses) {
@@ -149,7 +163,11 @@ export class PrintSettingsService {
         });
         await tx.billItem.update({
           where: { id: it.id },
-          data: { status: WorkflowStateMachine.getBillItemStatus(TestResultStatus.DISPATCHED) },
+          data: {
+            status: WorkflowStateMachine.getBillItemStatus(
+              TestResultStatus.DISPATCHED,
+            ),
+          },
         });
         await tx.resultStatusHistory.create({
           data: {

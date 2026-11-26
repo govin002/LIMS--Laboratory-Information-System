@@ -12,20 +12,36 @@ export type RevenuePeriod = 'today' | 'week' | 'month' | 'year' | 'all';
  * Resolve a date range from either explicit start/end dates or a predefined period.
  * Returns [startDate, endDate] — both can be undefined if period is 'all' and no explicit dates given.
  */
-function resolveDateRange(startDate?: Date, endDate?: Date, period?: RevenuePeriod): [Date | undefined, Date | undefined] {
+function resolveDateRange(
+  startDate?: Date,
+  endDate?: Date,
+  period?: RevenuePeriod,
+): [Date | undefined, Date | undefined] {
   if (startDate || endDate) {
     return [startDate, endDate];
   }
 
   switch (period) {
     case 'today':
-      return [dayjs.utc().startOf('day').toDate(), dayjs.utc().endOf('day').toDate()];
+      return [
+        dayjs.utc().startOf('day').toDate(),
+        dayjs.utc().endOf('day').toDate(),
+      ];
     case 'week':
-      return [dayjs.utc().startOf('week').toDate(), dayjs.utc().endOf('day').toDate()];
+      return [
+        dayjs.utc().startOf('week').toDate(),
+        dayjs.utc().endOf('day').toDate(),
+      ];
     case 'month':
-      return [dayjs.utc().startOf('month').toDate(), dayjs.utc().endOf('day').toDate()];
+      return [
+        dayjs.utc().startOf('month').toDate(),
+        dayjs.utc().endOf('day').toDate(),
+      ];
     case 'year':
-      return [dayjs.utc().startOf('year').toDate(), dayjs.utc().endOf('day').toDate()];
+      return [
+        dayjs.utc().startOf('year').toDate(),
+        dayjs.utc().endOf('day').toDate(),
+      ];
     case 'all':
     default:
       return [undefined, undefined];
@@ -33,7 +49,10 @@ function resolveDateRange(startDate?: Date, endDate?: Date, period?: RevenuePeri
 }
 
 /** Build a Prisma date filter condition */
-function dateFilter(startDate?: Date, endDate?: Date): { gte?: Date; lte?: Date } | undefined {
+function dateFilter(
+  startDate?: Date,
+  endDate?: Date,
+): { gte?: Date; lte?: Date } | undefined {
   if (!startDate && !endDate) return undefined;
   const filter: { gte?: Date; lte?: Date } = {};
   if (startDate) filter.gte = startDate;
@@ -81,7 +100,7 @@ export interface PaymentModeRevenue {
 }
 
 export interface DailyRevenue {
-  date: string;  // YYYY-MM-DD
+  date: string; // YYYY-MM-DD
   collected: number;
   billed: number;
   count: number;
@@ -105,38 +124,48 @@ export class DashboardService {
 
   /* ── Legacy stats endpoint ────────────────────────────────── */
   async getStats(startDate?: Date, endDate?: Date) {
-    const todayStart = startDate ? dayjs(startDate).startOf('day').toDate() : dayjs().startOf('day').toDate();
-    const todayEnd = endDate ? dayjs(endDate).endOf('day').toDate() : dayjs().endOf('day').toDate();
+    const todayStart = startDate
+      ? dayjs(startDate).startOf('day').toDate()
+      : dayjs().startOf('day').toDate();
+    const todayEnd = endDate
+      ? dayjs(endDate).endOf('day').toDate()
+      : dayjs().endOf('day').toDate();
 
-    const [totalPatients, totalVisits, samplesToday, revenueToday, pendingReports] = await Promise.all([
+    const [
+      totalPatients,
+      totalVisits,
+      samplesToday,
+      revenueToday,
+      pendingReports,
+    ] = await Promise.all([
       // Patients registered within the active range (defaults to today)
       this.prisma.patient.count({
         where: {
-          createdAt: { gte: todayStart, lte: todayEnd }
-        }
+          createdAt: { gte: todayStart, lte: todayEnd },
+        },
       }),
       // Bills/visits within the active range (defaults to today)
       this.prisma.bill.count({
         where: {
-          billedAt: { gte: todayStart, lte: todayEnd }
-        }
+          billedAt: { gte: todayStart, lte: todayEnd },
+        },
       }),
       this.prisma.billItem.count({
         where: {
-          collectedAt: { gte: todayStart, lte: todayEnd }
-        }
+          collectedAt: { gte: todayStart, lte: todayEnd },
+        },
       }),
       this.prisma.bill.aggregate({
         _sum: { totalAmount: true },
         where: {
-          billedAt: { gte: todayStart, lte: todayEnd }
-        }
+          billedAt: { gte: todayStart, lte: todayEnd },
+        },
       }),
       this.prisma.billItem.count({
         where: {
-          status: { in: ['collected', 'entered', 'result_entered'] }
-        }
-      })
+          status: { in: ['collected', 'entered', 'result_entered'] },
+        },
+      }),
     ]);
 
     return {
@@ -144,7 +173,7 @@ export class DashboardService {
       totalVisits,
       samplesToday,
       revenueToday: revenueToday._sum?.totalAmount || 0,
-      pendingReports
+      pendingReports,
     };
   }
 
@@ -172,47 +201,63 @@ export class DashboardService {
    * Revenue Summary — overall financial picture.
    * Includes total collected, refunded, outstanding, plus period breakdowns.
    */
-  async revenueSummary(startDate?: Date, endDate?: Date): Promise<RevenueSummary> {
+  async revenueSummary(
+    startDate?: Date,
+    endDate?: Date,
+  ): Promise<RevenueSummary> {
     const [start, end] = resolveDateRange(startDate, endDate, undefined);
 
     const [
-      billAgg,        // _sum of totalAmount
-      billCount,      // total bills
-      paidBills,      // paid bills count
-      unpaidBills,    // unpaid bills count
-      testCount,      // total test items
-      today, thisWeek, thisMonth, thisYear,  // period breakdowns
-      collectedAgg,   // positive payments sum
-      refundAgg,      // negative payments sum
+      billAgg, // _sum of totalAmount
+      billCount, // total bills
+      paidBills, // paid bills count
+      unpaidBills, // unpaid bills count
+      testCount, // total test items
+      today,
+      thisWeek,
+      thisMonth,
+      thisYear, // period breakdowns
+      collectedAgg, // positive payments sum
+      refundAgg, // negative payments sum
     ] = await Promise.all([
       // Total billed amount
       this.prisma.bill.aggregate({
         _sum: { totalAmount: true },
-        where: dateFilter(start, end) ? { billedAt: dateFilter(start, end) } : undefined,
+        where: dateFilter(start, end)
+          ? { billedAt: dateFilter(start, end) }
+          : undefined,
       }),
       // Total bills
       this.prisma.bill.count({
-        where: dateFilter(start, end) ? { billedAt: dateFilter(start, end) } : undefined,
+        where: dateFilter(start, end)
+          ? { billedAt: dateFilter(start, end) }
+          : undefined,
       }),
       // Paid bills count
       this.prisma.bill.count({
         where: {
           status: { in: ['PAID', 'paid', 'completed'] },
-          ...(dateFilter(start, end) ? { billedAt: dateFilter(start, end) } : {}),
+          ...(dateFilter(start, end)
+            ? { billedAt: dateFilter(start, end) }
+            : {}),
         },
       }),
       // Unpaid bills count
       this.prisma.bill.count({
         where: {
           status: { in: ['UNPAID', 'unpaid', 'pending'] },
-          ...(dateFilter(start, end) ? { billedAt: dateFilter(start, end) } : {}),
+          ...(dateFilter(start, end)
+            ? { billedAt: dateFilter(start, end) }
+            : {}),
         },
       }),
       // Total test items (non-cancelled)
       this.prisma.billItem.count({
         where: {
           status: { not: 'cancelled' },
-          ...(start || end ? { bill: { billedAt: dateFilter(start, end) } } : {}),
+          ...(start || end
+            ? { bill: { billedAt: dateFilter(start, end) } }
+            : {}),
         },
       }),
       // Period breakdowns
@@ -225,7 +270,9 @@ export class DashboardService {
         _sum: { amount: true },
         where: {
           amount: { gt: 0 },
-          ...(dateFilter(start, end) ? { createdAt: dateFilter(start, end) } : {}),
+          ...(dateFilter(start, end)
+            ? { createdAt: dateFilter(start, end) }
+            : {}),
         },
       }),
       // Negative payments (refunds)
@@ -233,7 +280,9 @@ export class DashboardService {
         _sum: { amount: true },
         where: {
           amount: { lt: 0 },
-          ...(dateFilter(start, end) ? { createdAt: dateFilter(start, end) } : {}),
+          ...(dateFilter(start, end)
+            ? { createdAt: dateFilter(start, end) }
+            : {}),
         },
       }),
     ]);
@@ -262,7 +311,11 @@ export class DashboardService {
   /**
    * Revenue by Department — groups revenue by lab department.
    */
-  async revenueByDepartment(startDate?: Date, endDate?: Date, period?: RevenuePeriod): Promise<DepartmentRevenue[]> {
+  async revenueByDepartment(
+    startDate?: Date,
+    endDate?: Date,
+    period?: RevenuePeriod,
+  ): Promise<DepartmentRevenue[]> {
     const [start, end] = resolveDateRange(startDate, endDate, period);
 
     // Aggregate bill items by test → department
@@ -277,16 +330,29 @@ export class DashboardService {
     });
 
     // Fetch test + department names for all test IDs
-    const testIds = result.map(r => r.testId);
+    const testIds = result.map((r) => r.testId);
     const tests = await this.prisma.laboratoryTest.findMany({
       where: { id: { in: testIds } },
-      select: { id: true, name: true, departmentId: true, dept: { select: { id: true, name: true } } },
+      select: {
+        id: true,
+        name: true,
+        departmentId: true,
+        dept: { select: { id: true, name: true } },
+      },
     });
 
-    const testMap = new Map(tests.map(t => [t.id, t]));
+    const testMap = new Map(tests.map((t) => [t.id, t]));
 
     // Group by department
-    const deptMap = new Map<string, { departmentId: string; departmentName: string; testCount: number; revenue: number }>();
+    const deptMap = new Map<
+      string,
+      {
+        departmentId: string;
+        departmentName: string;
+        testCount: number;
+        revenue: number;
+      }
+    >();
 
     for (const row of result) {
       const test = testMap.get(row.testId);
@@ -294,7 +360,12 @@ export class DashboardService {
       const deptName = test?.dept?.name || 'Uncategorized';
 
       if (!deptMap.has(deptId)) {
-        deptMap.set(deptId, { departmentId: deptId, departmentName: deptName, testCount: 0, revenue: 0 });
+        deptMap.set(deptId, {
+          departmentId: deptId,
+          departmentName: deptName,
+          testCount: 0,
+          revenue: 0,
+        });
       }
       const entry = deptMap.get(deptId)!;
       entry.testCount += row._count?.id || 0;
@@ -305,9 +376,12 @@ export class DashboardService {
     const totalRevenue = departments.reduce((sum, d) => sum + d.revenue, 0);
 
     return departments
-      .map(d => ({
+      .map((d) => ({
         ...d,
-        percentage: totalRevenue > 0 ? Math.round((d.revenue / totalRevenue) * 100 * 100) / 100 : 0,
+        percentage:
+          totalRevenue > 0
+            ? Math.round((d.revenue / totalRevenue) * 100 * 100) / 100
+            : 0,
       }))
       .sort((a, b) => b.revenue - a.revenue);
   }
@@ -315,7 +389,11 @@ export class DashboardService {
   /**
    * Revenue by Payment Mode — grouped by payment method.
    */
-  async revenueByPaymentMode(startDate?: Date, endDate?: Date, period?: RevenuePeriod): Promise<PaymentModeRevenue[]> {
+  async revenueByPaymentMode(
+    startDate?: Date,
+    endDate?: Date,
+    period?: RevenuePeriod,
+  ): Promise<PaymentModeRevenue[]> {
     const [start, end] = resolveDateRange(startDate, endDate, period);
 
     const result = await this.prisma.payment.groupBy({
@@ -323,19 +401,28 @@ export class DashboardService {
       _sum: { amount: true },
       _count: { id: true },
       where: {
-        amount: { gt: 0 },  // Only positive payments (exclude refunds)
-        ...(dateFilter(start, end) ? { createdAt: dateFilter(start, end) } : {}),
+        amount: { gt: 0 }, // Only positive payments (exclude refunds)
+        ...(dateFilter(start, end)
+          ? { createdAt: dateFilter(start, end) }
+          : {}),
       },
     });
 
-    const totalAmount = result.reduce((sum, r) => sum + (r._sum?.amount || 0), 0);
+    const totalAmount = result.reduce(
+      (sum, r) => sum + (r._sum?.amount || 0),
+      0,
+    );
 
     return result
-      .map(r => ({
+      .map((r) => ({
         paymentMode: r.paymentMode,
         amount: r._sum?.amount || 0,
         count: r._count?.id || 0,
-        percentage: totalAmount > 0 ? Math.round(((r._sum?.amount || 0) / totalAmount) * 100 * 100) / 100 : 0,
+        percentage:
+          totalAmount > 0
+            ? Math.round(((r._sum?.amount || 0) / totalAmount) * 100 * 100) /
+              100
+            : 0,
       }))
       .sort((a, b) => b.amount - a.amount);
   }
@@ -343,7 +430,12 @@ export class DashboardService {
   /**
    * Daily Revenue Trend — revenue per day for a date range.
    */
-  async revenueTrend(startDate?: Date, endDate?: Date, period?: RevenuePeriod, days: number = 30): Promise<DailyRevenue[]> {
+  async revenueTrend(
+    startDate?: Date,
+    endDate?: Date,
+    period?: RevenuePeriod,
+    days: number = 30,
+  ): Promise<DailyRevenue[]> {
     let [start, end] = resolveDateRange(startDate, endDate, period);
 
     // Default: last N days
@@ -367,7 +459,10 @@ export class DashboardService {
     });
 
     // Build daily map — initialize all days in range
-    const dailyMap = new Map<string, { collected: number; billed: number; count: number }>();
+    const dailyMap = new Map<
+      string,
+      { collected: number; billed: number; count: number }
+    >();
     let cursor = dayjs.utc(start).startOf('day');
     const endDay = dayjs.utc(end).endOf('day');
     while (cursor.isBefore(endDay) || cursor.isSame(endDay, 'day')) {
@@ -396,19 +491,23 @@ export class DashboardService {
       }
     }
 
-    return Array.from(dailyMap.entries())
-      .map(([date, data]) => ({
-        date,
-        collected: Math.round(data.collected * 100) / 100,
-        billed: Math.round(data.billed * 100) / 100,
-        count: data.count,
-      }));
+    return Array.from(dailyMap.entries()).map(([date, data]) => ({
+      date,
+      collected: Math.round(data.collected * 100) / 100,
+      billed: Math.round(data.billed * 100) / 100,
+      count: data.count,
+    }));
   }
 
   /**
    * Top Tests by volume and revenue.
    */
-  async topTests(startDate?: Date, endDate?: Date, period?: RevenuePeriod, limit: number = 10): Promise<TopTest[]> {
+  async topTests(
+    startDate?: Date,
+    endDate?: Date,
+    period?: RevenuePeriod,
+    limit: number = 10,
+  ): Promise<TopTest[]> {
     const [start, end] = resolveDateRange(startDate, endDate, period);
 
     const result = await this.prisma.billItem.groupBy({
@@ -424,15 +523,15 @@ export class DashboardService {
     });
 
     // Fetch test names
-    const testIds = result.map(r => r.testId);
+    const testIds = result.map((r) => r.testId);
     const tests = await this.prisma.laboratoryTest.findMany({
       where: { id: { in: testIds } },
       select: { id: true, name: true, dept: { select: { name: true } } },
     });
 
-    const testMap = new Map(tests.map(t => [t.id, t]));
+    const testMap = new Map(tests.map((t) => [t.id, t]));
 
-    return result.map(r => {
+    return result.map((r) => {
       const test = testMap.get(r.testId);
       return {
         testId: r.testId,
@@ -445,7 +544,9 @@ export class DashboardService {
   }
 
   /* ─── Internal: get revenue for a predefined period ────── */
-  private async getPeriodRevenue(period: RevenuePeriod): Promise<PeriodRevenue> {
+  private async getPeriodRevenue(
+    period: RevenuePeriod,
+  ): Promise<PeriodRevenue> {
     const [start, end] = resolveDateRange(undefined, undefined, period);
     if (!start) return { collected: 0, billed: 0, count: 0 };
 

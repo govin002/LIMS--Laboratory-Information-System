@@ -78,6 +78,14 @@ export interface PrintSettings {
     detailLinePt?: number;  // default 4.5
     barcodeWidthPx?: number;// default 160
     barcodeHeightPx?: number;// default 30
+    /** Barcode symbology for the sticker (default CODE128). CODE128 is the
+        most compact; CODE39 for legacy instruments that require it. */
+    barcodeFormat?: 'CODE128' | 'CODE39' | 'EAN13';
+    /** Page margin (mm) around the sticker sheet when printing. 0 (default)
+        prints edge-to-edge for die-cut labels and also removes the space the
+        browser would otherwise fill with its own header/footer. Raise it for
+        roll/cut stock whose driver needs an unprintable-area buffer. */
+    pageMarginMm?: number;
   };
   /**
    * Report page layout: printable-area margins (injected as the @page print
@@ -101,6 +109,39 @@ export interface PrintSettings {
     noHeaderGapPx?: number;
     /** Gap (px) reserved on compact half-page sheets when header is omitted (default 40) */
     noHeaderGapHalfPx?: number;
+    /** Blank space (px) reserved above the signature block for handwritten
+        comments / endnotes (default 60). Applied on the report sheet, the
+        printout, and the downloaded PDF. */
+    signatureGapPx?: number;
+  };
+  /**
+   * Report content layout: which sections/details appear on the lab report.
+   * Applied to the on-screen sheet, the printout, and the downloaded PDF.
+   */
+  reportLayout?: {
+    /** Show the Collected Date row in the patient grid (default true) */
+    showCollectedDate?: boolean;
+    /** Show the Verified Date row in the patient grid (default true) */
+    showVerifiedDate?: boolean;
+    /** Show the Reporting Date row in the patient grid (default true) */
+    showReportingDate?: boolean;
+    /** Date format on the report: AD (Gregorian), BS (Nepali), or BOTH
+        (default BOTH — "Sep 25, 2026 (2083-06-09 BS)") */
+    dateFormat?: 'AD' | 'BS' | 'BOTH';
+    /** Show the Age/Sex grid row (default true) */
+    showAgeSex?: boolean;
+    /** Show the Contact No grid row (default true) */
+    showContactNo?: boolean;
+    /** Show the "Printed By" line in the report footer (default true) */
+    showPrintedBy?: boolean;
+    /** Show the italic clinical-guidance footer note (default true) */
+    showFooterNote?: boolean;
+    /** Show the "*** End of Laboratory Report ***" marker (default true;
+        PDF only — the sheet never renders it) */
+    showEndMarker?: boolean;
+    /** Group tests under uppercase department headings (default true).
+        Off → tests flow in order without department banners. */
+    groupByDepartment?: boolean;
   };
   /**
    * Client-side cache format marker. Never sent to the server — it exists so
@@ -153,6 +194,8 @@ export function getDefaultPrintSettings(): PrintSettings {
       detailLinePt: 4.5,
       barcodeWidthPx: 160,
       barcodeHeightPx: 30,
+      pageMarginMm: 0,
+      barcodeFormat: 'CODE128',
     },
     reportPage: {
       marginYMm: 10,
@@ -163,6 +206,19 @@ export function getDefaultPrintSettings(): PrintSettings {
       halfMarginRightMm: 10,
       noHeaderGapPx: 110,
       noHeaderGapHalfPx: 40,
+      signatureGapPx: 60,
+    },
+    reportLayout: {
+      showCollectedDate: true,
+      showVerifiedDate: true,
+      showReportingDate: true,
+      dateFormat: 'BOTH',
+      showAgeSex: true,
+      showContactNo: true,
+      showPrintedBy: true,
+      showFooterNote: true,
+      showEndMarker: true,
+      groupByDepartment: true,
     },
   };
 }
@@ -217,6 +273,26 @@ export function getReportPageSettings() {
     halfMarginRightMm: p.halfMarginRightMm ?? d.halfMarginRightMm!,
     noHeaderGapPx: p.noHeaderGapPx ?? d.noHeaderGapPx!,
     noHeaderGapHalfPx: p.noHeaderGapHalfPx ?? d.noHeaderGapHalfPx!,
+    signatureGapPx: p.signatureGapPx ?? d.signatureGapPx!,
+  };
+}
+
+/** Return report content-layout settings, filling any missing fields from
+    defaults. Drives which sections/details the report shows. */
+export function getReportLayoutSettings() {
+  const r = loadPrintSettings().reportLayout || {};
+  const d = getDefaultPrintSettings().reportLayout!;
+  return {
+    showCollectedDate: r.showCollectedDate ?? d.showCollectedDate!,
+    showVerifiedDate: r.showVerifiedDate ?? d.showVerifiedDate!,
+    showReportingDate: r.showReportingDate ?? d.showReportingDate!,
+    dateFormat: r.dateFormat ?? d.dateFormat!,
+    showAgeSex: r.showAgeSex ?? d.showAgeSex!,
+    showContactNo: r.showContactNo ?? d.showContactNo!,
+    showPrintedBy: r.showPrintedBy ?? d.showPrintedBy!,
+    showFooterNote: r.showFooterNote ?? d.showFooterNote!,
+    showEndMarker: r.showEndMarker ?? d.showEndMarker!,
+    groupByDepartment: r.groupByDepartment ?? d.groupByDepartment!,
   };
 }
 
@@ -249,6 +325,8 @@ export function getStickerSettings() {
     detailLinePt: s.detailLinePt ?? d.detailLinePt!,
     barcodeWidthPx: s.barcodeWidthPx ?? d.barcodeWidthPx!,
     barcodeHeightPx: s.barcodeHeightPx ?? d.barcodeHeightPx!,
+    pageMarginMm: s.pageMarginMm ?? d.pageMarginMm!,
+    barcodeFormat: s.barcodeFormat ?? d.barcodeFormat!,
   };
 }
 
@@ -398,6 +476,21 @@ export interface BuiltReportData {
   printedBy?: string;
   printedAt?: string;
   footerNote?: string;
+  /** Blank space (px) above the signature block for handwritten comments/endnotes. */
+  signatureGapPx?: number;
+  /** Content-layout flags forwarded to the backend PDF renderer. When omitted,
+      the lab-wide reportLayout settings are applied automatically. */
+  reportLayout?: {
+    showAgeSex?: boolean;
+    showContactNo?: boolean;
+    showCollectedDate?: boolean;
+    showVerifiedDate?: boolean;
+    showReportingDate?: boolean;
+    showPrintedBy?: boolean;
+    showFooterNote?: boolean;
+    showEndMarker?: boolean;
+    groupByDepartment?: boolean;
+  };
 }
 
 /* ─── Build Report Data for PDF Generation ───────────────── */
@@ -422,6 +515,20 @@ export interface ReportPdfExtras {
   printedBy?: string;
   printedAt?: string;
   footerNote?: string;
+  /** Blank space (px) above the signature block for handwritten comments/endnotes. */
+  signatureGapPx?: number;
+  /** Content-layout flags consumed by the backend PDF renderer. */
+  reportLayout?: {
+    showAgeSex?: boolean;
+    showContactNo?: boolean;
+    showCollectedDate?: boolean;
+    showVerifiedDate?: boolean;
+    showReportingDate?: boolean;
+    showPrintedBy?: boolean;
+    showFooterNote?: boolean;
+    showEndMarker?: boolean;
+    groupByDepartment?: boolean;
+  };
 }
 
 export async function buildReportData(
@@ -502,6 +609,8 @@ export async function buildReportData(
     printedBy: extra?.printedBy,
     printedAt: extra?.printedAt,
     footerNote: extra?.footerNote,
+    signatureGapPx: extra?.signatureGapPx,
+    reportLayout: extra?.reportLayout ?? getReportLayoutSettings(),
   };
 }
 

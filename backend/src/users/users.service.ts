@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -34,11 +38,12 @@ export class UsersService {
 
   async create(dto: CreateUserDto) {
     const { password, roleIds, ...rest } = dto;
-    
-    const existing = await this.prisma.user.findFirst({ 
-      where: { OR: [{ email: rest.email }, { username: rest.username }] } 
+
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ email: rest.email }, { username: rest.username }] },
     });
-    if (existing) throw new BadRequestException('Username or Email already in use');
+    if (existing)
+      throw new BadRequestException('Username or Email already in use');
 
     const hashedPassword = await bcrypt.hash(password || 'Staff@123', 10);
 
@@ -65,7 +70,7 @@ export class UsersService {
 
   async update(id: string, dto: UpdateUserDto) {
     const { password, roleIds, ...rest } = dto;
-    
+
     const updateData: any = { ...rest };
     if (password) {
       updateData.password = await bcrypt.hash(password, 10);
@@ -95,15 +100,29 @@ export class UsersService {
 
   // ── Profile fields (designation, nmcNo, qualification, signatureImage) ──
 
-  async updateProfile(id: string, dto: { designation?: string; nmcNo?: string; qualification?: string; signatureImage?: string }) {
+  async updateProfile(
+    id: string,
+    dto: {
+      designation?: string;
+      nmcNo?: string;
+      qualification?: string;
+      signatureImage?: string;
+    },
+  ) {
     const user = await this.findOne(id);
     return this.prisma.user.update({
       where: { id },
       data: {
-        ...(dto.designation !== undefined ? { designation: dto.designation } : {}),
+        ...(dto.designation !== undefined
+          ? { designation: dto.designation }
+          : {}),
         ...(dto.nmcNo !== undefined ? { nmcNo: dto.nmcNo } : {}),
-        ...(dto.qualification !== undefined ? { qualification: dto.qualification } : {}),
-        ...(dto.signatureImage !== undefined ? { signatureImage: dto.signatureImage } : {}),
+        ...(dto.qualification !== undefined
+          ? { qualification: dto.qualification }
+          : {}),
+        ...(dto.signatureImage !== undefined
+          ? { signatureImage: dto.signatureImage }
+          : {}),
       },
     });
   }

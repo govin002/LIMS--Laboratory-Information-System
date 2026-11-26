@@ -81,6 +81,10 @@ export const userApi = {
 };
 
 // ─── Roles & Permissions ────────────────────────────────────
+export const superadminApi = {
+  summary: () => clientApi.superadminSummary(),
+};
+
 export const rbacApi = {
   getPermissions: ()  => api.get<Record<string, any[]>>('/rbac/permissions'),
   getRoles: ()        => api.get<any[]>('/rbac/roles'),
@@ -90,6 +94,8 @@ export const rbacApi = {
   deleteRole: (id: string) => api.delete(`/rbac/roles/${id}`),
   setPermissions: (roleId: string, permissionIds: string[]) =>
     api.put(`/rbac/roles/${roleId}/permissions`, { permissionIds }),
+  assignUserRoles: (userId: string, roleIds: string[]) =>
+    api.put(`/rbac/users/${userId}/roles`, { roleIds }),
   assignUserRoles: (userId: string, roleIds: string[]) =>
     api.put(`/rbac/users/${userId}/roles`, { roleIds }),
 };
@@ -180,6 +186,8 @@ export const clientApi = {
   create: (d: any) => api.post<any>('/clients', d),
   update: (id: string, d: any) => api.patch<any>(`/clients/${id}`, d),
   remove: (id: string) => api.delete(`/clients/${id}`),
+  // ── Superadmin overview: deployment platform, active clients, summary KPIs ──
+  superadminSummary: () => api.get<any>('/clients/superadmin-summary'),
 };
 
 // ─── Outsource ───────────────────────────────────────────────

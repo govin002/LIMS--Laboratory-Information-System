@@ -19,7 +19,14 @@ import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
 import * as fs from 'fs';
 import { SiteSettingsService } from './site-settings.service';
-import { ApiTags, ApiOperation, ApiParam, ApiBody, ApiConsumes, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiParam,
+  ApiBody,
+  ApiConsumes,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 
 // Ensure upload directory exists
 const uploadDir = path.join(process.cwd(), 'uploads', 'login-images');
@@ -42,7 +49,8 @@ export class SiteSettingsController {
   @Get('login-images')
   @ApiOperation({
     summary: 'Get login page images',
-    description: 'Returns all uploaded login page images (public, no auth required).',
+    description:
+      'Returns all uploaded login page images (public, no auth required).',
   })
   getLoginImages() {
     return this.service.getLoginImages();
@@ -64,7 +72,10 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|gif|webp)$/)) {
-          return cb(new BadRequestException('Only image files are allowed!'), false);
+          return cb(
+            new BadRequestException('Only image files are allowed!'),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -88,7 +99,10 @@ export class SiteSettingsController {
       },
     },
   })
-  uploadImages(@UploadedFiles() files: Express.Multer.File[], @Body() body: any) {
+  uploadImages(
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body() body: any,
+  ) {
     if (!files || files.length === 0) {
       throw new BadRequestException('No files uploaded');
     }
@@ -103,7 +117,8 @@ export class SiteSettingsController {
   @Get('branding-images')
   @ApiOperation({
     summary: 'Get branding images',
-    description: 'Returns all branding images (logo, letterhead, footer, watermark). Optionally filter by ?type=logo|letterhead|footer|watermark. Public, no auth required.',
+    description:
+      'Returns all branding images (logo, letterhead, footer, watermark). Optionally filter by ?type=logo|letterhead|footer|watermark. Public, no auth required.',
   })
   getBrandingImages(@Query('type') type?: string) {
     return this.service.getBrandingImages(type);
@@ -125,7 +140,12 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+          return cb(
+            new BadRequestException(
+              'Only image files (jpg, png, webp) are allowed!',
+            ),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -133,7 +153,8 @@ export class SiteSettingsController {
   )
   @ApiOperation({
     summary: 'Upload a branding image',
-    description: 'Uploads a branding image (logo, letterhead, footer, watermark). Replaces the previous image of the same type.',
+    description:
+      'Uploads a branding image (logo, letterhead, footer, watermark). Replaces the previous image of the same type.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -141,19 +162,38 @@ export class SiteSettingsController {
     schema: {
       type: 'object',
       properties: {
-        image: { type: 'string', format: 'binary', description: 'Image file (jpg, png, webp)' },
-        type: { type: 'string', enum: ['logo', 'letterhead', 'footer', 'watermark'], description: 'Branding asset type' },
-        title: { type: 'string', description: 'Optional title/label for the asset' },
+        image: {
+          type: 'string',
+          format: 'binary',
+          description: 'Image file (jpg, png, webp)',
+        },
+        type: {
+          type: 'string',
+          enum: ['logo', 'letterhead', 'footer', 'watermark'],
+          description: 'Branding asset type',
+        },
+        title: {
+          type: 'string',
+          description: 'Optional title/label for the asset',
+        },
       },
       required: ['type'],
     },
   })
-  uploadBrandingImage(@UploadedFiles() files: Express.Multer.File[], @Body() body: { type?: string; title?: string }) {
+  uploadBrandingImage(
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body() body: { type?: string; title?: string },
+  ) {
     if (!files || files.length === 0) {
       throw new BadRequestException('No image file uploaded');
     }
-    if (!body.type || !['logo', 'letterhead', 'footer', 'watermark'].includes(body.type)) {
-      throw new BadRequestException('type must be one of: logo, letterhead, footer, watermark');
+    if (
+      !body.type ||
+      !['logo', 'letterhead', 'footer', 'watermark'].includes(body.type)
+    ) {
+      throw new BadRequestException(
+        'type must be one of: logo, letterhead, footer, watermark',
+      );
     }
     return this.service.saveBrandingImage(files[0], body.type, body.title);
   }
@@ -187,7 +227,12 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+          return cb(
+            new BadRequestException(
+              'Only image files (jpg, png, webp) are allowed!',
+            ),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -203,7 +248,11 @@ export class SiteSettingsController {
     schema: {
       type: 'object',
       properties: {
-        logo: { type: 'string', format: 'binary', description: 'Logo image file (jpg, png, webp)' },
+        logo: {
+          type: 'string',
+          format: 'binary',
+          description: 'Logo image file (jpg, png, webp)',
+        },
       },
     },
   })
@@ -230,7 +279,12 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+          return cb(
+            new BadRequestException(
+              'Only image files (jpg, png, webp) are allowed!',
+            ),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -246,7 +300,11 @@ export class SiteSettingsController {
     schema: {
       type: 'object',
       properties: {
-        letterhead: { type: 'string', format: 'binary', description: 'Letterhead image file (jpg, png, webp)' },
+        letterhead: {
+          type: 'string',
+          format: 'binary',
+          description: 'Letterhead image file (jpg, png, webp)',
+        },
       },
     },
   })
@@ -273,7 +331,12 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+          return cb(
+            new BadRequestException(
+              'Only image files (jpg, png, webp) are allowed!',
+            ),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -289,7 +352,11 @@ export class SiteSettingsController {
     schema: {
       type: 'object',
       properties: {
-        footer: { type: 'string', format: 'binary', description: 'Footer image file (jpg, png, webp)' },
+        footer: {
+          type: 'string',
+          format: 'binary',
+          description: 'Footer image file (jpg, png, webp)',
+        },
       },
     },
   })
@@ -316,7 +383,12 @@ export class SiteSettingsController {
       }),
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, png, webp) are allowed!'), false);
+          return cb(
+            new BadRequestException(
+              'Only image files (jpg, png, webp) are allowed!',
+            ),
+            false,
+          );
         }
         cb(null, true);
       },
@@ -324,7 +396,8 @@ export class SiteSettingsController {
   )
   @ApiOperation({
     summary: 'Upload watermark image',
-    description: 'Uploads a watermark image that appears as a semi-transparent overlay on reports and invoices.',
+    description:
+      'Uploads a watermark image that appears as a semi-transparent overlay on reports and invoices.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -332,7 +405,11 @@ export class SiteSettingsController {
     schema: {
       type: 'object',
       properties: {
-        watermark: { type: 'string', format: 'binary', description: 'Watermark image file (jpg, png, webp)' },
+        watermark: {
+          type: 'string',
+          format: 'binary',
+          description: 'Watermark image file (jpg, png, webp)',
+        },
       },
     },
   })
@@ -370,14 +447,23 @@ export class SiteSettingsController {
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({
     summary: 'Update a site setting',
-    description: 'Updates or creates a single site configuration key-value pair.',
+    description:
+      'Updates or creates a single site configuration key-value pair.',
   })
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        key: { type: 'string', example: 'report_header', description: 'Setting key' },
-        value: { type: 'string', example: 'City Lab', description: 'Setting value' },
+        key: {
+          type: 'string',
+          example: 'report_header',
+          description: 'Setting key',
+        },
+        value: {
+          type: 'string',
+          example: 'City Lab',
+          description: 'Setting value',
+        },
       },
       required: ['key', 'value'],
     },

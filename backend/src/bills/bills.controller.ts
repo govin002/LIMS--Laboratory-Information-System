@@ -17,7 +17,14 @@ import {
   ApiBearerAuth,
   ApiQuery,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
+/** Billing is bursty (front desk rushes, bulk item edits, E2E runs): lift
+    the per-IP global throttle. Auth/login keeps the strict global limits. */
+@Throttle({
+  short: { ttl: 2000, limit: 300 },
+  medium: { ttl: 60000, limit: 600 },
+})
 @ApiTags('Bills')
 @ApiBearerAuth('JWT-auth')
 @Controller('bills')

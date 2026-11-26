@@ -68,7 +68,14 @@ export class OutsourceService {
             test: { select: { id: true, name: true, code: true } },
             bill: {
               include: {
-                patient: { select: { id: true, firstName: true, lastName: true, patientId: true } },
+                patient: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    patientId: true,
+                  },
+                },
               },
             },
           },
@@ -95,13 +102,16 @@ export class OutsourceService {
   }
 
   async updateSample(id: string, dto: UpdateOutsourceSampleDto) {
-    const existing = await this.prisma.outsourceSample.findUnique({ where: { id } });
+    const existing = await this.prisma.outsourceSample.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Outsource sample not found');
 
     const { billItemId, outsourceLabId, ...data } = dto;
     const updateData: any = { ...data };
     if (billItemId) updateData.billItem = { connect: { id: billItemId } };
-    if (outsourceLabId) updateData.outsourceLab = { connect: { id: outsourceLabId } };
+    if (outsourceLabId)
+      updateData.outsourceLab = { connect: { id: outsourceLabId } };
 
     return this.prisma.outsourceSample.update({
       where: { id },
@@ -111,7 +121,9 @@ export class OutsourceService {
   }
 
   async removeSample(id: string) {
-    const existing = await this.prisma.outsourceSample.findUnique({ where: { id } });
+    const existing = await this.prisma.outsourceSample.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Outsource sample not found');
     return this.prisma.outsourceSample.delete({ where: { id } });
   }

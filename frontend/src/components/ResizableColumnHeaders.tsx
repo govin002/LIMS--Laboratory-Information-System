@@ -16,6 +16,14 @@ interface ResizableColumnHeadersProps {
   onStartResize: (col: string, e: React.MouseEvent) => void;
   /** Gap between grid columns (MUI spacing unit, default 1 = 8px) */
   gap?: number;
+  /** Horizontal padding of the header row (MUI spacing unit). Match the data
+      row padding so header and body columns line up exactly. */
+  px?: number;
+  /** Horizontal padding inside each header cell (MUI spacing unit). Match the
+      data cell padding so the label sits at the same offset as the value. */
+  cellPx?: number;
+  /** Keep the header pinned to the top of the scroll container. */
+  sticky?: boolean;
 }
 
 /**
@@ -30,16 +38,29 @@ export function ResizableColumnHeaders({
   colWidthsCss,
   onStartResize,
   gap = 1,
+  px = 0,
+  cellPx = 0,
+  sticky = false,
 }: ResizableColumnHeadersProps) {
   const theme = useTheme();
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: colWidthsCss, gap, px: 0, mb: 0.5, position: 'relative' }}>
+    <Box sx={{
+      display: 'grid', gridTemplateColumns: colWidthsCss, gap, px,
+      mb: sticky ? 0 : 0.5,
+      position: sticky ? 'sticky' : 'relative',
+      top: sticky ? 0 : undefined,
+      zIndex: sticky ? 2 : undefined,
+      bgcolor: sticky ? theme.palette.background.paper : undefined,
+      borderBottom: sticky ? '1.5px solid' : undefined,
+      borderBottomColor: sticky ? theme.palette.primary.main : undefined,
+    }}>
       {headers.map((h, hi) => (
-        <Box key={h.key} sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <Box key={h.key} sx={{ position: 'relative', display: 'flex', alignItems: 'center', px: cellPx, minWidth: 0 }}>
           <Typography variant="caption" sx={{
             fontWeight: 600, color: theme.palette.text.secondary, fontSize: '0.625rem',
             textTransform: 'uppercase', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden',
+            minWidth: 0,
           }}>
             {h.label}
           </Typography>

@@ -47,7 +47,9 @@ export class MonitoringDashboardService implements OnModuleInit {
       `);
       this.logger.log('monitoring_dashboard view ready');
     } catch (err: any) {
-      this.logger.warn(`Could not create monitoring_dashboard view: ${err.message}`);
+      this.logger.warn(
+        `Could not create monitoring_dashboard view: ${err.message}`,
+      );
     }
   }
 
@@ -140,7 +142,11 @@ export class MonitoringDashboardService implements OnModuleInit {
    * Get test-name-level counts grouped by department.
    * Returns per-department, per-test-name counts across the date range.
    */
-  async getTestDetails(startDate?: string, endDate?: string, departmentId?: string) {
+  async getTestDetails(
+    startDate?: string,
+    endDate?: string,
+    departmentId?: string,
+  ) {
     let sql = `
       SELECT
         d.id AS department_id,
@@ -179,24 +185,36 @@ export class MonitoringDashboardService implements OnModuleInit {
 
     sql += ` GROUP BY d.id, d.name, lt.id, lt.name, lt.code HAVING COUNT(DISTINCT bi.id) > 0 ORDER BY d.name ASC, lt.name ASC`;
 
-    const rows = await this.prisma.$queryRawUnsafe(sql, ...params) as Record<string, any>[];
+    const rows = await this.prisma.$queryRawUnsafe(sql, ...params) as Array<{
+      department_id: string;
+      department_name: string;
+      total_count: number | string;
+      completed_count: number | string;
+      revenue: number | string;
+      test_id: string;
+      test_name: string;
+      test_code: string;
+    }>;
 
     // Group by department with nested test details
-    const grouped: Record<string, {
-      departmentId: string;
-      departmentName: string;
-      totalTests: number;
-      totalCompleted: number;
-      totalRevenue: number;
-      tests: Array<{
-        testId: string;
-        testName: string;
-        testCode: string;
-        count: number;
-        completed: number;
-        revenue: number;
-      }>;
-    }> = {};
+    const grouped: Record<
+      string,
+      {
+        departmentId: string;
+        departmentName: string;
+        totalTests: number;
+        totalCompleted: number;
+        totalRevenue: number;
+        tests: Array<{
+          testId: string;
+          testName: string;
+          testCode: string;
+          count: number;
+          completed: number;
+          revenue: number;
+        }>;
+      }
+    > = {};
 
     for (const row of rows) {
       const deptId = row.department_id;
@@ -229,8 +247,16 @@ export class MonitoringDashboardService implements OnModuleInit {
   /**
    * Get export as a flat CSV string.
    */
-  async exportCsv(startDate?: string, endDate?: string, departmentId?: string): Promise<string> {
-    const rows = (await this.findAll(startDate, endDate, departmentId)) as Record<string, any>[];
+  async exportCsv(
+    startDate?: string,
+    endDate?: string,
+    departmentId?: string,
+  ): Promise<string> {
+    const rows = (await this.findAll(
+      startDate,
+      endDate,
+      departmentId,
+    )) as Record<string, any>[];
 
     if (rows.length === 0) return 'No monitoring data found';
 

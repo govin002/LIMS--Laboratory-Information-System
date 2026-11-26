@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Patch, Body, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Delete,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { TestsService } from './tests.service';
 import { CreateTestDto } from './dto/create-test.dto';
 import { UpdateTestDto } from './dto/update-test.dto';
@@ -6,6 +15,12 @@ import { CreateParameterDto } from './dto/create-parameter.dto';
 import { UpdateParameterDto } from './dto/update-parameter.dto';
 import { ApiTags, ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
 
+/** Catalog reads happen on every result-entry screen; result entry is
+    bursty, so lift the per-IP global throttle for this controller. */
+@Throttle({
+  short: { ttl: 2000, limit: 300 },
+  medium: { ttl: 60000, limit: 600 },
+})
 @ApiTags('Tests')
 @Controller('tests')
 export class TestsController {
@@ -14,7 +29,8 @@ export class TestsController {
   @Get()
   @ApiOperation({
     summary: 'List all tests',
-    description: 'Returns all laboratory tests with their parameters and metadata.',
+    description:
+      'Returns all laboratory tests with their parameters and metadata.',
   })
   findAll() {
     return this.testsService.findAll();
@@ -32,7 +48,8 @@ export class TestsController {
   @Get('parameters')
   @ApiOperation({
     summary: 'Get all parameters across all tests',
-    description: 'Returns every test parameter with its parent test and unit. Used by AnalyzerSettings for analyte mapping.',
+    description:
+      'Returns every test parameter with its parent test and unit. Used by AnalyzerSettings for analyte mapping.',
   })
   findAllParametersGlobal() {
     return this.testsService.findAllParametersGlobal();
@@ -75,7 +92,10 @@ export class TestsController {
   })
   @ApiParam({ name: 'id', description: 'Test UUID' })
   @ApiBody({ type: CreateParameterDto })
-  createParameter(@Param('id') testId: string, @Body() dto: CreateParameterDto) {
+  createParameter(
+    @Param('id') testId: string,
+    @Body() dto: CreateParameterDto,
+  ) {
     return this.testsService.createParameter(testId, dto);
   }
 
@@ -85,7 +105,10 @@ export class TestsController {
     description: 'Updates a test parameter definition.',
   })
   @ApiParam({ name: 'paramId', description: 'Parameter UUID' })
-  updateParameter(@Param('paramId') paramId: string, @Body() dto: UpdateParameterDto) {
+  updateParameter(
+    @Param('paramId') paramId: string,
+    @Body() dto: UpdateParameterDto,
+  ) {
     return this.testsService.updateParameter(paramId, dto);
   }
 

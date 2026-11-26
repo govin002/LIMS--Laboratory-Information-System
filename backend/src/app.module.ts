@@ -35,6 +35,7 @@ import { AnalyzersModule } from './analyzers/analyzers.module';
 import { ResultsExportModule } from './results-export/results-export.module';
 import { ApiIntegrationModule } from './api-integration/api-integration.module';
 import { EmailModule } from './email/email.module';
+import { SuperadminModule } from './rbac/superadmin.module';
 import { AnalyteCodesModule } from './analyte-codes/analyte-codes.module';
 import { AnalyteMappingsModule } from './analyte-mappings/analyte-mappings.module';
 import { DevModule } from './dev/dev.module';
@@ -45,15 +46,18 @@ import { PatientTestDetailsModule } from './patient-test-details/patient-test-de
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{
-      name: 'short',
-      ttl: 2000,
-      limit: 30,
-    }, {
-      name: 'medium',
-      ttl: 60000,
-      limit: 100,
-    }]),
+    ThrottlerModule.forRoot([
+      {
+        name: 'short',
+        ttl: 2000,
+        limit: 30,
+      },
+      {
+        name: 'medium',
+        ttl: 60000,
+        limit: 100,
+      },
+    ]),
     ServeStaticModule.forRoot({
       rootPath: join(process.cwd(), 'uploads'),
       serveRoot: '/uploads/',
@@ -92,6 +96,7 @@ import { PatientTestDetailsModule } from './patient-test-details/patient-test-de
     AnalyteMappingsModule,
     PrintSettingsModule,
     PdfExportModule,
+    SuperadminModule,
     ...(process.env.NODE_ENV !== 'production' ? [DevModule] : []),
   ],
   controllers: [AppController],

@@ -247,12 +247,22 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         .mockResolvedValueOnce({ value: 100002 });
 
       const billA = {
-        id: 'bill-a', billNo: 'BILL-100001', totalAmount: 1500, status: 'PAID',
-        items: [], patient: {}, payments: [],
+        id: 'bill-a',
+        billNo: 'BILL-100001',
+        totalAmount: 1500,
+        status: 'PAID',
+        items: [],
+        patient: {},
+        payments: [],
       };
       const billB = {
-        id: 'bill-b', billNo: 'BILL-100002', totalAmount: 1500, status: 'PAID',
-        items: [], patient: {}, payments: [],
+        id: 'bill-b',
+        billNo: 'BILL-100002',
+        totalAmount: 1500,
+        status: 'PAID',
+        items: [],
+        patient: {},
+        payments: [],
       };
 
       mockTx.bill.create
@@ -283,8 +293,20 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
           billedAt: new Date('2026-08-20'),
           patient: { id: PATIENT_A_ID, patientId: 'P001' },
           payments: [{ amount: 1500, paymentMode: 'Cash' }],
-          items: [{ test: { name: 'CBC', dept: { name: 'Hematology' }, parameters: [] } }],
-          workflow: { currentStage: 'dispatched', totalItems: 2, completedItems: 2 },
+          items: [
+            {
+              test: {
+                name: 'CBC',
+                dept: { name: 'Hematology' },
+                parameters: [],
+              },
+            },
+          ],
+          workflow: {
+            currentStage: 'dispatched',
+            totalItems: 2,
+            completedItems: 2,
+          },
         },
       ]);
 
@@ -310,7 +332,14 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
     it('should filter bills by date range', async () => {
       prismaMock.bill.findMany.mockResolvedValue([]);
 
-      await service.findAll(1, 50, false, undefined, '2026-08-01', '2026-08-31');
+      await service.findAll(
+        1,
+        50,
+        false,
+        undefined,
+        '2026-08-01',
+        '2026-08-31',
+      );
 
       expect(prismaMock.bill.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -327,15 +356,20 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
     it('should filter bills by clientId (matching bill or patient client)', async () => {
       prismaMock.bill.findMany.mockResolvedValue([]);
 
-      await service.findAll(1, 50, false, undefined, undefined, undefined, CLIENT_ID);
+      await service.findAll(
+        1,
+        50,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        CLIENT_ID,
+      );
 
       expect(prismaMock.bill.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            OR: [
-              { clientId: CLIENT_ID },
-              { patient: { clientId: CLIENT_ID } },
-            ],
+            OR: [{ clientId: CLIENT_ID }, { patient: { clientId: CLIENT_ID } }],
           }),
         }),
       );
@@ -353,7 +387,10 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         billId: 'bill-a',
         bill: { id: 'bill-a', labNo: '000001' },
       });
-      mockTx.billItem.update.mockResolvedValue({ id: 'item-a', status: 'collected' });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-a',
+        status: 'collected',
+      });
 
       const result = await service.collectSample('item-a', '000001', 'Nurse A');
 
@@ -367,9 +404,16 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         billId: 'bill-b',
         bill: { id: 'bill-b', labNo: null },
       });
-      mockTx.billItem.update.mockResolvedValue({ id: 'item-b', status: 'collected' });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-b',
+        status: 'collected',
+      });
 
-      const result = await service.collectSample('item-b', undefined, 'Nurse B');
+      const result = await service.collectSample(
+        'item-b',
+        undefined,
+        'Nurse B',
+      );
 
       expect(result.status).toBe('collected');
       // Lab number counter should be initialized and incremented
@@ -393,11 +437,19 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         status: 'pending',
         bill: { id: 'bill-1' },
       });
-      mockTx.billItem.update.mockResolvedValue({ id: 'item-1', status: 'cancelled' });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-1',
+        status: 'cancelled',
+      });
       // Remaining items after cancellation
       mockTx.billItem.findMany.mockResolvedValue([{ id: 'item-2' }]);
 
-      const result = await service.cancelItem('item-1', 'Patient request', 'Receptionist', 500);
+      const result = await service.cancelItem(
+        'item-1',
+        'Patient request',
+        'Receptionist',
+        500,
+      );
 
       expect(result.status).toBe('cancelled');
       expect(mockTx.payment.create).toHaveBeenCalledWith(
@@ -418,7 +470,10 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         status: 'pending',
         bill: { id: 'bill-1' },
       });
-      mockTx.billItem.update.mockResolvedValue({ id: 'item-last', status: 'cancelled' });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-last',
+        status: 'cancelled',
+      });
       // No remaining items
       mockTx.billItem.findMany.mockResolvedValue([]);
 
@@ -452,7 +507,10 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
         billId: 'bill-1',
         status: 'collected',
       });
-      mockTx.billItem.update.mockResolvedValue({ id: 'item-1', status: 'pending' });
+      mockTx.billItem.update.mockResolvedValue({
+        id: 'item-1',
+        status: 'pending',
+      });
 
       const result = await service.undoCollection('item-1');
 
@@ -489,7 +547,9 @@ describe('BillsService — billing flow (mocked Prisma)', () => {
     it('should throw NotFoundException for unknown bill', async () => {
       prismaMock.bill.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('nonexistent')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('nonexistent')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 

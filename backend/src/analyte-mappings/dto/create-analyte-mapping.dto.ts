@@ -10,7 +10,9 @@ export class CreateAnalyteMappingDto {
   @IsString()
   analyteCode!: string;
 
-  @ApiProperty({ description: 'Internal analyte code ID (from analyte_codes table)' })
+  @ApiProperty({
+    description: 'Internal analyte code ID (from analyte_codes table)',
+  })
   @IsUUID()
   analyteCodeId!: string;
 

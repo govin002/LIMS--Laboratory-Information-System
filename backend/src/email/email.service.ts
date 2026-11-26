@@ -18,7 +18,11 @@ export interface SendEmailOptions {
   subject: string;
   text?: string;
   html?: string;
-  attachments?: Array<{ filename: string; content: string | Buffer; contentType?: string }>;
+  attachments?: Array<{
+    filename: string;
+    content: string | Buffer;
+    contentType?: string;
+  }>;
 }
 
 @Injectable()
@@ -93,7 +97,9 @@ export class EmailService {
     if (this.transporter) {
       try {
         this.transporter.close();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
     this.transporter = null;
     this.cachedConfig = null;
@@ -102,10 +108,15 @@ export class EmailService {
   /**
    * Send an email using the configured SMTP settings.
    */
-  async sendEmail(options: SendEmailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  async sendEmail(
+    options: SendEmailOptions,
+  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const transporter = await this.getTransporter();
     if (!transporter) {
-      return { success: false, error: 'SMTP not configured. Go to Settings > Email to configure.' };
+      return {
+        success: false,
+        error: 'SMTP not configured. Go to Settings > Email to configure.',
+      };
     }
 
     const config = this.cachedConfig!;
@@ -135,11 +146,19 @@ export class EmailService {
   private async getOrgName(): Promise<string> {
     try {
       const settings = await this.prisma.siteSetting.findMany({
-        where: { key: { in: ['orgName', 'organizationName', 'lab_name', 'labName'] } },
+        where: {
+          key: { in: ['orgName', 'organizationName', 'lab_name', 'labName'] },
+        },
       });
       const map: Record<string, string> = {};
       for (const s of settings) map[s.key] = s.value;
-      return map['orgName'] || map['organizationName'] || map['lab_name'] || map['labName'] || 'Laboratory Information System';
+      return (
+        map['orgName'] ||
+        map['organizationName'] ||
+        map['lab_name'] ||
+        map['labName'] ||
+        'Laboratory Information System'
+      );
     } catch {
       return 'Laboratory Information System';
     }
@@ -148,17 +167,26 @@ export class EmailService {
   /**
    * Send a test email to verify SMTP configuration.
    */
-  async sendTestEmail(to: string): Promise<{ success: boolean; message?: string }> {
+  async sendTestEmail(
+    to: string,
+  ): Promise<{ success: boolean; message?: string }> {
     // Force reload config to get the latest settings
     this.invalidateCache();
     const config = await this.loadConfig();
     if (!config) {
-      return { success: false, message: 'SMTP is not configured. Go to Settings > Email first.' };
+      return {
+        success: false,
+        message: 'SMTP is not configured. Go to Settings > Email first.',
+      };
     }
 
     // Validate required fields
     if (!config.host || !config.username || !config.password) {
-      return { success: false, message: 'SMTP config is incomplete. Host, username, and password are required.' };
+      return {
+        success: false,
+        message:
+          'SMTP config is incomplete. Host, username, and password are required.',
+      };
     }
 
     const orgName = await this.getOrgName();
@@ -189,7 +217,10 @@ export class EmailService {
     });
 
     if (result.success) {
-      return { success: true, message: `Test email sent successfully to ${to}! Check the recipient's inbox.` };
+      return {
+        success: true,
+        message: `Test email sent successfully to ${to}! Check the recipient's inbox.`,
+      };
     } else {
       return { success: false, message: `Failed to send: ${result.error}` };
     }

@@ -135,8 +135,9 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
   const [editingP, setEditingP] = useState<TestParameter | null>(null);
   const [pForm, setPForm] = useState({
     name: '', inputType: 'text', unitId: '', referenceRange: '',
-    defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false,
+    defaultValue: '', options: '', gender: 'General', sortOrder: 0, isHeading: false,
     decimalPlaces: 2, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '',
+    ageMinMonths: '' as string | number, ageMaxMonths: '' as string | number,
   });
   const [paramSnack, setParamSnack] = useState<SnackState>(null);
   const [antibiotics, setAntibiotics] = useState<any[]>([]);
@@ -181,6 +182,9 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
         growthOptions: pForm.growthOptions || undefined,
         antibioticIds: pForm.antibioticIds || undefined,
         organismIds: pForm.organismIds || undefined,
+        // Empty age fields = unbounded (omit from payload)
+        ageMinMonths: pForm.ageMinMonths === '' ? undefined : Number(pForm.ageMinMonths),
+        ageMaxMonths: pForm.ageMaxMonths === '' ? undefined : Number(pForm.ageMaxMonths),
       };
       if (editingP) { await paramApi.update(editingP.id, payload); }
       else { await paramApi.create(test.id, payload); }
@@ -194,9 +198,10 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
     setPForm({
       name: p.name, inputType: p.inputType, unitId: p.unitId || '',
       referenceRange: p.referenceRange || '', defaultValue: p.defaultValue || '',
-      options: p.options || '', gender: p.gender || 'Both', sortOrder: p.sortOrder, isHeading: p.isHeading,
+      options: p.options || '', gender: p.gender || 'General', sortOrder: p.sortOrder, isHeading: p.isHeading,
       decimalPlaces: p.decimalPlaces ?? 2, growthOptions: p.growthOptions || '', antibioticIds: p.antibioticIds || '',
       trackGrowth: p.trackGrowth ?? true, organismIds: p.organismIds || '',
+      ageMinMonths: p.ageMinMonths ?? '', ageMaxMonths: p.ageMaxMonths ?? '',
     });
   };
 
@@ -212,7 +217,8 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
 
   const resetPForm = () => {
     setEditingP(null);
-    setPForm({ name: '', inputType: 'text', unitId: '', referenceRange: '', defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false, decimalPlaces: 2, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '' });
+    setPForm({ name: '', inputType: 'text', unitId: '', referenceRange: '', defaultValue: '', options: '', gender: 'Both', sortOrder: 0, isHeading: false, decimalPlaces: 2, growthOptions: '', antibioticIds: '', trackGrowth: true, organismIds: '', ageMinMonths: '' as string | number, ageMaxMonths: '' as string | number });
+
   };
 
   if (!test) return null;
@@ -273,6 +279,13 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
                   <Typography variant="caption" sx={{ color: 'text.secondary', width: 70, fontSize: '0.65rem' }}>
                     {p.referenceRange || '—'}
                   </Typography>
+                  {p.gender && p.gender !== 'General' && p.gender !== 'Both' && (
+                    <Chip size="small" variant="outlined" sx={{ minWidth: 46, height: 16, fontSize: '0.5rem', fontWeight: 700 }}
+                      color={p.gender === 'Male' ? 'primary' : p.gender === 'Female' ? 'secondary' : 'warning'}
+                      label={p.gender === 'Children' && p.ageMinMonths != null
+                        ? `KID ${p.ageMinMonths}-${p.ageMaxMonths ?? '∞'}m`
+                        : p.gender.charAt(0)} />
+                  )}
                   <Typography variant="caption" sx={{ color: 'text.secondary', width: 50, fontSize: '0.65rem' }}>
                     {units.find(u => u.id === p.unitId)?.name || p.unitId || '—'}
                   </Typography>
@@ -326,6 +339,29 @@ function TestDetailDialog({ open, test, units, onClose, onEdit, onDelete }: {
                   </FormControl>
                   <TextField size="small" label="Ref Range" value={pForm.referenceRange}
                     onChange={e => setPForm(f => ({ ...f, referenceRange: e.target.value }))} sx={{ minWidth: 85 }} />
+                  <FormControl size="small" sx={{ minWidth: 96 }}>
+                    <InputLabel>Applies To</InputLabel>
+                    <Select value={pForm.gender}
+                      onChange={e => setPForm(f => ({ ...f, gender: e.target.value }))} label="Applies To">
+                      <MenuItem value="General">General</MenuItem>
+                      <MenuItem value="Male">Male</MenuItem>
+                      <MenuItem value="Female">Female</MenuItem>
+                      <MenuItem value="Children">Children</MenuItem>
+                      <MenuItem value="Both">Both (legacy)</MenuItem>
+                    </Select>
+                  </FormControl>
+                  {(pForm.gender === 'Children' || pForm.gender !== 'General' || pForm.ageMinMonths !== '' || pForm.ageMaxMonths !== '') && (
+                    <>
+                      <TextField size="small" label="Age ≥" type="number" value={pForm.ageMinMonths}
+                        onChange={e => setPForm(f => ({ ...f, ageMinMonths: e.target.value }))}
+                        sx={{ width: 92 }} placeholder="—" slotProps={{ htmlInput: { min: 0 } }}
+                        helperText="months" />
+                      <TextField size="small" label="Age ≤" type="number" value={pForm.ageMaxMonths}
+                        onChange={e => setPForm(f => ({ ...f, ageMaxMonths: e.target.value }))}
+                        sx={{ width: 92 }} placeholder="—" slotProps={{ htmlInput: { min: 0 } }}
+                        helperText="months" />
+                    </>
+                  )}
                   <TextField size="small" label="Sort" type="number" value={pForm.sortOrder}
                     onChange={e => setPForm(f => ({ ...f, sortOrder: Number(e.target.value) }))}
                     sx={{ width: 60 }} placeholder="0"

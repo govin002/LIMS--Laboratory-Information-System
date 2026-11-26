@@ -30,10 +30,7 @@ export class ApiIntegrationScheduler {
   @Interval(30_000)
   async autoSyncTick() {
     try {
-      await Promise.all([
-        this.syncResultsIfDue(),
-        this.syncWorkOrdersIfDue(),
-      ]);
+      await Promise.all([this.syncResultsIfDue(), this.syncWorkOrdersIfDue()]);
     } catch (err: any) {
       this.logger.error(`Auto-sync tick error: ${err.message}`, err.stack);
     }
@@ -44,7 +41,13 @@ export class ApiIntegrationScheduler {
   private async syncResultsIfDue() {
     const config = await this.apiService.getConfig('result');
 
-    if (!this.shouldRun('result', config.schedule?.enabled, config.schedule?.intervalMinutes)) {
+    if (
+      !this.shouldRun(
+        'result',
+        config.schedule?.enabled,
+        config.schedule?.intervalMinutes,
+      )
+    ) {
       return;
     }
 
@@ -69,7 +72,9 @@ export class ApiIntegrationScheduler {
         return;
       }
 
-      this.logger.log(`Auto-sync (results): sending ${billItemIds.length} dispatched item(s)`);
+      this.logger.log(
+        `Auto-sync (results): sending ${billItemIds.length} dispatched item(s)`,
+      );
       const result = await this.apiService.sendResults(billItemIds);
       this.logger.log(`Auto-sync (results): done — ${JSON.stringify(result)}`);
     } catch (err: any) {
@@ -84,25 +89,39 @@ export class ApiIntegrationScheduler {
   private async syncWorkOrdersIfDue() {
     const config = await this.apiService.getConfig('workOrder');
 
-    if (!this.shouldRun('workOrder', config.schedule?.enabled, config.schedule?.intervalMinutes)) {
+    if (
+      !this.shouldRun(
+        'workOrder',
+        config.schedule?.enabled,
+        config.schedule?.intervalMinutes,
+      )
+    ) {
       return;
     }
 
     const analyzers = config.analyzers || [];
     if (analyzers.length === 0) {
-      this.logger.warn('Auto-sync (work orders): scheduled but no analyzers configured');
+      this.logger.warn(
+        'Auto-sync (work orders): scheduled but no analyzers configured',
+      );
       this.lastRunAt.set('workOrder', Date.now());
       return;
     }
 
-    this.logger.log(`Auto-sync (work orders): polling ${analyzers.length} analyzer(s)…`);
+    this.logger.log(
+      `Auto-sync (work orders): polling ${analyzers.length} analyzer(s)…`,
+    );
 
     for (const analyzerId of analyzers) {
       try {
         const result = await this.apiService.fetchWorkOrders(analyzerId);
-        this.logger.log(`Auto-sync (work orders) [${analyzerId}]: ${JSON.stringify(result)}`);
+        this.logger.log(
+          `Auto-sync (work orders) [${analyzerId}]: ${JSON.stringify(result)}`,
+        );
       } catch (err: any) {
-        this.logger.error(`Auto-sync (work orders) [${analyzerId}] failed: ${err.message}`);
+        this.logger.error(
+          `Auto-sync (work orders) [${analyzerId}] failed: ${err.message}`,
+        );
       }
     }
 

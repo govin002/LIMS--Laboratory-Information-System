@@ -116,8 +116,15 @@ export class BillSummaryService implements OnModuleInit {
   /**
    * Get export as a flat CSV string.
    */
-  async exportCsv(startDate?: string, endDate?: string, status?: string): Promise<string> {
-    const rows = (await this.findAll(startDate, endDate, status)) as Record<string, any>[];
+  async exportCsv(
+    startDate?: string,
+    endDate?: string,
+    status?: string,
+  ): Promise<string> {
+    const rows = (await this.findAll(startDate, endDate, status)) as Record<
+      string,
+      any
+    >[];
 
     if (rows.length === 0) return 'No billing records found';
 

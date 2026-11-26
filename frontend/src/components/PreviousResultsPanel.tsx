@@ -30,7 +30,7 @@ interface HistoryBillItem {
           referenceRange?: string | null;
         } | null;
       }[];
-    } | null;
+    }[] | null;
   } | null;
 }
 

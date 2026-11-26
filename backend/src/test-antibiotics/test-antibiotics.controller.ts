@@ -1,16 +1,32 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+} from '@nestjs/common';
 import { TestAntibioticsService } from './test-antibiotics.service';
 import { JwtAuthGuard } from '../rbac/guards/jwt-auth.guard';
 import { CreateAntibioticDto } from './dto/create-antibiotic.dto';
 import { UpdateAntibioticDto } from './dto/update-antibiotic.dto';
-import { ApiTags, ApiOperation, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiParam,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 
 @ApiTags('Test Antibiotics')
 @ApiBearerAuth('JWT-auth')
 @Controller('test-antibiotics')
 @UseGuards(JwtAuthGuard)
 export class TestAntibioticsController {
-  constructor(private readonly testAntibioticsService: TestAntibioticsService) {}
+  constructor(
+    private readonly testAntibioticsService: TestAntibioticsService,
+  ) {}
 
   @Post()
   @ApiOperation({

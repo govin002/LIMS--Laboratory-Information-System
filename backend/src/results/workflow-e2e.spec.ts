@@ -9,7 +9,10 @@
  * WorkflowStateMachine to ensure they never drift apart.
  */
 
-import { WorkflowStateMachine, TestResultStatus } from './workflow-state-machine';
+import {
+  WorkflowStateMachine,
+  TestResultStatus,
+} from './workflow-state-machine';
 import {
   canTransitionTo,
   canTransitionToStatus,
@@ -30,22 +33,62 @@ describe('Full Workflow Lifecycle', () => {
   describe('complete happy path: pending → dispatched', () => {
     it('Patient A: full 4-step workflow', () => {
       // Step 1: Patient registered + billed → samples collected → results pending
-      expect(sm.isValidTransition(TestResultStatus.PENDING, TestResultStatus.COMPLETED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.PENDING,
+          TestResultStatus.COMPLETED,
+        ),
+      ).toBe(true);
 
       // Step 2: Technician enters results
-      expect(sm.isValidTransition(TestResultStatus.COMPLETED, TestResultStatus.COMPLETED)).toBe(true); // re-save
-      expect(sm.isValidTransition(TestResultStatus.COMPLETED, TestResultStatus.VERIFIED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.COMPLETED,
+          TestResultStatus.COMPLETED,
+        ),
+      ).toBe(true); // re-save
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.COMPLETED,
+          TestResultStatus.VERIFIED,
+        ),
+      ).toBe(true);
 
       // Step 3: Senior tech verifies
-      expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.VERIFIED)).toBe(true); // re-verify
-      expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.VERIFIED,
+          TestResultStatus.VERIFIED,
+        ),
+      ).toBe(true); // re-verify
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.VERIFIED,
+          TestResultStatus.AUTHORIZED,
+        ),
+      ).toBe(true);
 
       // Step 4: Pathologist authorizes
-      expect(sm.isValidTransition(TestResultStatus.AUTHORIZED, TestResultStatus.AUTHORIZED)).toBe(true); // re-authorize
-      expect(sm.isValidTransition(TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.AUTHORIZED,
+          TestResultStatus.AUTHORIZED,
+        ),
+      ).toBe(true); // re-authorize
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.AUTHORIZED,
+          TestResultStatus.DISPATCHED,
+        ),
+      ).toBe(true);
 
       // Step 5: Dispatched — report is ready for patient
-      expect(sm.isValidTransition(TestResultStatus.DISPATCHED, TestResultStatus.DISPATCHED)).toBe(true); // re-dispatch
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.DISPATCHED,
+          TestResultStatus.DISPATCHED,
+        ),
+      ).toBe(true); // re-dispatch
     });
 
     it('Patient B: same workflow, parallel execution', () => {
@@ -66,28 +109,54 @@ describe('Full Workflow Lifecycle', () => {
 
   describe('reopen workflow (dispatched → completed → full cycle)', () => {
     it('should allow a dispatched result to be reopened for correction', () => {
-      expect(sm.isValidTransition(TestResultStatus.DISPATCHED, TestResultStatus.COMPLETED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.DISPATCHED,
+          TestResultStatus.COMPLETED,
+        ),
+      ).toBe(true);
     });
 
     it('should then proceed through the full workflow again after reopen', () => {
       // After reopen, the result is back at completed
-      expect(sm.isValidTransition(TestResultStatus.COMPLETED, TestResultStatus.VERIFIED)).toBe(true);
-      expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED)).toBe(true);
-      expect(sm.isValidTransition(TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED)).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.COMPLETED,
+          TestResultStatus.VERIFIED,
+        ),
+      ).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.VERIFIED,
+          TestResultStatus.AUTHORIZED,
+        ),
+      ).toBe(true);
+      expect(
+        sm.isValidTransition(
+          TestResultStatus.AUTHORIZED,
+          TestResultStatus.DISPATCHED,
+        ),
+      ).toBe(true);
     });
   });
 
   describe('re-verification and re-authorization', () => {
     it('should allow re-verification at the same stage', () => {
       const fields1 = WorkflowStateMachine.computeTrackingFields(
-        TestResultStatus.VERIFIED, 'Senior Tech A', null, null,
+        TestResultStatus.VERIFIED,
+        'Senior Tech A',
+        null,
+        null,
       );
       expect(fields1).toHaveProperty('verifiedBy', 'Senior Tech A');
       expect(fields1).toHaveProperty('verifiedAt');
 
       // Re-verify by a different tech — timestamp is preserved
       const fields2 = WorkflowStateMachine.computeTrackingFields(
-        TestResultStatus.VERIFIED, 'Senior Tech B', 'Senior Tech A', fields1.verifiedAt,
+        TestResultStatus.VERIFIED,
+        'Senior Tech B',
+        'Senior Tech A',
+        fields1.verifiedAt,
       );
       expect(fields2).toHaveProperty('verifiedBy', 'Senior Tech B');
       expect(fields2).not.toHaveProperty('verifiedAt'); // preserved, not re-set
@@ -95,12 +164,18 @@ describe('Full Workflow Lifecycle', () => {
 
     it('should allow re-authorization at the same stage', () => {
       const fields1 = WorkflowStateMachine.computeTrackingFields(
-        TestResultStatus.AUTHORIZED, 'Dr. First', null, null,
+        TestResultStatus.AUTHORIZED,
+        'Dr. First',
+        null,
+        null,
       );
       expect(fields1).toHaveProperty('authorizedAt');
 
       const fields2 = WorkflowStateMachine.computeTrackingFields(
-        TestResultStatus.AUTHORIZED, 'Dr. Second', 'Dr. First', fields1.authorizedAt,
+        TestResultStatus.AUTHORIZED,
+        'Dr. Second',
+        'Dr. First',
+        fields1.authorizedAt,
       );
       expect(fields2).toHaveProperty('authorizedBy', 'Dr. Second');
       expect(fields2).not.toHaveProperty('authorizedAt');
@@ -110,19 +185,63 @@ describe('Full Workflow Lifecycle', () => {
   describe('invalid transitions are properly rejected', () => {
     const invalidTransitions: [TestResultStatus, TestResultStatus, string][] = [
       [TestResultStatus.PENDING, TestResultStatus.VERIFIED, 'skip entry'],
-      [TestResultStatus.PENDING, TestResultStatus.AUTHORIZED, 'skip entry + verify'],
+      [
+        TestResultStatus.PENDING,
+        TestResultStatus.AUTHORIZED,
+        'skip entry + verify',
+      ],
       [TestResultStatus.PENDING, TestResultStatus.DISPATCHED, 'skip all steps'],
       [TestResultStatus.COMPLETED, TestResultStatus.AUTHORIZED, 'skip verify'],
-      [TestResultStatus.COMPLETED, TestResultStatus.DISPATCHED, 'skip verify + authorize'],
-      [TestResultStatus.VERIFIED, TestResultStatus.DISPATCHED, 'skip authorize'],
-      [TestResultStatus.VERIFIED, TestResultStatus.PENDING, 'backward to pending'],
-      [TestResultStatus.VERIFIED, TestResultStatus.COMPLETED, 'backward to completed'],
-      [TestResultStatus.AUTHORIZED, TestResultStatus.VERIFIED, 'backward to verified'],
-      [TestResultStatus.AUTHORIZED, TestResultStatus.COMPLETED, 'backward to completed'],
-      [TestResultStatus.AUTHORIZED, TestResultStatus.PENDING, 'backward to pending'],
-      [TestResultStatus.DISPATCHED, TestResultStatus.VERIFIED, 'backward to verified'],
-      [TestResultStatus.DISPATCHED, TestResultStatus.AUTHORIZED, 'backward to authorized'],
-      [TestResultStatus.DISPATCHED, TestResultStatus.PENDING, 'backward to pending'],
+      [
+        TestResultStatus.COMPLETED,
+        TestResultStatus.DISPATCHED,
+        'skip verify + authorize',
+      ],
+      [
+        TestResultStatus.VERIFIED,
+        TestResultStatus.DISPATCHED,
+        'skip authorize',
+      ],
+      [
+        TestResultStatus.VERIFIED,
+        TestResultStatus.PENDING,
+        'backward to pending',
+      ],
+      [
+        TestResultStatus.VERIFIED,
+        TestResultStatus.COMPLETED,
+        'backward to completed',
+      ],
+      [
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.VERIFIED,
+        'backward to verified',
+      ],
+      [
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.COMPLETED,
+        'backward to completed',
+      ],
+      [
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.PENDING,
+        'backward to pending',
+      ],
+      [
+        TestResultStatus.DISPATCHED,
+        TestResultStatus.VERIFIED,
+        'backward to verified',
+      ],
+      [
+        TestResultStatus.DISPATCHED,
+        TestResultStatus.AUTHORIZED,
+        'backward to authorized',
+      ],
+      [
+        TestResultStatus.DISPATCHED,
+        TestResultStatus.PENDING,
+        'backward to pending',
+      ],
     ];
 
     it.each(invalidTransitions)(
@@ -140,64 +259,112 @@ describe('Full Workflow Lifecycle', () => {
 
 describe('Permission Gates', () => {
   it('entry requires no special permission (null)', () => {
-    expect(WorkflowStateMachine.getRequiredPermission(TestResultStatus.COMPLETED)).toBeNull();
+    expect(
+      WorkflowStateMachine.getRequiredPermission(TestResultStatus.COMPLETED),
+    ).toBeNull();
   });
 
   it('verification requires results:verify', () => {
-    expect(WorkflowStateMachine.getRequiredPermission(TestResultStatus.VERIFIED)).toBe('results:verify');
+    expect(
+      WorkflowStateMachine.getRequiredPermission(TestResultStatus.VERIFIED),
+    ).toBe('results:verify');
   });
 
   it('authorization requires results:authorize', () => {
-    expect(WorkflowStateMachine.getRequiredPermission(TestResultStatus.AUTHORIZED)).toBe('results:authorize');
+    expect(
+      WorkflowStateMachine.getRequiredPermission(TestResultStatus.AUTHORIZED),
+    ).toBe('results:authorize');
   });
 
   it('dispatch requires results:dispatch', () => {
-    expect(WorkflowStateMachine.getRequiredPermission(TestResultStatus.DISPATCHED)).toBe('results:dispatch');
+    expect(
+      WorkflowStateMachine.getRequiredPermission(TestResultStatus.DISPATCHED),
+    ).toBe('results:dispatch');
   });
 
   describe('controller override (results:edit_locked)', () => {
     it('allows in-place save of a verified report with edit_locked permission', () => {
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.VERIFIED, TestResultStatus.VERIFIED, ['results:edit_locked'],
-      )).toBe(true);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.VERIFIED,
+          TestResultStatus.VERIFIED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(true);
     });
 
     it('allows in-place save of an authorized report with edit_locked permission', () => {
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.AUTHORIZED, TestResultStatus.AUTHORIZED, ['results:edit_locked'],
-      )).toBe(true);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.AUTHORIZED,
+          TestResultStatus.AUTHORIZED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(true);
     });
 
     it('allows in-place save of a dispatched report with edit_locked permission', () => {
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.DISPATCHED, TestResultStatus.DISPATCHED, ['results:edit_locked'],
-      )).toBe(true);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.DISPATCHED,
+          TestResultStatus.DISPATCHED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(true);
     });
 
     it('denies forward transitions even with edit_locked permission', () => {
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, ['results:edit_locked'],
-      )).toBe(false);
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED, ['results:edit_locked'],
-      )).toBe(false);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.VERIFIED,
+          TestResultStatus.AUTHORIZED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(false);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.AUTHORIZED,
+          TestResultStatus.DISPATCHED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(false);
     });
 
     it('denies editing without the edit_locked permission', () => {
-      for (const locked of [TestResultStatus.VERIFIED, TestResultStatus.AUTHORIZED, TestResultStatus.DISPATCHED]) {
-        expect(WorkflowStateMachine.canEditLocked(locked, locked, ['results:entry'])).toBe(false);
-        expect(WorkflowStateMachine.canEditLocked(locked, locked, ['results:verify'])).toBe(false);
-        expect(WorkflowStateMachine.canEditLocked(locked, locked, [])).toBe(false);
+      for (const locked of [
+        TestResultStatus.VERIFIED,
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.DISPATCHED,
+      ]) {
+        expect(
+          WorkflowStateMachine.canEditLocked(locked, locked, ['results:entry']),
+        ).toBe(false);
+        expect(
+          WorkflowStateMachine.canEditLocked(locked, locked, [
+            'results:verify',
+          ]),
+        ).toBe(false);
+        expect(WorkflowStateMachine.canEditLocked(locked, locked, [])).toBe(
+          false,
+        );
       }
     });
 
     it('denies editing non-locked statuses with edit_locked permission', () => {
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.PENDING, TestResultStatus.PENDING, ['results:edit_locked'],
-      )).toBe(false);
-      expect(WorkflowStateMachine.canEditLocked(
-        TestResultStatus.COMPLETED, TestResultStatus.COMPLETED, ['results:edit_locked'],
-      )).toBe(false);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.PENDING,
+          TestResultStatus.PENDING,
+          ['results:edit_locked'],
+        ),
+      ).toBe(false);
+      expect(
+        WorkflowStateMachine.canEditLocked(
+          TestResultStatus.COMPLETED,
+          TestResultStatus.COMPLETED,
+          ['results:edit_locked'],
+        ),
+      ).toBe(false);
     });
   });
 });
@@ -218,7 +385,9 @@ describe('Bill-Item Status Mapping', () => {
   it.each(mapping)(
     'maps %s to bill-item status "%s"',
     (resultStatus, expectedBillStatus) => {
-      expect(WorkflowStateMachine.getBillItemStatus(resultStatus)).toBe(expectedBillStatus);
+      expect(WorkflowStateMachine.getBillItemStatus(resultStatus)).toBe(
+        expectedBillStatus,
+      );
     },
   );
 });
@@ -292,7 +461,13 @@ describe('Frontend-Backend Workflow Parity', () => {
 
   it('buildStatusChain returns the correct default chain', () => {
     const chain = buildStatusChain();
-    expect(chain).toEqual(['pending', 'completed', 'verified', 'authorized', 'dispatched']);
+    expect(chain).toEqual([
+      'pending',
+      'completed',
+      'verified',
+      'authorized',
+      'dispatched',
+    ]);
   });
 
   it('buildStatusChain supports shortened workflows', () => {
@@ -306,9 +481,18 @@ describe('Frontend-Backend Workflow Parity', () => {
   });
 
   const PRESETS: { name: string; stages: string[] }[] = [
-    { name: 'full (4-step)', stages: ['entry', 'verification', 'authorization', 'dispatch'] },
-    { name: 'no authorization (3-step)', stages: ['entry', 'verification', 'dispatch'] },
-    { name: 'no verification (3-step)', stages: ['entry', 'authorization', 'dispatch'] },
+    {
+      name: 'full (4-step)',
+      stages: ['entry', 'verification', 'authorization', 'dispatch'],
+    },
+    {
+      name: 'no authorization (3-step)',
+      stages: ['entry', 'verification', 'dispatch'],
+    },
+    {
+      name: 'no verification (3-step)',
+      stages: ['entry', 'authorization', 'dispatch'],
+    },
     { name: 'direct dispatch (2-step)', stages: ['entry', 'dispatch'] },
   ];
 
@@ -316,7 +500,7 @@ describe('Frontend-Backend Workflow Parity', () => {
     'canTransitionToStatus agrees with state machine for preset "$name"',
     ({ stages }) => {
       const sm = new WorkflowStateMachine(
-        stages.map(s => {
+        stages.map((s) => {
           const map: Record<string, TestResultStatus> = {
             entry: TestResultStatus.COMPLETED,
             verification: TestResultStatus.VERIFIED,
@@ -328,7 +512,9 @@ describe('Frontend-Backend Workflow Parity', () => {
       );
       for (const from of ALL_STATUSES) {
         for (const to of ALL_STATUSES) {
-          expect(canTransitionToStatus(from, to, stages)).toBe(sm.isValidTransition(from, to));
+          expect(canTransitionToStatus(from, to, stages)).toBe(
+            sm.isValidTransition(from, to),
+          );
         }
       }
     },
@@ -346,10 +532,25 @@ describe('Configurable Workflow Stages', () => {
       TestResultStatus.VERIFIED,
       TestResultStatus.DISPATCHED,
     ]);
-    expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.DISPATCHED)).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.VERIFIED,
+        TestResultStatus.DISPATCHED,
+      ),
+    ).toBe(true);
     // Orphaned status should have self-loop + back-to-completed
-    expect(sm.isValidTransition(TestResultStatus.AUTHORIZED, TestResultStatus.AUTHORIZED)).toBe(true);
-    expect(sm.isValidTransition(TestResultStatus.AUTHORIZED, TestResultStatus.COMPLETED)).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.AUTHORIZED,
+      ),
+    ).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.AUTHORIZED,
+        TestResultStatus.COMPLETED,
+      ),
+    ).toBe(true);
   });
 
   it('2-step (direct dispatch): completed → dispatched', () => {
@@ -357,8 +558,18 @@ describe('Configurable Workflow Stages', () => {
       TestResultStatus.COMPLETED,
       TestResultStatus.DISPATCHED,
     ]);
-    expect(sm.isValidTransition(TestResultStatus.COMPLETED, TestResultStatus.DISPATCHED)).toBe(true);
-    expect(sm.isValidTransition(TestResultStatus.COMPLETED, TestResultStatus.VERIFIED)).toBe(false);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.COMPLETED,
+        TestResultStatus.DISPATCHED,
+      ),
+    ).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.COMPLETED,
+        TestResultStatus.VERIFIED,
+      ),
+    ).toBe(false);
   });
 
   it('orphaned verified status has a way back to completed', () => {
@@ -367,8 +578,18 @@ describe('Configurable Workflow Stages', () => {
       TestResultStatus.DISPATCHED,
     ]);
     // verified is orphaned — should have self-loop + completed
-    expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.VERIFIED)).toBe(true);
-    expect(sm.isValidTransition(TestResultStatus.VERIFIED, TestResultStatus.COMPLETED)).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.VERIFIED,
+        TestResultStatus.VERIFIED,
+      ),
+    ).toBe(true);
+    expect(
+      sm.isValidTransition(
+        TestResultStatus.VERIFIED,
+        TestResultStatus.COMPLETED,
+      ),
+    ).toBe(true);
   });
 
   it('getAllowedTransitions reflects the configured chain', () => {
@@ -393,27 +614,39 @@ describe('Tracking Fields Through Full Lifecycle', () => {
   it('records correct user and timestamp at each step', () => {
     // Step 1: Entry
     const entry = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.COMPLETED, 'Lab Tech', null, null,
+      TestResultStatus.COMPLETED,
+      'Lab Tech',
+      null,
+      null,
     );
     expect(entry).toEqual({ performedBy: 'Lab Tech' });
 
     // Step 2: Verification (first time)
     const verify = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'Senior Tech', null, null,
+      TestResultStatus.VERIFIED,
+      'Senior Tech',
+      null,
+      null,
     );
     expect(verify.verifiedBy).toBe('Senior Tech');
     expect(verify).toHaveProperty('verifiedAt');
 
     // Step 3: Authorization (first time)
     const auth = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.AUTHORIZED, 'Dr. Pathologist', null, null,
+      TestResultStatus.AUTHORIZED,
+      'Dr. Pathologist',
+      null,
+      null,
     );
     expect(auth.authorizedBy).toBe('Dr. Pathologist');
     expect(auth).toHaveProperty('authorizedAt');
 
     // Step 4: Dispatch (first time)
     const dispatch = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.DISPATCHED, 'Receptionist', null, null,
+      TestResultStatus.DISPATCHED,
+      'Receptionist',
+      null,
+      null,
     );
     expect(dispatch.dispatchedBy).toBe('Receptionist');
     expect(dispatch).toHaveProperty('dispatchedAt');
@@ -424,14 +657,20 @@ describe('Tracking Fields Through Full Lifecycle', () => {
 
     // Re-verify
     const reVerify = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'New Tech', 'Old Tech', originalDate,
+      TestResultStatus.VERIFIED,
+      'New Tech',
+      'Old Tech',
+      originalDate,
     );
     expect(reVerify.verifiedBy).toBe('New Tech');
     expect(reVerify).not.toHaveProperty('verifiedAt'); // preserved
 
     // Re-authorize
     const reAuth = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.AUTHORIZED, 'Dr. Second', 'Dr. First', originalDate,
+      TestResultStatus.AUTHORIZED,
+      'Dr. Second',
+      'Dr. First',
+      originalDate,
     );
     expect(reAuth.authorizedBy).toBe('Dr. Second');
     expect(reAuth).not.toHaveProperty('authorizedAt'); // preserved
@@ -439,7 +678,10 @@ describe('Tracking Fields Through Full Lifecycle', () => {
 
   it('fills in missing timestamps for legacy data', () => {
     const legacyDate = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'Dr. Smith', 'Legacy Tech', null,
+      TestResultStatus.VERIFIED,
+      'Dr. Smith',
+      'Legacy Tech',
+      null,
     );
     expect(legacyDate).toHaveProperty('verifiedBy', 'Dr. Smith');
     expect(legacyDate).toHaveProperty('verifiedAt'); // should fill in
@@ -458,22 +700,30 @@ describe('Reopen & Re-Dispatch Cycle', () => {
     let current = TestResultStatus.DISPATCHED;
 
     // Reopen
-    expect(sm.isValidTransition(current, TestResultStatus.COMPLETED)).toBe(true);
+    expect(sm.isValidTransition(current, TestResultStatus.COMPLETED)).toBe(
+      true,
+    );
     current = TestResultStatus.COMPLETED;
 
     // Re-enter (in-place save)
-    expect(sm.isValidTransition(current, TestResultStatus.COMPLETED)).toBe(true);
+    expect(sm.isValidTransition(current, TestResultStatus.COMPLETED)).toBe(
+      true,
+    );
 
     // Re-verify
     expect(sm.isValidTransition(current, TestResultStatus.VERIFIED)).toBe(true);
     current = TestResultStatus.VERIFIED;
 
     // Re-authorize
-    expect(sm.isValidTransition(current, TestResultStatus.AUTHORIZED)).toBe(true);
+    expect(sm.isValidTransition(current, TestResultStatus.AUTHORIZED)).toBe(
+      true,
+    );
     current = TestResultStatus.AUTHORIZED;
 
     // Re-dispatch
-    expect(sm.isValidTransition(current, TestResultStatus.DISPATCHED)).toBe(true);
+    expect(sm.isValidTransition(current, TestResultStatus.DISPATCHED)).toBe(
+      true,
+    );
     current = TestResultStatus.DISPATCHED;
 
     // Final state is dispatched
@@ -485,7 +735,10 @@ describe('Reopen & Re-Dispatch Cycle', () => {
 
     // First dispatch
     const d1 = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.DISPATCHED, 'Receptionist A', null, null,
+      TestResultStatus.DISPATCHED,
+      'Receptionist A',
+      null,
+      null,
     );
     expect(d1.dispatchedBy).toBe('Receptionist A');
     expect(d1).toHaveProperty('dispatchedAt');
@@ -493,27 +746,39 @@ describe('Reopen & Re-Dispatch Cycle', () => {
     // Reopen — no tracking fields needed
     // Re-enter
     const e2 = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.COMPLETED, 'Lab Tech B', null, null,
+      TestResultStatus.COMPLETED,
+      'Lab Tech B',
+      null,
+      null,
     );
     expect(e2).toHaveProperty('performedBy', 'Lab Tech B');
 
     // Re-verify
     const v2 = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'Senior Tech C', null, null,
+      TestResultStatus.VERIFIED,
+      'Senior Tech C',
+      null,
+      null,
     );
     expect(v2).toHaveProperty('verifiedBy', 'Senior Tech C');
     expect(v2).toHaveProperty('verifiedAt');
 
     // Re-authorize
     const a2 = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.AUTHORIZED, 'Dr. D', null, null,
+      TestResultStatus.AUTHORIZED,
+      'Dr. D',
+      null,
+      null,
     );
     expect(a2).toHaveProperty('authorizedBy', 'Dr. D');
     expect(a2).toHaveProperty('authorizedAt');
 
     // Re-dispatch
     const d2 = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.DISPATCHED, 'Receptionist E', null, null,
+      TestResultStatus.DISPATCHED,
+      'Receptionist E',
+      null,
+      null,
     );
     expect(d2).toHaveProperty('dispatchedBy', 'Receptionist E');
     expect(d2).toHaveProperty('dispatchedAt');
@@ -531,7 +796,7 @@ describe('Two Patients — Parallel Lifecycle', () => {
     // Patient A is ahead — at dispatch
     let patientA = TestResultStatus.PENDING;
     patientA = TestResultStatus.COMPLETED; // entered
-    patientA = TestResultStatus.VERIFIED;  // verified
+    patientA = TestResultStatus.VERIFIED; // verified
     patientA = TestResultStatus.AUTHORIZED; // authorized
     patientA = TestResultStatus.DISPATCHED; // dispatched
     expect(patientA).toBe(TestResultStatus.DISPATCHED);
@@ -543,7 +808,9 @@ describe('Two Patients — Parallel Lifecycle', () => {
 
     // Patient A is dispatched, Patient B is still at completed — no conflict
     expect(sm.isValidTransition(patientA, patientA)).toBe(true); // re-dispatch (in-place)
-    expect(sm.isValidTransition(patientB, TestResultStatus.VERIFIED)).toBe(true); // can verify
+    expect(sm.isValidTransition(patientB, TestResultStatus.VERIFIED)).toBe(
+      true,
+    ); // can verify
   });
 
   it('Patient A reopens while Patient B is being verified — no interference', () => {
@@ -551,27 +818,39 @@ describe('Two Patients — Parallel Lifecycle', () => {
 
     // Patient A: dispatched → reopen
     let patientA = TestResultStatus.DISPATCHED;
-    expect(sm.isValidTransition(patientA, TestResultStatus.COMPLETED)).toBe(true);
+    expect(sm.isValidTransition(patientA, TestResultStatus.COMPLETED)).toBe(
+      true,
+    );
     patientA = TestResultStatus.COMPLETED;
 
     // Patient B: verified (independent)
-    let patientB = TestResultStatus.VERIFIED;
+    const patientB = TestResultStatus.VERIFIED;
 
     // Both are in valid states
-    expect(sm.isValidTransition(patientA, TestResultStatus.VERIFIED)).toBe(true);
-    expect(sm.isValidTransition(patientB, TestResultStatus.AUTHORIZED)).toBe(true);
+    expect(sm.isValidTransition(patientA, TestResultStatus.VERIFIED)).toBe(
+      true,
+    );
+    expect(sm.isValidTransition(patientB, TestResultStatus.AUTHORIZED)).toBe(
+      true,
+    );
   });
 
   it('computes tracking fields independently for two patients', () => {
     // Patient A verified by Tech A
     const vA = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'Tech A', null, null,
+      TestResultStatus.VERIFIED,
+      'Tech A',
+      null,
+      null,
     );
     expect(vA.verifiedBy).toBe('Tech A');
 
     // Patient B verified by Tech B (different user)
     const vB = WorkflowStateMachine.computeTrackingFields(
-      TestResultStatus.VERIFIED, 'Tech B', null, null,
+      TestResultStatus.VERIFIED,
+      'Tech B',
+      null,
+      null,
     );
     expect(vB.verifiedBy).toBe('Tech B');
 
@@ -588,15 +867,21 @@ describe('Two Patients — Parallel Lifecycle', () => {
 describe('Edge Cases', () => {
   it('validateTransition throws BadRequestException for invalid transitions', () => {
     const sm = WorkflowStateMachine.default();
-    expect(() => sm.validateTransition(
-      TestResultStatus.PENDING, TestResultStatus.VERIFIED,
-    )).toThrow('Invalid status transition');
+    expect(() =>
+      sm.validateTransition(
+        TestResultStatus.PENDING,
+        TestResultStatus.VERIFIED,
+      ),
+    ).toThrow('Invalid status transition');
   });
 
   it('error message includes allowed transitions', () => {
     const sm = WorkflowStateMachine.default();
     try {
-      sm.validateTransition(TestResultStatus.PENDING, TestResultStatus.DISPATCHED);
+      sm.validateTransition(
+        TestResultStatus.PENDING,
+        TestResultStatus.DISPATCHED,
+      );
       fail('Expected BadRequestException');
     } catch (e: any) {
       expect(e.message).toContain('completed'); // the only allowed transition
@@ -605,10 +890,16 @@ describe('Edge Cases', () => {
 
   it('parse handles all edge cases', () => {
     expect(WorkflowStateMachine.parse(null)).toBe(TestResultStatus.PENDING);
-    expect(WorkflowStateMachine.parse(undefined)).toBe(TestResultStatus.PENDING);
+    expect(WorkflowStateMachine.parse(undefined)).toBe(
+      TestResultStatus.PENDING,
+    );
     expect(WorkflowStateMachine.parse('')).toBe(TestResultStatus.PENDING);
-    expect(WorkflowStateMachine.parse('  verified  ')).toBe(TestResultStatus.VERIFIED);
-    expect(WorkflowStateMachine.parse('GARBAGE')).toBe(TestResultStatus.PENDING);
+    expect(WorkflowStateMachine.parse('  verified  ')).toBe(
+      TestResultStatus.VERIFIED,
+    );
+    expect(WorkflowStateMachine.parse('GARBAGE')).toBe(
+      TestResultStatus.PENDING,
+    );
   });
 
   it('describe() returns a string with all status flows', () => {
@@ -632,15 +923,30 @@ describe('Edge Cases', () => {
   });
 
   it('parse is case-insensitive for all valid statuses', () => {
-    expect(WorkflowStateMachine.parse('PENDING')).toBe(TestResultStatus.PENDING);
-    expect(WorkflowStateMachine.parse('COMPLETED')).toBe(TestResultStatus.COMPLETED);
-    expect(WorkflowStateMachine.parse('VERIFIED')).toBe(TestResultStatus.VERIFIED);
-    expect(WorkflowStateMachine.parse('AUTHORIZED')).toBe(TestResultStatus.AUTHORIZED);
-    expect(WorkflowStateMachine.parse('DISPATCHED')).toBe(TestResultStatus.DISPATCHED);
+    expect(WorkflowStateMachine.parse('PENDING')).toBe(
+      TestResultStatus.PENDING,
+    );
+    expect(WorkflowStateMachine.parse('COMPLETED')).toBe(
+      TestResultStatus.COMPLETED,
+    );
+    expect(WorkflowStateMachine.parse('VERIFIED')).toBe(
+      TestResultStatus.VERIFIED,
+    );
+    expect(WorkflowStateMachine.parse('AUTHORIZED')).toBe(
+      TestResultStatus.AUTHORIZED,
+    );
+    expect(WorkflowStateMachine.parse('DISPATCHED')).toBe(
+      TestResultStatus.DISPATCHED,
+    );
   });
 
   it('workflow stage order has exactly 4 stages', () => {
-    expect(WORKFLOW_STAGE_ORDER).toEqual(['entry', 'verification', 'authorization', 'dispatch']);
+    expect(WORKFLOW_STAGE_ORDER).toEqual([
+      'entry',
+      'verification',
+      'authorization',
+      'dispatch',
+    ]);
     expect(WORKFLOW_STAGE_ORDER.length).toBe(4);
   });
 });

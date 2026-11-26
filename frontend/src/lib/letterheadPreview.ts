@@ -7,9 +7,9 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { userApi } from './api-settings';
-import { formatShortDate, getPatientName } from './utils';
+import { formatShortDate, getPatientName, adToBsDate } from './utils';
 import { getDepartmentName } from './reportHelpers';
-import { loadPrintSettings } from './reportDataMapper';
+import { loadPrintSettings, getReportLayoutSettings } from './reportDataMapper';
 
 /* ─── Types ─────────────────────────────────────────────────── */
 
@@ -88,6 +88,7 @@ interface ItemLike {
 
 interface StaffUserLike {
   id?: string;
+  username?: string;
   isActive?: boolean;
   name?: string;
   designation?: string;
@@ -103,6 +104,19 @@ export interface TestLike {
 }
 
 /* ─── Constants ─────────────────────────────────────────────── */
+
+/** Format a report date per the lab's reportLayout.dateFormat setting:
+    "BOTH" → "Sep 25, 2026 (2083-06-09 BS)", "BS" → "2083-06-09 BS",
+    "AD" → "Sep 25, 2026". Falls back to AD when BS conversion fails. */
+function formatReportDate(adDate: string | Date | null): string {
+  const ad = formatShortDate(adDate);
+  if (ad === '-' || !ad) return ad;
+  const layout = getReportLayoutSettings();
+  if (layout.dateFormat === 'AD') return ad;
+  const bs = adToBsDate(adDate);
+  if (!bs) return ad;
+  return layout.dateFormat === 'BS' ? `${bs} BS` : `${ad} (${bs} BS)`;
+}
 
 const FOOTER_NOTE =
   'Note: The results of this test should be interpreted together with other laboratory ' +
@@ -133,8 +147,11 @@ const RESULT_TABLE_HEADER_PX = 20;
 const PARAM_ROW_PX = 19;
 
 /** Estimated printed height (px) of the report on a half page, using the
-    same visibility rules as the sheet (only entered parameters count). */
-export function estimateHalfPageReportPx(data: LetterheadReportData): number {
+    same visibility rules as the sheet (only entered parameters count).
+    `signatureGapPx` is the blank comments/endnotes space reserved above the
+    signature block (Settings → Print Settings) — it consumes printable
+    height too, so it must be part of the fit decision. */
+export function estimateHalfPageReportPx(data: LetterheadReportData, signatureGapPx = 0): number {
   let h = COMPACT_HEADER_PX + RESULTS_TOP_PADDING_PX;
   for (const dept of data.departments || []) {
     const visibleTests = (dept.tests || [])
@@ -146,13 +163,15 @@ export function estimateHalfPageReportPx(data: LetterheadReportData): number {
       h += TEST_NAME_PX + RESULT_TABLE_HEADER_PX + results.length * PARAM_ROW_PX;
     }
   }
-  return h + SIG_FOOTER_PX;
+  return h + signatureGapPx + SIG_FOOTER_PX;
 }
 
 /** Whether the report fits on a single half page (A5 landscape). A small
-    slack keeps the decision conservative so a borderline report isn't cut. */
-export function fitsOnHalfPage(data: LetterheadReportData): boolean {
-  return estimateHalfPageReportPx(data) <= HALF_PAGE_PRINTABLE_PX - 25;
+    slack keeps the decision conservative so a borderline report isn't cut.
+    Accepts the configured signature gap so the comments/endnotes space is
+    included in the fit decision. */
+export function fitsOnHalfPage(data: LetterheadReportData, signatureGapPx = 0): boolean {
+  return estimateHalfPageReportPx(data, signatureGapPx) <= HALF_PAGE_PRINTABLE_PX - 25;
 }
 
 /* ─── Helpers ───────────────────────────────────────────────── */
@@ -203,9 +222,15 @@ export async function resolveSignatories(max = 3): Promise<Signatory[]> {
       if (result.length > 0) return result;
     }
 
-    // Fallback: auto-pick from staff by designation keywords (legacy behavior)
+    // Fallback: auto-pick from staff by designation keywords (legacy behavior).
+    // Admin/system accounts (e.g. the seeded "System Administrator") must never
+    // be auto-picked as report signatories — reports are signed by lab staff.
+    const isAdminLike = (u: StaffUserLike) =>
+      /^admin$/i.test(u.username || '') ||
+      /system administrator|administrator|^admin\b/i.test(u.name || '') ||
+      /admin/i.test(u.designation || '');
     const { data } = await userApi.list();
-    const users: StaffUserLike[] = (data || []).filter((u) => u?.isActive !== false);
+    const users: StaffUserLike[] = (data || []).filter((u) => u?.isActive !== false && !isAdminLike(u));
     const signatoryLike = users.filter((u) => {
       const desig = u.designation || '';
       const name = u.name || '';
@@ -247,15 +272,24 @@ export async function buildLetterheadPreviewData(
   currentUser: { name?: string } | null,
 ): Promise<LetterheadReportData> {
   const patient = bill?.patient || {};
+  const layout = getReportLayoutSettings();
 
-  // Group tests by department so the sheet shows "BIOCHEMISTRY" style headings.
-  const deptMap = new Map<string, LetterheadReportDepartment['tests']>();
-  for (const t of tests || []) {
-    const dept = (t.department || getDepartmentName(t.name)).toUpperCase().replace(/ REPORT$/, '').trim() || 'PATHOLOGY';
-    if (!deptMap.has(dept)) deptMap.set(dept, []);
-    deptMap.get(dept)!.push(t);
+  // Group tests by department so the sheet shows "BIOCHEMISTRY" style headings
+  // (skipped when reportLayout.groupByDepartment is off — tests then flow in
+  // order under a single anonymous group).
+  if (layout.groupByDepartment) {
+    const deptMap = new Map<string, LetterheadReportDepartment['tests']>();
+    for (const t of tests || []) {
+      const dept = (t.department || getDepartmentName(t.name)).toUpperCase().replace(/ REPORT$/, '').trim() || 'PATHOLOGY';
+      if (!deptMap.has(dept)) deptMap.set(dept, []);
+      deptMap.get(dept)!.push(t);
+    }
+    var departments = Array.from(deptMap.entries()).map(([name, tests]) => ({ name, tests }));
+  } else {
+    var departments: LetterheadReportDepartment[] = tests?.length
+      ? [{ name: '', tests: tests as LetterheadReportDepartment['tests'] }]
+      : [];
   }
-  const departments = Array.from(deptMap.entries()).map(([name, tests]) => ({ name, tests }));
 
   // Verified date: the latest verifiedAt across the covered items.
   let verifiedAt: string | Date | null = null;
@@ -281,15 +315,17 @@ export async function buildLetterheadPreviewData(
     patientId: patient.patientId || '',
     labNo: bill?.labNo || '',
     patientName: getPatientName(patient as { title?: string | null; firstName: string; lastName: string; middleName?: string | null }),
-    collectedDate: items[0]?.collectedAt ? formatShortDate(items[0].collectedAt) : formatShortDate(bill?.billedAt ?? null),
-    ageSex: `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}`,
-    contactNo: patient.mobile || '',
-    verifiedDate: verifiedAt ? formatShortDate(verifiedAt) : '',
-    reportingDate: formatShortDate(bill?.billedAt ?? null),
+    collectedDate: layout.showCollectedDate
+      ? formatReportDate(items[0]?.collectedAt ?? bill?.billedAt ?? null)
+      : '',
+    ageSex: layout.showAgeSex ? `${patient.age || ''}${patient.ageUnit || ''}/${patient.sex || ''}` : '',
+    contactNo: layout.showContactNo ? patient.mobile || '' : '',
+    verifiedDate: layout.showVerifiedDate && verifiedAt ? formatReportDate(verifiedAt) : '',
+    reportingDate: layout.showReportingDate ? formatReportDate(bill?.billedAt ?? null) : '',
     departments,
     signatures: await resolveSignatories(3),
-    printedBy: currentUser?.name || 'System',
+    printedBy: layout.showPrintedBy ? (currentUser?.name || 'System') : '',
     printedAt: formatReportStamp(new Date()),
-    footerNote: FOOTER_NOTE,
+    footerNote: layout.showFooterNote ? FOOTER_NOTE : '',
   };
 }

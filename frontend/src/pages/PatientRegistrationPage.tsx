@@ -15,6 +15,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import { useTheme } from '@mui/material/styles';
 import { createPatient } from '../lib/api';
 import { clientApi } from '../lib/api-settings';
+import { adToBsDate } from '../lib/utils';
 import NepaliDatePicker from '../components/NepaliDatePicker';
 
 // ─── Icons (inline SVG wrappers for icons not in MUI) ────────
@@ -67,6 +68,7 @@ export function PatientRegistrationPage() {
     mobile: '',
     email: '',
     maritalStatus: '',
+    bloodGroup: '',
     permanentAddress: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -118,10 +120,22 @@ export function PatientRegistrationPage() {
     if (form.age && parseInt(form.age) > 0) {
       const dob = calcDobFromAge(form.age, form.ageUnit);
       if (dob) {
-        setForm((prev) => ({ ...prev, dobAD: dob }));
+        // Only auto-set BS for YEAR ages — old YEAR DOBs can fall outside
+        // the nepali-date-converter supported range and throw (white screen).
+        let bs = '';
+        if (form.ageUnit === 'YEAR') {
+          try { bs = adToBsDate(dob) || ''; } catch { bs = ''; }
+        }
+        setForm((prev) => {
+          if (prev.dobAD === dob && prev.dobBS === bs) return prev;
+          return { ...prev, dobAD: dob, dobBS: bs };
+        });
       }
     } else {
-      setForm((prev) => ({ ...prev, dobAD: '' }));
+      setForm((prev) => {
+        if (prev.dobAD === '' && prev.dobBS === '') return prev;
+        return { ...prev, dobAD: '', dobBS: '' };
+      });
     }
   }, [form.age, form.ageUnit]);
 
@@ -131,7 +145,7 @@ export function PatientRegistrationPage() {
     setForm({
       title: 'Mr.', firstName: '', middleName: '', lastName: '',
       gender: 'Male', age: '', ageUnit: 'YEAR', dobAD: '', dobBS: '',
-      address: '', mobile: '', email: '', maritalStatus: '',
+      address: '', mobile: '', email: '', maritalStatus: '', bloodGroup: '',
       permanentAddress: '',
     });
     setClientId('');
@@ -153,8 +167,10 @@ export function PatientRegistrationPage() {
     if (!form.firstName.trim()) errs.firstName = 'Required';
     if (!form.lastName.trim()) errs.lastName = 'Required';
     if (!form.age || parseInt(form.age) < 0) errs.age = 'Valid age required';
+    else if (parseInt(form.age) > 200) errs.age = 'Age should not be more than 200';
     if (!form.address.trim()) errs.address = 'Required';
     if (form.mobile.length > 0 && form.mobile.length < 10) errs.mobile = 'Mobile number must be at least 10 digits';
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) errs.email = 'Enter a valid email address';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }, [form]);
@@ -165,7 +181,7 @@ export function PatientRegistrationPage() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await      createPatient({
+      await createPatient({
         title: form.title,
         firstName: form.firstName,
         middleName: form.middleName || undefined,
@@ -176,6 +192,7 @@ export function PatientRegistrationPage() {
         mobile: form.mobile,
         dob: form.dobAD || undefined,
         dobBS: form.dobBS || undefined,
+        bloodGroup: form.bloodGroup || undefined,
         email: form.email || undefined,
         address: form.address || undefined,
         clientId: clientId || undefined,
@@ -225,63 +242,66 @@ export function PatientRegistrationPage() {
   // ── Render ──────────────────────────────────────────────────
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-      {/* ─── Personal Details ───────────────────────────────── */}
-      <Card variant="outlined" sx={{ borderRadius: 1.5 }}>
-        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-            <Box sx={{ width: 3, height: 16, borderRadius: 1, bgcolor: theme.palette.primary.main, flexShrink: 0 }} />
-            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: theme.palette.text.primary }}>
-              Personal Details
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%', p: 2 }}>
+      {/* ─── Registration Form ───────────────────────────────── */}
+      <Card variant="outlined" sx={{ borderRadius: 2, flex: 1, display: 'flex', flexDirection: 'column', maxWidth: 1200, mx: 'auto' }}>
+        <CardContent sx={{ p: 3, '&:last-child': { pb: 3 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box sx={{ width: 4, height: 20, borderRadius: 1, bgcolor: theme.palette.primary.main, flexShrink: 0 }} />
+            <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: theme.palette.text.primary, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              Patient Registration
             </Typography>
           </Box>
 
-          <Box sx={{ display: 'flex', gap: 2 }}>
-            {/* Avatar — click to capture / upload photo */}
-            <Box
-              onClick={() => fileInputRef.current?.click()}
-              sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, flexShrink: 0, cursor: 'pointer' }}
-            >
-              <Box sx={{ position: 'relative' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: 4, flex: 1 }}>
+            {/* ─── Left Column: Photo ─────────────────────────── */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 2, borderRadius: 2, bgcolor: isDark ? '#1E293B' : '#F8FAFC', border: '2px dashed', borderColor: isDark ? '#334155' : '#CBD5E1' }}>
+              <Box onClick={() => fileInputRef.current?.click()} sx={{ cursor: 'pointer', position: 'relative' }}>
                 <Avatar
                   src={photoPreview || undefined}
                   sx={{
-                    width: 64, height: 64,
-                    bgcolor: isDark ? '#334155' : '#F1F5F9',
+                    width: 100, height: 100,
+                    bgcolor: isDark ? '#334155' : '#E2E8F0',
                     color: isDark ? '#94A3B8' : '#64748B',
-                    border: photoPreview ? '2px solid' : '2px dashed',
-                    borderColor: photoPreview
-                      ? theme.palette.primary.main
-                      : (isDark ? '#475569' : '#CBD5E1'),
+                    border: photoPreview ? '3px solid' : '3px dashed',
+                    borderColor: photoPreview ? theme.palette.primary.main : (isDark ? '#475569' : '#94A3B8'),
                     transition: 'all 0.2s',
-                    '&:hover': { opacity: 0.8, borderColor: theme.palette.primary.main },
+                    '&:hover': { transform: 'scale(1.02)', borderColor: theme.palette.primary.main },
                   }}
                 >
-                  {!photoPreview && <UserIcon sx={{ fontSize: 28 }} />}
+                  {!photoPreview && <UserIcon sx={{ fontSize: 40 }} />}
                 </Avatar>
-                {/* Small camera icon overlay */}
                 {!photoPreview && (
                   <Box sx={{
-                    position: 'absolute', bottom: -2, right: -2,
-                    width: 20, height: 20, borderRadius: '50%',
+                    position: 'absolute', bottom: 4, right: 4,
+                    width: 28, height: 28, borderRadius: '50%',
                     bgcolor: theme.palette.primary.main,
                     color: 'white',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '0.625rem',
                     border: '2px solid',
                     borderColor: isDark ? '#1E293B' : '#FFFFFF',
                   }}>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                       <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                       <circle cx="12" cy="13" r="4" />
                     </svg>
                   </Box>
                 )}
               </Box>
-              <Typography variant="caption" sx={{ fontSize: '0.625rem', color: theme.palette.text.disabled }}>
-                {photoPreview ? 'Change' : 'Photo'}
+              <Typography variant="body2" sx={{ mt: 1.5, fontWeight: 600, color: theme.palette.text.secondary }}>
+                {photoPreview ? 'Change Photo' : 'Upload Photo'}
               </Typography>
-              {/* Hidden file input — gallery upload only */}
+              <Typography variant="caption" sx={{ fontSize: '0.65rem', color: theme.palette.text.disabled, mb: 1 }}>
+                JPG &#x2022; PNG &#x2022; WEBP &#x2022; GIF
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => fileInputRef.current?.click()}
+                sx={{ textTransform: 'none', fontSize: '0.7rem', borderRadius: 1, mb: 0.5 }}
+              >
+                Upload from Device
+              </Button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -289,32 +309,20 @@ export function PatientRegistrationPage() {
                 style={{ display: 'none' }}
                 onChange={handlePhotoChange}
               />
-              <Typography
-                variant="caption"
-                sx={{ fontSize: '0.5rem', color: theme.palette.text.disabled, textAlign: 'center', lineHeight: 1.2 }}
-              >
-                JPG &#x2022; PNG &#x2022; WEBP &#x2022; GIF
-              </Typography>
               <Button
                 size="small"
                 variant="outlined"
                 onClick={() => setCameraOpen(true)}
-                sx={{
-                  textTransform: 'none',
-                  fontSize: '0.625rem',
-                  py: 0,
-                  minWidth: 'auto',
-                  mt: 0.5,
-                }}
+                sx={{ textTransform: 'none', fontSize: '0.7rem', borderRadius: 1 }}
               >
                 Open Camera
               </Button>
             </Box>
 
-            {/* Fields */}
-            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {/* ─── Right Column: Form Fields ─────────────────── */}
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
               {/* Row 1: Title + First + Middle + Last Name */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '80px 1fr 1fr 1fr', gap: 1 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '90px 1.2fr 1fr 1fr', gap: 1.5 }}>
                 <TextField
                   select
                   size="small"
@@ -334,6 +342,7 @@ export function PatientRegistrationPage() {
                   error={!!errors.firstName}
                   helperText={errors.firstName}
                   sx={fieldSx}
+                  autoFocus
                 />
                 <TextField
                   size="small"
@@ -353,8 +362,8 @@ export function PatientRegistrationPage() {
                 />
               </Box>
 
-              {/* Row 2: Gender + Age + DOB */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 1 }}>
+              {/* Row 2: Gender + Age + AgeUnit + DOB AD + DOB BS */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px 1fr 1fr', gap: 1.5 }}>
                 <TextField
                   select
                   size="small"
@@ -367,30 +376,42 @@ export function PatientRegistrationPage() {
                     <MenuItem key={o} value={o}>{o}</MenuItem>
                   ))}
                 </TextField>
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
-                  <TextField
-                    select
-                    size="small"
-                    value={form.ageUnit}
-                    onChange={(e) => setForm({ ...form, ageUnit: e.target.value })}
-                    sx={{ minWidth: 70, ...fieldSx }}
-                  >
-                    {[{ v: 'YEAR', l: 'Year' }, { v: 'MON', l: 'Month' }, { v: 'DAY', l: 'Day' }].map((o) => (
-                      <MenuItem key={o.v} value={o.v}>{o.l}</MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    size="small"
-                    label={<>Age{requiredStar}</>}
-                    type="number"
-                    value={form.age}
-                    onChange={(e) => setForm({ ...form, age: e.target.value })}
-                    onKeyDown={preventNumberScroll}
-                    error={!!errors.age}
-                    helperText={errors.age}
-                    sx={{ flex: 1, ...fieldSx }}
-                  />
-                </Box>
+                <TextField
+                  size="small"
+                  type="number"
+                  label={<>Age{requiredStar}</>}
+                  value={form.age}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const val = raw === '' ? '' : raw.replace(/\D/g, '').slice(0, 4);
+                    setForm((prev) => ({ ...prev, age: val }));
+                    if (val === '' || (val !== '' && Number(val) >= 0)) {
+                      setErrors((prev) => {
+                        if (!prev.age) return prev;
+                        const next = { ...prev };
+                        delete next.age;
+                        return next;
+                      });
+                    }
+                  }}
+                  onKeyDown={preventNumberScroll}
+                  error={!!errors.age}
+                  helperText={errors.age}
+                  sx={fieldSx}
+                  slotProps={{ input: { inputMode: 'numeric' } }}
+                />
+                <TextField
+                  select
+                  size="small"
+                  label="Unit"
+                  value={form.ageUnit}
+                  onChange={(e) => setForm({ ...form, ageUnit: e.target.value })}
+                  sx={fieldSx}
+                >
+                  <MenuItem value="YEAR">Year</MenuItem>
+                  <MenuItem value="MON">Month</MenuItem>
+                  <MenuItem value="DAY">Day</MenuItem>
+                </TextField>
                 <TextField
                   size="small"
                   label="DOB (AD)"
@@ -408,8 +429,8 @@ export function PatientRegistrationPage() {
                 />
               </Box>
 
-              {/* Row 3: Address (single column) */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 1 }}>
+              {/* Row 3: Address + Permanent Address */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
                 <TextField
                   size="small"
                   label={<>Address{requiredStar}</>}
@@ -418,6 +439,8 @@ export function PatientRegistrationPage() {
                   error={!!errors.address}
                   helperText={errors.address}
                   sx={fieldSx}
+                  multiline
+                  rows={2}
                 />
                 <TextField
                   size="small"
@@ -425,11 +448,13 @@ export function PatientRegistrationPage() {
                   value={form.permanentAddress}
                   onChange={(e) => setForm({ ...form, permanentAddress: e.target.value })}
                   sx={fieldSx}
+                  multiline
+                  rows={2}
                 />
               </Box>
 
-              {/* Row 4: Mobile + Email */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+              {/* Row 4: Mobile + Email + Marital Status */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1.5 }}>
                 <TextField
                   size="small"
                   label={<>Mobile No.{requiredStar}</>}
@@ -441,7 +466,7 @@ export function PatientRegistrationPage() {
                   error={form.mobile.length > 0 && form.mobile.length < 10}
                   helperText={
                     form.mobile.length > 0 && form.mobile.length < 10
-                      ? 'Mobile number must be at least 10 digits'
+                      ? 'Min 10 digits'
                       : ''
                   }
                   slotProps={{
@@ -454,7 +479,7 @@ export function PatientRegistrationPage() {
                             sx={{
                               color: form.mobile.length < 10 ? '#EF4444' : '#22C55E',
                               fontWeight: 600,
-                              fontSize: '0.625rem',
+                              fontSize: '0.6rem',
                             }}
                           >
                             {form.mobile.length}/10
@@ -463,29 +488,31 @@ export function PatientRegistrationPage() {
                       ) : undefined,
                     },
                   }}
-                  sx={{
-                    ...fieldSx,
-                    '& .MuiOutlinedInput-root': {
-                      ...fieldSx['& .MuiOutlinedInput-root'],
-                      ...(form.mobile.length > 0 && form.mobile.length < 10 ? {
-                        borderColor: '#EF4444',
-                        '& fieldset': { borderColor: '#EF4444' },
-                      } : {}),
-                    },
-                  }}
+                  sx={fieldSx}
                 />
                 <TextField
                   size="small"
                   label="Email"
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm({ ...form, email: val });
+                    if (val.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val.trim())) {
+                      setErrors((prev) => ({ ...prev, email: 'Invalid email' }));
+                    } else {
+                      setErrors((prev) => {
+                        if (!prev.email) return prev;
+                        const next = { ...prev };
+                        delete next.email;
+                        return next;
+                      });
+                    }
+                  }}
+                  error={!!errors.email}
+                  helperText={errors.email}
                   sx={fieldSx}
                 />
-              </Box>
-
-              {/* Row 5: Marital Status */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 1 }}>
                 <TextField
                   select
                   size="small"
@@ -499,6 +526,28 @@ export function PatientRegistrationPage() {
                   <MenuItem value="Married">Married</MenuItem>
                   <MenuItem value="Divorced">Divorced</MenuItem>
                   <MenuItem value="Widowed">Widowed</MenuItem>
+                </TextField>
+              </Box>
+
+              {/* Row 5: Blood Group + Referring Client */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                <TextField
+                  select
+                  size="small"
+                  label="Blood Group"
+                  value={form.bloodGroup || ''}
+                  onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
+                  sx={fieldSx}
+                >
+                  <MenuItem value="">Select</MenuItem>
+                  <MenuItem value="A+">A+</MenuItem>
+                  <MenuItem value="A-">A-</MenuItem>
+                  <MenuItem value="B+">B+</MenuItem>
+                  <MenuItem value="B-">B-</MenuItem>
+                  <MenuItem value="AB+">AB+</MenuItem>
+                  <MenuItem value="AB-">AB-</MenuItem>
+                  <MenuItem value="O+">O+</MenuItem>
+                  <MenuItem value="O-">O-</MenuItem>
                 </TextField>
               </Box>
 
@@ -528,14 +577,14 @@ export function PatientRegistrationPage() {
       </Card>
 
       {/* ─── Submit ─────────────────────────────────────────── */}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, pb: 2 }}>
         <Button
           variant="outlined"
           onClick={resetForm}
           disabled={submitting}
           sx={{
             textTransform: 'none', fontWeight: 600, fontSize: '0.8125rem',
-            borderRadius: 1, color: theme.palette.text.secondary,
+            borderRadius: 1, px: 3,
             borderColor: theme.palette.divider,
           }}
         >
@@ -546,8 +595,8 @@ export function PatientRegistrationPage() {
           onClick={handleSubmit}
           disabled={submitting}
           sx={{
-            textTransform: 'none', fontWeight: 700, fontSize: '0.8125rem',
-            borderRadius: 1, px: 4, py: 1,
+            textTransform: 'none', fontWeight: 600, fontSize: '0.8125rem',
+            borderRadius: 1, px: 5, py: 1.2,
             bgcolor: '#0D9488', '&:hover': { bgcolor: '#0F766E' },
           }}
         >

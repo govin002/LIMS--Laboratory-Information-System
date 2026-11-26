@@ -9,7 +9,11 @@ const mockTestsService = {
   update: jest.fn((id, dto) => ({ id, ...dto })),
   remove: jest.fn((id) => ({ id })),
   findAllParameters: jest.fn(() => []),
-  createParameter: jest.fn((testId, dto) => ({ id: 'param-id', testId, ...dto })),
+  createParameter: jest.fn((testId, dto) => ({
+    id: 'param-id',
+    testId,
+    ...dto,
+  })),
   updateParameter: jest.fn((id, dto) => ({ id, ...dto })),
   deleteParameter: jest.fn((id) => ({ id })),
 };

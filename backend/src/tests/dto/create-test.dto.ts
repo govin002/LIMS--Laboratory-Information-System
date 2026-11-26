@@ -1,20 +1,40 @@
-import { IsString, IsOptional, IsBoolean, IsNotEmpty, IsNumber, MaxLength } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsNotEmpty,
+  IsNumber,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateTestDto {
-  @ApiProperty({ description: 'Unique test code', maxLength: 20, example: 'HEM001' })
+  @ApiProperty({
+    description: 'Unique test code',
+    maxLength: 20,
+    example: 'HEM001',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(20)
   code: string;
 
-  @ApiProperty({ description: 'Full test name', maxLength: 200, example: 'Complete Blood Count (CBC)' })
+  @ApiProperty({
+    description: 'Full test name',
+    maxLength: 200,
+    example: 'Complete Blood Count (CBC)',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   name: string;
 
-  @ApiPropertyOptional({ description: 'Department name (legacy text field — use departmentId instead)', maxLength: 100, example: 'Hematology' })
+  @ApiPropertyOptional({
+    description:
+      'Department name (legacy text field — use departmentId instead)',
+    maxLength: 100,
+    example: 'Hematology',
+  })
   @IsString()
   @IsOptional()
   @MaxLength(100)
@@ -35,19 +55,30 @@ export class CreateTestDto {
   @IsOptional()
   sourceId?: string;
 
-  @ApiPropertyOptional({ description: 'Prefix used for result entry', maxLength: 20, example: 'HEM' })
+  @ApiPropertyOptional({
+    description: 'Prefix used for result entry',
+    maxLength: 20,
+    example: 'HEM',
+  })
   @IsString()
   @IsOptional()
   @MaxLength(20)
   prefix?: string;
 
-  @ApiPropertyOptional({ description: 'Suffix used for result entry', maxLength: 20 })
+  @ApiPropertyOptional({
+    description: 'Suffix used for result entry',
+    maxLength: 20,
+  })
   @IsString()
   @IsOptional()
   @MaxLength(20)
   sufix?: string;
 
-  @ApiPropertyOptional({ description: 'Test category', maxLength: 100, example: 'Hematology' })
+  @ApiPropertyOptional({
+    description: 'Test category',
+    maxLength: 100,
+    example: 'Hematology',
+  })
   @IsString()
   @IsOptional()
   @MaxLength(100)
@@ -58,12 +89,18 @@ export class CreateTestDto {
   @IsNotEmpty()
   price: number;
 
-  @ApiPropertyOptional({ description: 'Display order (lower = first)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Display order (lower = first)',
+    default: 0,
+  })
   @IsNumber()
   @IsOptional()
   sortOrder?: number;
 
-  @ApiPropertyOptional({ description: 'Whether the test is active', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the test is active',
+    default: true,
+  })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

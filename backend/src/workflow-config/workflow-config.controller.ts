@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -20,7 +30,9 @@ export class WorkflowConfigController {
   }
 
   @Get('stages')
-  @ApiOperation({ summary: 'Get available workflow stages with their role mappings' })
+  @ApiOperation({
+    summary: 'Get available workflow stages with their role mappings',
+  })
   getStages() {
     return this.service.getStages();
   }
@@ -34,7 +46,11 @@ export class WorkflowConfigController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a workflow stage permission' })
-  update(@Param('id') id: string, @Body() dto: UpdateWorkflowStageDto, @Req() req: Request) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateWorkflowStageDto,
+    @Req() req: Request,
+  ) {
     const userId = (req as any).user?.id;
     return this.service.update(id, dto, userId);
   }

@@ -44,16 +44,31 @@ export class WorkflowConfigService {
     });
 
     // Group by stage
-    const grouped: Record<string, { stage: string; label: string; icon: string; roles: any[]; isRequired: boolean; sortOrder: number }> = {};
+    const grouped: Record<
+      string,
+      {
+        stage: string;
+        label: string;
+        icon: string;
+        roles: any[];
+        isRequired: boolean;
+        sortOrder: number;
+      }
+    > = {};
 
     for (const stage of STAGE_ORDER) {
-      const stagePerms = permissions.filter(p => p.stage === stage);
+      const stagePerms = permissions.filter((p) => p.stage === stage);
       grouped[stage] = {
         stage,
         label: STAGE_DISPLAY[stage]?.label || stage,
         icon: STAGE_DISPLAY[stage]?.icon || 'circle',
-        roles: stagePerms.map(p => ({ id: p.id, role: p.role, isRequired: p.isRequired })),
-        isRequired: stagePerms.length > 0 ? stagePerms.some(p => p.isRequired) : true,
+        roles: stagePerms.map((p) => ({
+          id: p.id,
+          role: p.role,
+          isRequired: p.isRequired,
+        })),
+        isRequired:
+          stagePerms.length > 0 ? stagePerms.some((p) => p.isRequired) : true,
         sortOrder: stagePerms[0]?.sortOrder ?? 0,
       };
     }
@@ -75,7 +90,7 @@ export class WorkflowConfigService {
       distinct: ['stage'],
     });
 
-    const activeStageKeys = new Set(permissions.map(p => p.stage));
+    const activeStageKeys = new Set(permissions.map((p) => p.stage));
 
     // Build ordered list — only stages with assigned roles are included
     const activeStatuses: TestResultStatus[] = [];
@@ -118,21 +133,24 @@ export class WorkflowConfigService {
     });
 
     if (userId) {
-      this.auditLog.log(
-        userId,
-        'WORKFLOW_STAGE_CREATED',
-        'workflow_config',
-        created.id,
-        { stage: created.stage, roleId: created.roleId, isRequired: created.isRequired },
-      ).catch(() => {});
+      this.auditLog
+        .log(userId, 'WORKFLOW_STAGE_CREATED', 'workflow_config', created.id, {
+          stage: created.stage,
+          roleId: created.roleId,
+          isRequired: created.isRequired,
+        })
+        .catch(() => {});
     }
 
     return created;
   }
 
   async update(id: string, dto: UpdateWorkflowStageDto, userId?: string) {
-    const existing = await this.prisma.workflowStagePermission.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Workflow stage permission not found');
+    const existing = await this.prisma.workflowStagePermission.findUnique({
+      where: { id },
+    });
+    if (!existing)
+      throw new NotFoundException('Workflow stage permission not found');
 
     const { roleId, ...data } = dto;
     const updateData: any = { ...data };
@@ -147,41 +165,49 @@ export class WorkflowConfigService {
 
     if (userId) {
       const changes: Record<string, any> = { stage: existing.stage };
-      if (dto.isRequired !== undefined && dto.isRequired !== existing.isRequired) {
-        changes.isRequiredToggled = { from: existing.isRequired, to: dto.isRequired };
+      if (
+        dto.isRequired !== undefined &&
+        dto.isRequired !== existing.isRequired
+      ) {
+        changes.isRequiredToggled = {
+          from: existing.isRequired,
+          to: dto.isRequired,
+        };
       }
       if (roleId && roleId !== existing.roleId) {
         changes.roleChanged = { from: existing.roleId, to: roleId };
       }
       if (dto.sortOrder !== undefined && dto.sortOrder !== existing.sortOrder) {
-        changes.sortOrderChanged = { from: existing.sortOrder, to: dto.sortOrder };
+        changes.sortOrderChanged = {
+          from: existing.sortOrder,
+          to: dto.sortOrder,
+        };
       }
-      this.auditLog.log(
-        userId,
-        'WORKFLOW_STAGE_UPDATED',
-        'workflow_config',
-        id,
-        changes,
-      ).catch(() => {});
+      this.auditLog
+        .log(userId, 'WORKFLOW_STAGE_UPDATED', 'workflow_config', id, changes)
+        .catch(() => {});
     }
 
     return updated;
   }
 
   async remove(id: string, userId?: string) {
-    const existing = await this.prisma.workflowStagePermission.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Workflow stage permission not found');
+    const existing = await this.prisma.workflowStagePermission.findUnique({
+      where: { id },
+    });
+    if (!existing)
+      throw new NotFoundException('Workflow stage permission not found');
 
     await this.prisma.workflowStagePermission.delete({ where: { id } });
 
     if (userId) {
-      this.auditLog.log(
-        userId,
-        'WORKFLOW_STAGE_DELETED',
-        'workflow_config',
-        id,
-        { stage: existing.stage, roleId: existing.roleId, isRequired: existing.isRequired },
-      ).catch(() => {});
+      this.auditLog
+        .log(userId, 'WORKFLOW_STAGE_DELETED', 'workflow_config', id, {
+          stage: existing.stage,
+          roleId: existing.roleId,
+          isRequired: existing.isRequired,
+        })
+        .catch(() => {});
     }
   }
 }

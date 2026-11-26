@@ -26,8 +26,16 @@ export class SiteSettingsService {
     const records: LoginImage[] = [];
 
     // Parse titles and subtitles if sent as arrays (for multiple files)
-    let titles = body.title ? (Array.isArray(body.title) ? body.title : [body.title]) : [];
-    let subtitles = body.subtitle ? (Array.isArray(body.subtitle) ? body.subtitle : [body.subtitle]) : [];
+    const titles = body.title
+      ? Array.isArray(body.title)
+        ? body.title
+        : [body.title]
+      : [];
+    const subtitles = body.subtitle
+      ? Array.isArray(body.subtitle)
+        ? body.subtitle
+        : [body.subtitle]
+      : [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -54,7 +62,9 @@ export class SiteSettingsService {
     await this.prisma.loginImage.delete({ where: { id } });
 
     // Try to delete file
-    this.removeFile(path.join(process.cwd(), 'uploads', 'login-images', image.filename));
+    this.removeFile(
+      path.join(process.cwd(), 'uploads', 'login-images', image.filename),
+    );
 
     return { success: true };
   }
@@ -75,12 +85,20 @@ export class SiteSettingsService {
    * Save a branding image, replacing any previous image of the same type
    * (keeps a single "current" asset per type, matching legacy behavior).
    */
-  async saveBrandingImage(file: Express.Multer.File, type: string, title?: string) {
+  async saveBrandingImage(
+    file: Express.Multer.File,
+    type: string,
+    title?: string,
+  ) {
     // Remove previous image of the same type (DB row + file on disk)
-    const previous = await this.prisma.brandingImage.findMany({ where: { type } });
+    const previous = await this.prisma.brandingImage.findMany({
+      where: { type },
+    });
     for (const old of previous) {
       await this.prisma.brandingImage.delete({ where: { id: old.id } });
-      this.removeFile(path.join(process.cwd(), 'uploads', 'branding', old.filename));
+      this.removeFile(
+        path.join(process.cwd(), 'uploads', 'branding', old.filename),
+      );
     }
 
     return this.prisma.brandingImage.create({
@@ -97,7 +115,9 @@ export class SiteSettingsService {
     if (!image) throw new NotFoundException('Branding image not found');
 
     await this.prisma.brandingImage.delete({ where: { id } });
-    this.removeFile(path.join(process.cwd(), 'uploads', 'branding', image.filename));
+    this.removeFile(
+      path.join(process.cwd(), 'uploads', 'branding', image.filename),
+    );
 
     return { success: true };
   }
@@ -134,10 +154,13 @@ export class SiteSettingsService {
 
   async getAllSettings() {
     const settings = await this.prisma.siteSetting.findMany();
-    const acc: Record<string, string> = settings.reduce((acc, curr) => {
-      acc[curr.key] = curr.value;
-      return acc;
-    }, {} as Record<string, string>);
+    const acc: Record<string, string> = settings.reduce(
+      (acc, curr) => {
+        acc[curr.key] = curr.value;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 
     // Backward-compatible projection: expose branding filenames under the
     // legacy lab_* keys so existing consumers (email, invoice, report) keep working.
