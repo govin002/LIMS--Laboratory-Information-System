@@ -1,16 +1,19 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../prisma/prisma.module';
-import { RbacService } from './rbac.service';
+import { RbacModule } from './rbac.module';
 import { SuperadminGuard } from './guards/superadmin.guard';
 
 /**
  * Isolated module so the SuperadminGuard doesn't have to live inside the
  * RBAC module (avoids circular-dependency issues and keeps the AppModule
  * registrations clean).
+ *
+ * The guard needs RbacService, which is owned by RbacModule: import it and
+ * re-export it so any module that imports SuperadminModule (and uses the
+ * guard via @UseGuards) can resolve the guard's dependencies.
  */
 @Module({
-  imports: [PrismaModule],
+  imports: [RbacModule],
   providers: [SuperadminGuard],
-  exports: [SuperadminGuard, RbacService],
+  exports: [SuperadminGuard, RbacModule],
 })
 export class SuperadminModule {}
